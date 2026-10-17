@@ -23,12 +23,31 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 - **LLM:** all model calls go through the internal provider interface; Claude is the default. Never call an SDK directly from feature code.
 - **Hosting:** AWS via Terraform in `terraform/`. **Don't create this until Stage 2 (deployment).**
 
+## Working style (required for any agent that talks with Drew)
+
+Follow [WORKING_STYLE.md](WORKING_STYLE.md): short replies, the `NextSteps/` task files, and `NextSteps/project_view.md`. Subagents that never talk with Drew can skip it.
+
 ## Development rules
 
 - **Everything runs in Docker.** Don't install packages, runtimes or tools on the host. Run, test, lint, migrate and add dependencies through `docker compose` (e.g. `docker compose run --rm backend pytest`). If a task seems to need a host install, stop and ask.
-- Secrets (API keys) live in `.env`, which is git-ignored. Provide `.env.example` instead.
 - The engine (graph, learner model, picker) is deterministic: give it thorough unit tests.
 - Host shell is Windows (PowerShell / Git Bash). Keep scripts and docs cross-platform where practical.
+
+## Git: local only
+
+- Local git work only: status, diff, add, commit, branch.
+- **Never** push, pull, fetch, add or change remotes, or use `gh`. Drew manages GitHub manually. These commands are also denied in `.claude/settings.json`.
+
+## Secrets (hard rule)
+
+- **Never read, print, grep or cat secret files or secret values**, by any tool or command. This covers:
+  - `.env` and `.env.*`
+  - private keys and certs (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `~/.ssh/`)
+  - Terraform `*.tfvars` and `*.tfstate`
+  - cloud and Git credential stores (`~/.aws/credentials`, GitHub CLI `hosts.yml`, `~/.git-credentials`, `~/.npmrc`, `~/.docker/config.json`)
+- Never dump environment variables (host or container), never run `docker inspect`, and never run `docker compose config` without `--no-interpolate`.
+- The template for `.env` is `env.example` (no leading dot, placeholders only). To add a new secret, add a placeholder to `env.example` and tell Drew to set the real value in `.env`.
+- Enforcement: `permissions.deny` and the hook in `.claude/settings.json`, plus Drew's user-level secrets hook. If a command gets blocked, don't work around it; ask.
 
 ## Documentation upkeep (required)
 

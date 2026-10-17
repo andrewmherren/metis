@@ -16,4 +16,6 @@ A documentary-style account of how this project evolved: the turning points, the
 
 **Stack chosen.** FastAPI + React, hosted on AWS with Terraform (deferred until deployment), and all local development inside Docker to keep the host machine clean. Decisions are recorded in [TECH_SPEC.md](../TECH_SPEC.md).
 
+**Guardrails before code.** Before any code existed, Drew set ground rules for working with AI agents. Agents can never read secrets: deny rules plus a project hook block secret files and environment dumps, layered on the user-level secrets hook already in place. Git stays local, with GitHub handled by hand. Manual setup tasks go into a checklist folder rather than long chat replies. Playwright MCP was passed over as too token-hungry, in favor of e2e tests in Docker plus Claude in Chrome for occasional visual checks.
+
 **Next:** scaffold the Docker dev environment and build the Stage 1 engine.

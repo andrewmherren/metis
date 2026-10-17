@@ -69,7 +69,13 @@ The original plan said SQLite for Stage 1. Since Docker makes Postgres free loca
 
 ### D7. LLM access behind a provider interface: **Decided** (2026-10-17)
 All model calls go through one internal interface (e.g. `generate_graph`, `generate_lesson`, `grade_answer`) so providers and models can be swapped per task. Claude is the default provider. The grader may use a cheaper model than the lesson generator.
-- Stage 1 billing: developer's own API key, via env var / `.env` (never committed).
+- Stage 1 billing: developer's own API key, via env var / `.env` (never committed; template is `env.example`).
+
+### D11. Agent guardrails for secrets and git: **Decided** (2026-10-17)
+AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.
+
+### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Proposed** (2026-10-17)
+Playwright MCP was rejected as too token-heavy (it streams page snapshots and screenshots into context). Automated e2e tests cost no tokens and are a portfolio asset; Claude in Chrome covers occasional "look at it" checks.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
