@@ -1,0 +1,112 @@
+"""Personal priority and path suggestions (TECH_SPEC D24, dev notes #66 and #68).
+
+Each concept has map-level scores (importance: core vs elective; goal relevance: how directly
+it serves the learner's topic) and a per-learner adjustment (from assessments). A
+`PriorityModel` turns them into one 0-100 priority. At a fork, `suggest` recommends an
+option and tags each one, so the learner can see why. Suggestions never block anything and
+don't change the engine's ordering.
+"""
+
+from collections import deque
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from app.engine.graph import Concept, ConceptGraph
+from app.engine.learner import LearnerModel
+
+ELECTIVE_BELOW = 40  # priority under this is tagged "Elective"
+GOAL_RELEVANT = 4  # goal relevance at or above this counts as "your goal"
+
+
+class PriorityModel(Protocol):
+    def priority(self, concept: Concept, adjustment: float) -> float:
+        """0-100: how much this concept matters to this learner."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class WeightedPriority:
+    importance_weight: float = 0.6
+    goal_weight: float = 0.4
+
+    def priority(self, concept: Concept, adjustment: float) -> float:
+        base = self.importance_weight * concept.importance / 5
+        base += self.goal_weight * concept.goal_relevance / 5
+        return round(min(100.0, max(0.0, 100 * base * adjustment)), 1)
+
+
+def priorities(
+    graph: ConceptGraph, learner: LearnerModel, model: PriorityModel | None = None
+) -> dict[str, float]:
+    model = model or WeightedPriority()
+    return {c.id: model.priority(c, learner.state(c.id).priority_adjustment) for c in graph}
+
+
+@dataclass(frozen=True, slots=True)
+class Suggestion:
+    concept_id: str  # the recommended option
+    reason: str
+    tags: dict[str, tuple[str, ...]]  # option -> tags, e.g. ("Most important next",)
+
+
+def suggest(
+    graph: ConceptGraph,
+    learner: LearnerModel,
+    options: Sequence[str],
+    scores: dict[str, float],
+) -> Suggestion:
+    """Recommend one of `options` and tag each.
+
+    An option's value is the most important uncovered concept it leads to (itself or
+    anything downstream), so a modest first step toward something essential still wins.
+    """
+    cleared = learner.cleared()
+    leads_to = {opt: _best_ahead(graph, opt, cleared, scores) for opt in options}
+    goal_steps = {opt: _steps_to_goal(graph, opt, cleared) for opt in options}
+
+    tags: dict[str, list[str]] = {opt: [] for opt in options}
+    best = max(options, key=lambda o: (scores[leads_to[o]], -graph.rank(o)))
+    tags[best].append("Most important next")
+    reachable = [o for o in options if goal_steps[o] is not None]
+    if reachable:
+        nearest = min(reachable, key=lambda o: (goal_steps[o], graph.rank(o)))
+        tags[nearest].append("Shortest path to your goal")
+    for opt in options:
+        if scores[leads_to[opt]] < ELECTIVE_BELOW:
+            tags[opt].append("Elective")
+
+    target = graph[leads_to[best]]
+    if target.id == best:
+        reason = f"“{target.title}” is the most important idea you can learn next."
+    else:
+        reason = f"It leads to “{target.title}”, the most important idea still ahead of you."
+    return Suggestion(best, reason, {opt: tuple(t) for opt, t in tags.items()})
+
+
+def _downstream(graph: ConceptGraph, start: str, cleared) -> list[tuple[str, int]]:
+    """`start` and everything that builds on it (not yet covered), with distance in steps."""
+    seen, queue, found = {start}, deque([(start, 0)]), []
+    while queue:
+        cid, dist = queue.popleft()
+        if cid not in cleared:
+            found.append((cid, dist))
+        for nxt in graph.dependents_of(cid):
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append((nxt, dist + 1))
+    return found
+
+
+def _best_ahead(graph: ConceptGraph, start: str, cleared, scores) -> str:
+    ahead = _downstream(graph, start, cleared) or [(start, 0)]
+    return max(ahead, key=lambda item: (scores[item[0]], -item[1]))[0]
+
+
+def _steps_to_goal(graph: ConceptGraph, start: str, cleared) -> int | None:
+    goals = [
+        dist
+        for cid, dist in _downstream(graph, start, cleared)
+        if graph[cid].goal_relevance >= GOAL_RELEVANT
+    ]
+    return min(goals) if goals else None

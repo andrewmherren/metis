@@ -16,6 +16,8 @@ class Concept:
     summary: str = ""
     why_it_matters: str = ""  # shown for "on the horizon" concepts the learner can't reach yet
     area: str = ""  # named branch of the curriculum (e.g. "Valuation"); see BranchPolicy
+    importance: int = 3  # 1 (elective) .. 5 (core to a well-rounded understanding)
+    goal_relevance: int = 3  # 0 .. 5: how directly it serves the topic the learner asked about
     prerequisites: frozenset[str] = frozenset()
 
 

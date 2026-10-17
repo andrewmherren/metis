@@ -27,6 +27,7 @@ from app.engine.policies import (
     branch_policy,
     verification_cadence,
 )
+from app.engine.priority import PriorityModel, Suggestion, WeightedPriority, priorities, suggest
 from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, probe_strategy
 
 __all__ = [
@@ -48,15 +49,20 @@ __all__ = [
     "NextStep",
     "PathContext",
     "PickerState",
+    "PriorityModel",
     "ProbeStrategy",
     "Reason",
     "Standing",
+    "Suggestion",
     "VerificationCadence",
+    "WeightedPriority",
     "branch_policy",
     "pick_next_concept",
     "place",
     "apply_probe",
     "gaps",
+    "priorities",
     "probe_strategy",
+    "suggest",
     "verification_cadence",
 ]

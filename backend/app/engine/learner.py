@@ -59,6 +59,9 @@ class ConceptState:
     last_seen: datetime | None = None
     review_interval: timedelta | None = None  # set only while PASSED
     next_review: datetime | None = None  # set only while PASSED
+    # How much this concept matters to this learner relative to the map's scores, e.g. up
+    # for interest, far down if they already have most of what it offers (TECH_SPEC D24).
+    priority_adjustment: float = 1.0
 
 
 class LearnerModel:
@@ -123,6 +126,12 @@ class LearnerModel:
         """Jumped over by passing something more advanced. Never downgrades a cleared concept."""
         if self.standing(concept_id) not in CLEARED:
             self._set(concept_id, replace(self.state(concept_id), standing=Standing.SKIPPED))
+
+    def adjust_priority(self, concept_id: str, factor: float) -> None:
+        """Set this learner's priority multiplier for a concept (from an assessment)."""
+        if not 0 < factor <= 3:
+            raise ValueError(f"factor must be in (0, 3], got {factor}")
+        self._set(concept_id, replace(self.state(concept_id), priority_adjustment=factor))
 
     def move_on(self, concept_id: str) -> None:
         """The learner chose to advance without passing; it stays cleared but unproven."""
