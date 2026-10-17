@@ -128,6 +128,9 @@ export default function ConceptGraph({
         dagLevelDistance={70}
         onDagError={() => undefined}
         cooldownTicks={150}
+        // Colors come from CSS variables at draw time; keep redrawing so a theme switch
+        // (dev note #205) shows at once rather than on the next interaction.
+        autoPauseRedraw={false}
         d3VelocityDecay={0.3}
         linkColor={() => cssVar("--edge")}
         linkDirectionalArrowLength={4}

@@ -24,28 +24,28 @@
   color: var(--text);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171a;
-    --surface: #1e2125;
-    --text: #e8eaed;
-    --muted: #a0a6ad;
-    --border: #2e3237;
-    --accent: #5fb39a;
-    --accent-text: #0f1a16;
-    --accent-soft: #1f3530;
-    --warn: #e0a84a;
-    --warn-soft: #3a2e1a;
-    --error: #f2877d;
-    --locked: #6b7178;
-    --edge: #4a4f56;
-    --node-passed: #3fbf86;
-    --node-skipped: #2f5f4a;
-    --node-unproven: #d9a521;
-    --node-learning: #5b97e8;
-    --node-available: #e8eaed;
-    --node-locked: #3a3e44;
-  }
+/* Set by theme.ts from the learner's choice or the system setting. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15171a;
+  --surface: #1e2125;
+  --text: #e8eaed;
+  --muted: #a0a6ad;
+  --border: #2e3237;
+  --accent: #5fb39a;
+  --accent-text: #0f1a16;
+  --accent-soft: #1f3530;
+  --warn: #e0a84a;
+  --warn-soft: #3a2e1a;
+  --error: #f2877d;
+  --locked: #6b7178;
+  --edge: #4a4f56;
+  --node-passed: #3fbf86;
+  --node-skipped: #2f5f4a;
+  --node-unproven: #d9a521;
+  --node-learning: #5b97e8;
+  --node-available: #e8eaed;
+  --node-locked: #3a3e44;
 }
 
 * {
