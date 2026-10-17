@@ -6,18 +6,32 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.learning import AnswerResult, CurriculumView, QuestionResult
+from app.learning import ChoiceView, ConceptView, CurriculumView, QuestionResult, ReplyResult
 from app.models import CurriculumRow, LessonRow
 
-ConceptStatus = Literal["locked", "available", "in_progress", "mastered", "review_due"]
+ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", "unproven"]
+CurriculumStatus = Literal["generating", "draft", "active", "failed"]
+BranchMode = Literal["branch", "fork"]
 
 
 class CreateCurriculumRequest(BaseModel):
     topic: str
 
 
-class AnswerRequest(BaseModel):
-    answer: str
+class ApproveRequest(BaseModel):
+    branch_mode: BranchMode = "branch"
+
+
+class SettingsRequest(BaseModel):
+    branch_mode: BranchMode
+
+
+class ConceptKeyRequest(BaseModel):
+    concept_key: str
+
+
+class ReplyRequest(BaseModel):
+    message: str
 
 
 class QuestionRequest(BaseModel):
@@ -27,7 +41,7 @@ class QuestionRequest(BaseModel):
 class CurriculumSummary(BaseModel):
     id: uuid.UUID
     topic: str
-    status: Literal["draft", "active"]
+    status: CurriculumStatus
     created_at: datetime
 
     @classmethod
@@ -38,14 +52,23 @@ class CurriculumSummary(BaseModel):
 class ConceptOut(BaseModel):
     key: str
     title: str
+    area: str
     summary: str
     why_it_matters: str
     prerequisites: list[str]
     status: ConceptStatus
     mastery: float
+    review_due: bool
+
+    @classmethod
+    def of(cls, view: ConceptView) -> "ConceptOut":
+        return cls(**vars(view))
 
 
 class CurriculumOut(CurriculumSummary):
+    error: str | None
+    branch_mode: BranchMode
+    current_concept: str | None
     concepts: list[ConceptOut]
 
     @classmethod
@@ -56,18 +79,29 @@ class CurriculumOut(CurriculumSummary):
             topic=row.topic,
             status=row.status,
             created_at=row.created_at,
-            concepts=[ConceptOut(**vars(c)) for c in view.concepts],
+            error=row.error,
+            branch_mode=row.branch_mode,
+            current_concept=view.current_concept,
+            concepts=[ConceptOut.of(c) for c in view.concepts],
         )
 
 
+class Message(BaseModel):
+    role: Literal["tutor", "learner"]
+    text: str
+
+
 class LessonOut(BaseModel):
+    """A learning session: a lesson (for new/continue) followed by a check conversation."""
+
     id: uuid.UUID
     concept_key: str
-    reason: Literal["review", "continue", "new"]
-    explanation: str
-    example: str
-    check_question: str
+    reason: Literal["new", "continue", "review", "verify", "placement"]
+    explanation: str | None
+    example: str | None
     new_terms: list[str]
+    messages: list[Message]
+    finished: bool
 
     @classmethod
     def of(cls, row: LessonRow) -> "LessonOut":
@@ -77,32 +111,43 @@ class LessonOut(BaseModel):
             reason=row.reason,
             explanation=row.explanation,
             example=row.example,
-            check_question=row.check_question,
             new_terms=row.new_terms,
+            messages=[Message(**m) for m in row.messages],
+            finished=row.finished_at is not None,
         )
 
 
-class NextLessonOut(BaseModel):
-    """`lesson` is null when everything is mastered and no review is due."""
+class NextOut(BaseModel):
+    """What happens next: a session, a choice of direction, or everything is done."""
 
-    lesson: LessonOut | None
-
-
-class AnswerOut(BaseModel):
-    score: float
-    feedback: str
-    misconceptions: list[str]
-    mastery: float
-    mastered: bool
+    kind: Literal["lesson", "choice", "done"]
+    lesson: LessonOut | None = None
+    options: list[ConceptOut] = []
 
     @classmethod
-    def of(cls, result: AnswerResult) -> "AnswerOut":
+    def of(cls, result: LessonRow | ChoiceView | None) -> "NextOut":
+        if result is None:
+            return cls(kind="done")
+        if isinstance(result, ChoiceView):
+            return cls(kind="choice", options=[ConceptOut.of(o) for o in result.options])
+        return cls(kind="lesson", lesson=LessonOut.of(result))
+
+
+class ReplyOut(BaseModel):
+    lesson: LessonOut
+    done: bool
+    passed: bool | None
+    status: ConceptStatus
+    can_move_on: bool
+
+    @classmethod
+    def of(cls, result: ReplyResult) -> "ReplyOut":
         return cls(
-            score=result.grade.score,
-            feedback=result.grade.feedback,
-            misconceptions=result.grade.misconceptions,
-            mastery=result.state.mastery,
-            mastered=result.mastered,
+            lesson=LessonOut.of(result.lesson),
+            done=result.done,
+            passed=result.passed,
+            status=result.status,
+            can_move_on=result.can_move_on,
         )
 
 

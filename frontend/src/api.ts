@@ -1,44 +1,68 @@
 // Typed client for the backend API (see backend/app/api/schemas.py).
 
-export type ConceptStatus = "locked" | "available" | "in_progress" | "mastered" | "review_due";
+export type ConceptStatus =
+  | "locked"
+  | "available"
+  | "learning"
+  | "passed"
+  | "skipped"
+  | "unproven";
+export type CurriculumStatus = "generating" | "draft" | "active" | "failed";
+export type BranchMode = "branch" | "fork";
 
 export interface CurriculumSummary {
   id: string;
   topic: string;
-  status: "draft" | "active";
+  status: CurriculumStatus;
   created_at: string;
 }
 
 export interface Concept {
   key: string;
   title: string;
+  area: string;
   summary: string;
   why_it_matters: string;
   prerequisites: string[];
   status: ConceptStatus;
   mastery: number;
+  review_due: boolean;
 }
 
 export interface Curriculum extends CurriculumSummary {
+  error: string | null;
+  branch_mode: BranchMode;
+  current_concept: string | null;
   concepts: Concept[];
+}
+
+export interface Message {
+  role: "tutor" | "learner";
+  text: string;
 }
 
 export interface Lesson {
   id: string;
   concept_key: string;
-  reason: "review" | "continue" | "new";
-  explanation: string;
-  example: string;
-  check_question: string;
+  reason: "new" | "continue" | "review" | "verify" | "placement";
+  explanation: string | null;
+  example: string | null;
   new_terms: string[];
+  messages: Message[];
+  finished: boolean;
 }
 
-export interface AnswerResult {
-  score: number;
-  feedback: string;
-  misconceptions: string[];
-  mastery: number;
-  mastered: boolean;
+export type NextStep =
+  | { kind: "lesson"; lesson: Lesson; options: Concept[] }
+  | { kind: "choice"; lesson: null; options: Concept[] }
+  | { kind: "done"; lesson: null; options: Concept[] };
+
+export interface ReplyResult {
+  lesson: Lesson;
+  done: boolean;
+  passed: boolean | null;
+  status: ConceptStatus;
+  can_move_on: boolean;
 }
 
 export interface QuestionResult {
@@ -66,14 +90,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   listCurricula: () => request<CurriculumSummary[]>("GET", "/curricula"),
-  createCurriculum: (topic: string) => request<Curriculum>("POST", "/curricula", { topic }),
+  createCurriculum: (topic: string) =>
+    request<CurriculumSummary>("POST", "/curricula", { topic }),
   getCurriculum: (id: string) => request<Curriculum>("GET", `/curricula/${id}`),
-  approve: (id: string) => request<Curriculum>("POST", `/curricula/${id}/approve`),
+  approve: (id: string, branchMode: BranchMode) =>
+    request<Curriculum>("POST", `/curricula/${id}/approve`, { branch_mode: branchMode }),
+  updateSettings: (id: string, branchMode: BranchMode) =>
+    request<Curriculum>("PUT", `/curricula/${id}/settings`, { branch_mode: branchMode }),
   deleteCurriculum: (id: string) => request<void>("DELETE", `/curricula/${id}`),
-  currentLesson: (id: string) =>
-    request<{ lesson: Lesson | null }>("POST", `/curricula/${id}/lesson`),
-  answer: (lessonId: string, answer: string) =>
-    request<AnswerResult>("POST", `/lessons/${lessonId}/answer`, { answer }),
+  next: (id: string) => request<NextStep>("POST", `/curricula/${id}/next`),
+  choose: (id: string, conceptKey: string) =>
+    request<NextStep>("POST", `/curricula/${id}/choose`, { concept_key: conceptKey }),
+  startAt: (id: string, conceptKey: string) =>
+    request<NextStep>("POST", `/curricula/${id}/start`, { concept_key: conceptKey }),
+  moveOn: (id: string, conceptKey: string) =>
+    request<Curriculum>("POST", `/curricula/${id}/move-on`, { concept_key: conceptKey }),
+  reply: (lessonId: string, message: string) =>
+    request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, { message }),
   ask: (id: string, question: string) =>
     request<QuestionResult>("POST", `/curricula/${id}/questions`, { question }),
 };

@@ -31,6 +31,7 @@ Follow [WORKING_STYLE.md](WORKING_STYLE.md): short Done/Next replies in bullets,
 
 - **Everything runs in Docker.** Don't install packages, runtimes or tools on the host. Run, test, lint, migrate and add dependencies through `docker compose` (e.g. `docker compose run --rm backend pytest`). If a task seems to need a host install, stop and ask.
 - The engine (graph, learner model, picker) is deterministic: give it thorough unit tests.
+- **Design for alternatives.** When a behavior could reasonably be implemented more than one way (a scheduling rule, a branching strategy, an LLM provider, a layout), put it behind an interface (Protocol) and select the implementation through a factory or config. That way alternatives can be tried later and eventually offered to users as options. Name the alternatives considered in the TECH_SPEC decision.
 - Host shell is Windows (PowerShell / Git Bash). Keep scripts and docs cross-platform where practical.
 
 ## Git: local only

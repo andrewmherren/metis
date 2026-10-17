@@ -3,6 +3,13 @@ import { Link, useNavigate } from "react-router";
 
 import { api, type CurriculumSummary } from "../api";
 
+const STATUS_NOTES: Record<CurriculumSummary["status"], string> = {
+  generating: "Building map…",
+  draft: "Map ready to review",
+  active: "",
+  failed: "Map couldn't be built",
+};
+
 export default function HomePage() {
   const navigate = useNavigate();
   const [topic, setTopic] = useState("");
@@ -20,6 +27,7 @@ export default function HomePage() {
     setCreating(true);
     setError(null);
     try {
+      // Returns at once; the map is built in the background and grows on the next page.
       const curriculum = await api.createCurriculum(topic);
       navigate(`/learn/${curriculum.id}`);
     } catch (err) {
@@ -33,8 +41,8 @@ export default function HomePage() {
       <section className="card hero">
         <h1>What do you want to learn?</h1>
         <p className="muted">
-          You'll get a map of the subject first, then learn it one small idea at a time, in an
-          order that builds on what you already know.
+          You'll get a map of the whole subject first. Then learn it one small idea at a time,
+          starting wherever you like.
         </p>
         <form onSubmit={create} className="topic-form">
           <input
@@ -46,12 +54,9 @@ export default function HomePage() {
             disabled={creating}
           />
           <button type="submit" disabled={creating || !topic.trim()}>
-            {creating ? "Mapping it out…" : "Start"}
+            {creating ? "Starting…" : "Start"}
           </button>
         </form>
-        {creating && (
-          <p className="muted">Building your map of “{topic}”. This can take up to a minute.</p>
-        )}
         {error && <p className="error">{error}</p>}
       </section>
 
@@ -62,7 +67,7 @@ export default function HomePage() {
             {curricula.map((c) => (
               <li key={c.id}>
                 <Link to={`/learn/${c.id}`}>{c.topic}</Link>
-                <span className="muted">{c.status === "draft" ? "Map not approved yet" : ""}</span>
+                <span className="muted">{STATUS_NOTES[c.status]}</span>
               </li>
             ))}
           </ul>

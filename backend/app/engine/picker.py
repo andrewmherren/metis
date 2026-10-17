@@ -5,13 +5,31 @@ from datetime import datetime
 from enum import StrEnum
 
 from app.engine.graph import ConceptGraph
-from app.engine.learner import LearnerModel
+from app.engine.learner import NEEDS_VERIFICATION, LearnerModel, Standing
+from app.engine.policies import (
+    BranchPolicy,
+    Choice,
+    EveryNthLesson,
+    NamedBranchPolicy,
+    PathContext,
+    VerificationCadence,
+)
+
+
+class _Always:
+    def is_due(self, lessons_since_last_verification: int) -> bool:
+        return True
+
+
+_ALWAYS = _Always()
 
 
 class Reason(StrEnum):
-    REVIEW = "review"  # mastered earlier, now due for spaced review
-    CONTINUE = "continue"  # started but not yet mastered
-    NEW = "new"  # never attempted; all prerequisites mastered
+    NEW = "new"  # first lesson on this concept
+    CONTINUE = "continue"  # being learned, not passed yet
+    REVIEW = "review"  # passed earlier, now due for spaced review
+    VERIFY = "verify"  # skipped or unproven; check whether it's really known
+    PLACEMENT = "placement"  # the learner chose to start here; check before teaching
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,38 +38,97 @@ class NextStep:
     reason: Reason
 
 
-def pick_next_concept(graph: ConceptGraph, learner: LearnerModel, now: datetime) -> NextStep | None:
-    """Choose what to teach next, or None when every concept is mastered and nothing is due.
+@dataclass(frozen=True, slots=True)
+class PickerState:
+    """Everything about the learner's path that isn't per-concept state."""
+
+    focus_concept: str | None = None  # clicked by the learner, or chosen at a fork
+    path: PathContext = PathContext()
+    lessons_since_verification: int = 0
+
+
+def pick_next_concept(
+    graph: ConceptGraph,
+    learner: LearnerModel,
+    now: datetime,
+    state: PickerState | None = None,
+    branch_policy: BranchPolicy | None = None,
+    cadence: VerificationCadence | None = None,
+) -> NextStep | Choice | None:
+    """Choose what to teach next, ask the learner to choose, or None when nothing is left.
 
     Priority:
-    1. Due reviews, most overdue first: protect what's already learned.
-    2. Unfinished concepts, weakest first: close gaps before adding material.
-    3. New concepts whose prerequisites are all mastered, in teaching order.
-    Every choice requires mastered prerequisites, including reviews: if a foundation slips
-    (failed review), it is relearned before anything built on it is reviewed or taught.
-    Ties always fall back to teaching order, so the same state gives the same answer.
+    1. The learner's focus concept, until it's passed: they asked for it.
+    2. A verification check, every Nth lesson: confirm skipped/unproven concepts,
+       foundations first.
+    3. Due spaced reviews, most overdue first: protect what's been learned.
+    4. Concepts being learned, weakest first: close gaps before adding material.
+    5. New concepts whose prerequisites are cleared, chosen by the branch policy.
+    6. Anything still skipped or unproven, so nothing stays unverified once the rest is done.
+    Ties fall back to teaching order, so the same state always gives the same answer.
     """
-    mastered = learner.mastered()
+    state = state or PickerState()
+    picker = _Picker(graph, learner, now)
+    return (
+        picker.focus(state.focus_concept)
+        or picker.verification(cadence or EveryNthLesson(), state.lessons_since_verification)
+        or picker.due_review()
+        or picker.continue_learning()
+        or picker.new(branch_policy or NamedBranchPolicy(), state.path)
+        or picker.verification(_ALWAYS, 0)
+    )
 
-    due = [
-        cid
-        for cid in graph.order
-        if cid in mastered
-        and graph.is_unlocked(cid, mastered)
-        and learner.is_due_for_review(cid, now)
-    ]
-    if due:
-        most_overdue = min(due, key=lambda cid: (learner.state(cid).next_review, graph.rank(cid)))
+
+class _Picker:
+    def __init__(self, graph: ConceptGraph, learner: LearnerModel, now: datetime) -> None:
+        self.graph, self.learner, self.now = graph, learner, now
+        self.cleared = learner.cleared()
+
+    def _unlocked(self, standing_filter) -> list[str]:
+        return [
+            cid
+            for cid in self.graph.order
+            if standing_filter(self.learner.standing(cid))
+            and self.graph.is_unlocked(cid, self.cleared)
+        ]
+
+    def focus(self, focus: str | None) -> NextStep | None:
+        if focus not in self.graph or self.learner.standing(focus) is Standing.PASSED:
+            return None
+        if not self.graph.is_unlocked(focus, self.cleared):
+            return None
+        reason = Reason.NEW if self.learner.state(focus).attempts == 0 else Reason.CONTINUE
+        return NextStep(focus, reason)
+
+    def verification(self, cadence: VerificationCadence, since: int) -> NextStep | None:
+        if not cadence.is_due(since):
+            return None
+        to_verify = self._unlocked(lambda s: s in NEEDS_VERIFICATION)
+        return NextStep(to_verify[0], Reason.VERIFY) if to_verify else None
+
+    def due_review(self) -> NextStep | None:
+        due = [
+            cid
+            for cid in self._unlocked(lambda s: s is Standing.PASSED)
+            if self.learner.is_due_for_review(cid, self.now)
+        ]
+        if not due:
+            return None
+        rank = self.graph.rank
+        most_overdue = min(due, key=lambda c: (self.learner.state(c).next_review, rank(c)))
         return NextStep(most_overdue, Reason.REVIEW)
 
-    teachable = [
-        cid for cid in graph.order if cid not in mastered and graph.is_unlocked(cid, mastered)
-    ]
-    started = [cid for cid in teachable if learner.state(cid).attempts > 0]
-    if started:
-        weakest = min(started, key=lambda cid: (learner.state(cid).mastery, graph.rank(cid)))
+    def continue_learning(self) -> NextStep | None:
+        learning = self._unlocked(lambda s: s is Standing.LEARNING)
+        if not learning:
+            return None
+        rank = self.graph.rank
+        weakest = min(learning, key=lambda c: (self.learner.state(c).mastery, rank(c)))
         return NextStep(weakest, Reason.CONTINUE)
 
-    if teachable:
-        return NextStep(teachable[0], Reason.NEW)
-    return None
+    def new(self, policy: BranchPolicy, path: PathContext) -> NextStep | Choice | None:
+        new = self._unlocked(lambda s: s is Standing.NEW)
+        if not new:
+            return None
+        choice = policy.choose(self.graph, new, path)
+        return choice if isinstance(choice, Choice) else NextStep(choice, Reason.NEW)

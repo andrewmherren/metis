@@ -8,9 +8,9 @@ import pytest
 
 from app.llm import LLMError, LLMRefusalError
 from app.llm.openai_client import OpenAICompatibleLLM
-from app.tutor import Grade
+from app.tutor.schemas import CheckQuestion
 
-GRADE = Grade(score=1.0, feedback="Great", misconceptions=[])
+RESULT = CheckQuestion(question="Why?")
 
 
 class StubCompletions:
@@ -33,19 +33,19 @@ def make_llm(message=None, error=None, send_reasoning_effort=False):
     return llm, completions
 
 
-def message(parsed=GRADE, refusal=None):
+def message(parsed=RESULT, refusal=None):
     return SimpleNamespace(parsed=parsed, refusal=refusal)
 
 
 def generate(llm):
     return llm.generate(
-        system="sys", prompt="hello", output_type=Grade, model="qwen3", effort="high"
+        system="sys", prompt="hello", output_type=CheckQuestion, model="qwen3", effort="high"
     )
 
 
 def test_returns_parsed_output_and_sends_expected_request():
     llm, completions = make_llm(message())
-    assert generate(llm) == GRADE
+    assert generate(llm) == RESULT
 
     sent = completions.kwargs
     assert sent["model"] == "qwen3"
@@ -53,7 +53,7 @@ def test_returns_parsed_output_and_sends_expected_request():
         {"role": "system", "content": "sys"},
         {"role": "user", "content": "hello"},
     ]
-    assert sent["response_format"] is Grade
+    assert sent["response_format"] is CheckQuestion
     assert "reasoning_effort" not in sent
 
 
@@ -77,11 +77,11 @@ def test_missing_parsed_output_raises():
 
 def test_schema_mismatch_from_a_small_model_is_wrapped():
     try:
-        Grade.model_validate({"score": "not a number"})
+        CheckQuestion.model_validate({"question": 5})
     except Exception as exc:  # noqa: BLE001 - capturing a real ValidationError to replay
         validation_error = exc
     llm, _ = make_llm(error=validation_error)
-    with pytest.raises(LLMError, match="didn't match Grade"):
+    with pytest.raises(LLMError, match="didn't match CheckQuestion"):
         generate(llm)
 
 
@@ -91,3 +91,48 @@ def test_sdk_errors_are_wrapped():
     with pytest.raises(LLMError, match="request failed") as excinfo:
         generate(llm)
     assert excinfo.value.__cause__ is error
+
+
+class StubChatStream:
+    def __init__(self, chunks, refusal=None):
+        self._events = [SimpleNamespace(type="content.delta", delta=c) for c in chunks]
+        self._refusal = refusal
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def __iter__(self):
+        return iter(self._events)
+
+    def get_final_completion(self):
+        message = SimpleNamespace(refusal=self._refusal)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+def make_streaming(chunks, refusal=None):
+    completions = SimpleNamespace(stream=lambda **kwargs: StubChatStream(chunks, refusal))
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    return OpenAICompatibleLLM(api_key="unused", client=client)
+
+
+def stream(llm):
+    return llm.generate_streaming(
+        system="s",
+        prompt="p",
+        output_type=CheckQuestion,
+        model="m",
+        effort="low",
+        on_partial=lambda partial: None,
+    )
+
+
+def test_streaming_returns_the_validated_object():
+    assert stream(make_streaming(['{"question"', ': "Why?"}'])) == CheckQuestion(question="Why?")
+
+
+def test_streaming_refusal_raises():
+    with pytest.raises(LLMRefusalError, match="declined"):
+        stream(make_streaming(['{"question": ""}'], refusal="no"))

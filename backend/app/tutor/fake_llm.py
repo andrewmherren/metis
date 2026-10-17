@@ -2,30 +2,61 @@
 
 Produces plausible-shaped output for every tutor task without a model or API cost, so the
 whole app can be clicked through offline. It is obviously fake in its wording on purpose.
+
+The fake curriculum is a small inverted tree:
+
+    foundations → key_terms ──┬→ growth_basics → growth_advanced ─┐
+                              └→ risk_basics ──→ risk_advanced ───┴→ putting_it_together
+
+Checks score by length: 12+ words → 0.9 (done); 5-11 words → a follow-up question, then
+0.75; under 5 words → 0.2 (done).
 """
 
 import re
+import time
 
 from pydantic import BaseModel
 
 from app.llm import Effort
-from app.tutor.schemas import GeneratedConcept, GeneratedCurriculum, Grade, Lesson, QuestionRouting
+from app.llm.client import PartialCallback, T
+from app.llm.streaming import consume_json_stream
+from app.tutor.schemas import (
+    CheckQuestion,
+    CheckTurn,
+    GeneratedConcept,
+    GeneratedCurriculum,
+    Lesson,
+    QuestionRouting,
+)
 
 _LEARNER_INPUT = re.compile(r"<learner_input>\n(.*?)\n</learner_input>", re.DOTALL)
 _CONCEPT_TO_TEACH = re.compile(r"Teach this concept:\n- (.+?):")
+_CONCEPT_CHECKED = re.compile(
+    r"(?:Concept being checked: |understands this concept, without teaching it first:\n- )(.+?):"
+)
 _CATALOG_ID = re.compile(r"^- ([a-z0-9_]+): ", re.MULTILINE)
 
 _CURRICULUM = [
-    ("foundations", "What {topic} is", []),
-    ("key_terms", "Key terms in {topic}", ["foundations"]),
-    ("how_it_works", "How {topic} works", ["foundations"]),
-    ("putting_it_together", "Putting {topic} ideas together", ["key_terms", "how_it_works"]),
-    ("common_mistakes", "Common beginner mistakes", ["putting_it_together"]),
-    ("advanced_horizon", "Advanced {topic}", ["common_mistakes"]),
+    ("foundations", "What {topic} is", "Core", []),
+    ("key_terms", "Key terms in {topic}", "Core", ["foundations"]),
+    ("growth_basics", "How {topic} creates growth", "Growth", ["key_terms"]),
+    ("risk_basics", "The risks in {topic}", "Risk", ["key_terms"]),
+    ("growth_advanced", "Advanced growth ideas", "Growth", ["growth_basics"]),
+    ("risk_advanced", "Managing risk", "Risk", ["risk_basics"]),
+    (
+        "putting_it_together",
+        "Putting {topic} together",
+        "Core",
+        ["growth_advanced", "risk_advanced"],
+    ),
 ]
 
 
 class FakeTutorLLM:
+    def __init__(self, stream_delay: float = 0.0) -> None:
+        # Seconds between streamed concepts, so the UI can show the map growing.
+        self._stream_delay = stream_delay
+
     def generate(
         self,
         *,
@@ -40,14 +71,46 @@ class FakeTutorLLM:
             return _curriculum(inputs[0] if inputs else "this topic")
         if output_type is Lesson:
             return _lesson(prompt, inputs)
-        if output_type is Grade:
-            return _grade(inputs[-1] if inputs else "")
+        if output_type is CheckQuestion:
+            return CheckQuestion(question=f"In your own words, what is {_checked_title(prompt)}?")
+        if output_type is CheckTurn:
+            return _check_turn(prompt, inputs)
         if output_type is QuestionRouting:
             return QuestionRouting(
                 concept_id=_CATALOG_ID.findall(prompt)[-1],
                 short_answer="(Fake answer) Good question — we'll cover it properly later.",
             )
         raise TypeError(f"FakeTutorLLM can't produce {output_type.__name__}")
+
+    def generate_streaming(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        output_type: type[T],
+        model: str,
+        effort: Effort,
+        on_partial: PartialCallback,
+    ) -> T:
+        full = self.generate(
+            system=system, prompt=prompt, output_type=output_type, model=model, effort=effort
+        )
+        text = full.model_dump_json()
+
+        def chunks():
+            # Stream one concept object at a time, the way a model's tokens would arrive.
+            pieces = re.split(r"(?<=\}),", text)
+            for i, piece in enumerate(pieces):
+                if self._stream_delay:
+                    time.sleep(self._stream_delay)
+                yield piece + ("," if i < len(pieces) - 1 else "")
+
+        return consume_json_stream(chunks(), output_type, on_partial)
+
+
+def _checked_title(prompt: str) -> str:
+    match = _CONCEPT_CHECKED.search(prompt)
+    return match.group(1) if match else "this concept"
 
 
 def _curriculum(topic: str) -> GeneratedCurriculum:
@@ -56,11 +119,12 @@ def _curriculum(topic: str) -> GeneratedCurriculum:
             GeneratedConcept(
                 id=cid,
                 title=title.format(topic=topic),
+                area=area,
                 summary=f"(Fake) A one-sentence summary of {title.format(topic=topic).lower()}.",
                 why_it_matters="(Fake) This unlocks the next ideas on your map.",
                 prerequisites=prereqs,
             )
-            for cid, title, prereqs in _CURRICULUM
+            for cid, title, area, prereqs in _CURRICULUM
         ]
     )
 
@@ -70,7 +134,7 @@ def _lesson(prompt: str, parked_questions: list[str]) -> Lesson:
     title = match.group(1) if match else "this concept"
     explanation = (
         f"(Fake lesson) This is where a short, plain-language explanation of {title} goes, "
-        "built only on ideas you've already mastered."
+        "built only on ideas you've already learned."
     )
     if parked_questions:
         explanation += " Earlier you asked: " + "; ".join(parked_questions)
@@ -82,12 +146,28 @@ def _lesson(prompt: str, parked_questions: list[str]) -> Lesson:
     )
 
 
-def _grade(answer: str) -> Grade:
-    words = len(answer.split())
-    score = 0.9 if words >= 12 else 0.6 if words >= 5 else 0.2
-    return Grade(
-        score=score,
-        feedback=f"(Fake grade) Scored by length: {words} words → {score}. "
-        "Write 12+ words to score high.",
-        misconceptions=[] if score >= 0.9 else ["(Fake) Answer was short."],
+def _check_turn(prompt: str, inputs: list[str]) -> CheckTurn:
+    words = len(inputs[-1].split()) if inputs else 0
+    already_followed_up = prompt.count("LEARNER:") > 1
+    last_turn = "This is the last turn" in prompt
+    if words >= 12 or (already_followed_up and words >= 5):
+        score = 0.9 if not already_followed_up else 0.75
+        return CheckTurn(
+            done=True,
+            score=score,
+            reply=f"(Fake) Nicely explained. Scored {score} by length.",
+            misconceptions=[],
+        )
+    if words >= 5 and not last_turn:
+        return CheckTurn(
+            done=False,
+            score=0.5,
+            reply="(Fake follow-up) Good start. Can you tell me more about why it matters?",
+            misconceptions=[],
+        )
+    return CheckTurn(
+        done=True,
+        score=0.2,
+        reply="(Fake) Not quite. Here's the key idea in one sentence.",
+        misconceptions=["(Fake) Answer was very short."],
     )

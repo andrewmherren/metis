@@ -8,9 +8,9 @@ import pytest
 
 from app.llm import LLMError, LLMRefusalError
 from app.llm.anthropic_client import AnthropicLLM
-from app.tutor import Grade
+from app.tutor.schemas import CheckQuestion
 
-GRADE = Grade(score=1.0, feedback="Great", misconceptions=[])
+RESULT = CheckQuestion(question="Why?")
 
 
 class StubMessages:
@@ -32,19 +32,23 @@ def make_llm(response=None, error=None):
 
 def generate(llm):
     return llm.generate(
-        system="sys", prompt="hello", output_type=Grade, model="claude-opus-5-5", effort="low"
+        system="sys",
+        prompt="hello",
+        output_type=CheckQuestion,
+        model="claude-opus-5-5",
+        effort="low",
     )
 
 
 def test_returns_parsed_output_and_sends_expected_request():
-    llm, messages = make_llm(SimpleNamespace(stop_reason="end_turn", parsed_output=GRADE))
-    assert generate(llm) == GRADE
+    llm, messages = make_llm(SimpleNamespace(stop_reason="end_turn", parsed_output=RESULT))
+    assert generate(llm) == RESULT
 
     sent = messages.kwargs
     assert sent["model"] == "claude-opus-5-5"
     assert sent["system"] == "sys"
     assert sent["messages"] == [{"role": "user", "content": "hello"}]
-    assert sent["output_format"] is Grade
+    assert sent["output_format"] is CheckQuestion
     assert sent["output_config"] == {"effort": "low"}
     assert sent["fallbacks"] == "default"
 
@@ -67,3 +71,52 @@ def test_sdk_errors_are_wrapped():
     with pytest.raises(LLMError, match="request failed") as excinfo:
         generate(llm)
     assert excinfo.value.__cause__ is error
+
+
+class StubStream:
+    def __init__(self, chunks, stop_reason="end_turn"):
+        self.text_stream = iter(chunks)
+        self._stop_reason = stop_reason
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def get_final_message(self):
+        return SimpleNamespace(stop_reason=self._stop_reason)
+
+
+def make_streaming_llm(chunks, stop_reason="end_turn"):
+    messages = SimpleNamespace(stream=lambda **kwargs: StubStream(chunks, stop_reason))
+    return AnthropicLLM(client=SimpleNamespace(beta=SimpleNamespace(messages=messages)))
+
+
+def stream(llm, partials):
+    return llm.generate_streaming(
+        system="s",
+        prompt="p",
+        output_type=CheckQuestion,
+        model="m",
+        effort="low",
+        on_partial=partials.append,
+    )
+
+
+def test_streaming_reports_partials_and_returns_the_validated_object():
+    partials = []
+    llm = make_streaming_llm(['{"quest', 'ion": "Wh', 'y?"}'])
+    assert stream(llm, partials) == CheckQuestion(question="Why?")
+    assert partials == [{"question": "Why?"}]
+
+
+def test_streaming_refusal_raises():
+    llm = make_streaming_llm(['{"question": ""}'], stop_reason="refusal")
+    with pytest.raises(LLMRefusalError):
+        stream(llm, [])
+
+
+def test_streaming_invalid_json_raises():
+    with pytest.raises(LLMError, match="didn't match"):
+        stream(make_streaming_llm(['{"nope": 1}']), [])

@@ -1,19 +1,35 @@
-"""Learner model: per-concept mastery estimates and spaced-review scheduling.
+"""Learner model: per-concept standing, mastery estimate, and spaced-review schedule.
 
-Deliberately simple for Stage 1:
-- Mastery is an exponential moving average of graded answer scores (0..1). Recent answers
-  count most, and one lucky answer isn't enough: with the default policy it takes two strong
-  answers in a row to cross the mastery threshold.
-- Mastered concepts are scheduled for review with a doubling interval (Leitner-style). A
-  passed review doubles the interval; a failed review drags mastery down, which can send the
-  concept back to being taught.
+Standing (TECH_SPEC D17):
+- NEW → LEARNING → PASSED through lessons. Lesson answers feed an exponential moving
+  average of graded scores; it takes two strong answers in a row to reach the threshold.
+- SKIPPED: jumped over when the learner passed a check on a more advanced concept.
+- UNPROVEN: a check wasn't passed, but the learner moved on anyway.
+SKIPPED, UNPROVEN and PASSED all "clear" a concept as a prerequisite. SKIPPED and UNPROVEN
+concepts come back as verification checks; passing one makes it PASSED.
 
-All tuning lives in `MasteryPolicy`, and callers only use `record_answer` / `seed` / queries,
-so this can later be swapped for Bayesian Knowledge Tracing or FSRS without touching the picker.
+Single checks (placement, review, verification) pass or fail on one graded conversation.
+PASSED concepts get spaced reviews with a doubling interval (Leitner-style).
+
+All tuning lives in `MasteryPolicy`; the picker only uses the public queries, so the
+estimator could be swapped (e.g. BKT or FSRS) without touching it.
 """
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from enum import StrEnum
+
+
+class Standing(StrEnum):
+    NEW = "new"
+    LEARNING = "learning"
+    PASSED = "passed"
+    SKIPPED = "skipped"
+    UNPROVEN = "unproven"
+
+
+CLEARED = frozenset({Standing.PASSED, Standing.SKIPPED, Standing.UNPROVEN})
+NEEDS_VERIFICATION = frozenset({Standing.SKIPPED, Standing.UNPROVEN})
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,8 +37,8 @@ class MasteryPolicy:
     learning_rate: float = 0.6  # weight of the newest score in the moving average
     # Two strong answers (~0.9 each, typical of a real grader) reach 0.756; two "mostly right"
     # answers (0.7) reach only 0.588, so they need more practice.
-    mastery_threshold: float = 0.75  # mastery at or above this counts as "mastered"
-    passing_score: float = 0.7  # a review scoring at least this counts as passed
+    mastery_threshold: float = 0.75  # lesson mastery at or above this → PASSED
+    passing_score: float = 0.7  # a single check scoring at least this passes
     first_review_interval: timedelta = timedelta(days=1)
     max_review_interval: timedelta = timedelta(days=60)
 
@@ -37,11 +53,12 @@ class MasteryPolicy:
 
 @dataclass(frozen=True, slots=True)
 class ConceptState:
+    standing: Standing = Standing.NEW
     mastery: float = 0.0
     attempts: int = 0
     last_seen: datetime | None = None
-    review_interval: timedelta | None = None  # set only while mastered
-    next_review: datetime | None = None  # set only while mastered
+    review_interval: timedelta | None = None  # set only while PASSED
+    next_review: datetime | None = None  # set only while PASSED
 
 
 class LearnerModel:
@@ -49,52 +66,97 @@ class LearnerModel:
         self.policy = policy or MasteryPolicy()
         self._states: dict[str, ConceptState] = {}
 
+    # --- queries ---
+
     def state(self, concept_id: str) -> ConceptState:
         return self._states.get(concept_id, ConceptState())
+
+    def standing(self, concept_id: str) -> Standing:
+        return self.state(concept_id).standing
 
     def states(self) -> dict[str, ConceptState]:
         """Every concept with recorded state (a snapshot, for persistence)."""
         return dict(self._states)
 
-    def restore(self, concept_id: str, state: ConceptState) -> None:
-        """Load previously persisted state as-is (no rescheduling)."""
-        self._states[concept_id] = state
+    def passed(self) -> frozenset[str]:
+        return self._with(lambda s: s.standing is Standing.PASSED)
 
-    def is_mastered(self, concept_id: str) -> bool:
-        return self.state(concept_id).mastery >= self.policy.mastery_threshold
-
-    def mastered(self) -> frozenset[str]:
-        return frozenset(cid for cid in self._states if self.is_mastered(cid))
+    def cleared(self) -> frozenset[str]:
+        """Concepts that satisfy prerequisites: passed, skipped, or moved on from."""
+        return self._with(lambda s: s.standing in CLEARED)
 
     def is_due_for_review(self, concept_id: str, now: datetime) -> bool:
         next_review = self.state(concept_id).next_review
         return next_review is not None and next_review <= now
 
-    def seed(self, concept_id: str, mastery: float, now: datetime) -> None:
-        """Set an initial estimate from the placement diagnostic (doesn't count as an attempt)."""
-        _check_unit_interval("mastery", mastery)
-        state = replace(self.state(concept_id), mastery=mastery)
-        self._states[concept_id] = self._schedule(state, now, review_passed=False)
+    # --- updates ---
 
-    def record_answer(self, concept_id: str, score: float, now: datetime) -> ConceptState:
-        """Fold a graded answer (0 = wrong, 1 = fully correct) into the estimate."""
+    def restore(self, concept_id: str, state: ConceptState) -> None:
+        """Load previously persisted state as-is (no rescheduling)."""
+        self._states[concept_id] = state
+
+    def record_lesson_answer(self, concept_id: str, score: float, now: datetime) -> ConceptState:
+        """Fold a lesson's graded answer into the moving average; PASSED once it's high enough."""
         _check_unit_interval("score", score)
         previous = self.state(concept_id)
-        was_mastered = previous.mastery >= self.policy.mastery_threshold
         mastery = previous.mastery + self.policy.learning_rate * (score - previous.mastery)
         state = replace(previous, mastery=mastery, attempts=previous.attempts + 1, last_seen=now)
-        review_passed = was_mastered and score >= self.policy.passing_score
-        self._states[concept_id] = self._schedule(state, now, review_passed)
-        return self._states[concept_id]
+        if previous.standing is Standing.PASSED:
+            return self._set(concept_id, self._check_result(state, previous, score, now))
+        if mastery >= self.policy.mastery_threshold:
+            return self._set(concept_id, self._pass(state, previous, now))
+        # Still working on it. An UNPROVEN concept stays cleared while it's being re-taught.
+        standing = (
+            Standing.UNPROVEN if previous.standing in NEEDS_VERIFICATION else Standing.LEARNING
+        )
+        return self._set(concept_id, replace(state, standing=standing))
 
-    def _schedule(self, state: ConceptState, now: datetime, review_passed: bool) -> ConceptState:
-        if state.mastery < self.policy.mastery_threshold:
-            return replace(state, review_interval=None, next_review=None)
-        if review_passed and state.review_interval is not None:
-            interval = min(state.review_interval * 2, self.policy.max_review_interval)
+    def record_check(self, concept_id: str, score: float, now: datetime) -> ConceptState:
+        """A single knowledge check (placement, review, verification): pass or not."""
+        _check_unit_interval("score", score)
+        previous = self.state(concept_id)
+        mastery = previous.mastery + self.policy.learning_rate * (score - previous.mastery)
+        state = replace(previous, mastery=mastery, attempts=previous.attempts + 1, last_seen=now)
+        return self._set(concept_id, self._check_result(state, previous, score, now))
+
+    def skip(self, concept_id: str) -> None:
+        """Jumped over by passing something more advanced. Never downgrades a cleared concept."""
+        if self.standing(concept_id) not in CLEARED:
+            self._set(concept_id, replace(self.state(concept_id), standing=Standing.SKIPPED))
+
+    def move_on(self, concept_id: str) -> None:
+        """The learner chose to advance without passing; it stays cleared but unproven."""
+        if self.standing(concept_id) is not Standing.PASSED:
+            self._set(concept_id, replace(self.state(concept_id), standing=Standing.UNPROVEN))
+
+    # --- internals ---
+
+    def _check_result(
+        self, state: ConceptState, previous: ConceptState, score: float, now: datetime
+    ) -> ConceptState:
+        if score >= self.policy.passing_score:
+            return self._pass(
+                replace(state, mastery=max(state.mastery, self.policy.mastery_threshold)),
+                previous,
+                now,
+            )
+        return replace(state, standing=Standing.UNPROVEN, review_interval=None, next_review=None)
+
+    def _pass(self, state: ConceptState, previous: ConceptState, now: datetime) -> ConceptState:
+        if previous.standing is Standing.PASSED and previous.review_interval is not None:
+            interval = min(previous.review_interval * 2, self.policy.max_review_interval)
         else:
             interval = self.policy.first_review_interval
-        return replace(state, review_interval=interval, next_review=now + interval)
+        return replace(
+            state, standing=Standing.PASSED, review_interval=interval, next_review=now + interval
+        )
+
+    def _set(self, concept_id: str, state: ConceptState) -> ConceptState:
+        self._states[concept_id] = state
+        return state
+
+    def _with(self, predicate) -> frozenset[str]:
+        return frozenset(cid for cid, s in self._states.items() if predicate(s))
 
 
 def _check_unit_interval(name: str, value: float) -> None:

@@ -3,19 +3,21 @@ threadpool instead of stalling the event loop."""
 
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, BackgroundTasks, status
 
-from app.api.deps import Service
+from app.api.deps import Generator, Service
 from app.api.schemas import (
-    AnswerOut,
-    AnswerRequest,
+    ApproveRequest,
+    ConceptKeyRequest,
     CreateCurriculumRequest,
     CurriculumOut,
     CurriculumSummary,
-    LessonOut,
-    NextLessonOut,
+    NextOut,
     QuestionOut,
     QuestionRequest,
+    ReplyOut,
+    ReplyRequest,
+    SettingsRequest,
 )
 
 router = APIRouter(prefix="/api")
@@ -26,9 +28,17 @@ def list_curricula(service: Service) -> list[CurriculumSummary]:
     return [CurriculumSummary.of(row) for row in service.list_curricula()]
 
 
-@router.post("/curricula", status_code=status.HTTP_201_CREATED)
-def create_curriculum(body: CreateCurriculumRequest, service: Service) -> CurriculumOut:
-    return CurriculumOut.of_view(service.create_curriculum(body.topic))
+@router.post("/curricula", status_code=status.HTTP_202_ACCEPTED)
+def create_curriculum(
+    body: CreateCurriculumRequest,
+    service: Service,
+    generator: Generator,
+    background: BackgroundTasks,
+) -> CurriculumSummary:
+    """Starts generating the map; poll GET /curricula/{id} to watch it grow."""
+    curriculum = service.start_curriculum(body.topic)
+    background.add_task(generator.run, curriculum.id)
+    return CurriculumSummary.of(curriculum)
 
 
 @router.get("/curricula/{curriculum_id}")
@@ -37,8 +47,17 @@ def get_curriculum(curriculum_id: uuid.UUID, service: Service) -> CurriculumOut:
 
 
 @router.post("/curricula/{curriculum_id}/approve")
-def approve_curriculum(curriculum_id: uuid.UUID, service: Service) -> CurriculumOut:
-    return CurriculumOut.of_view(service.approve(curriculum_id))
+def approve_curriculum(
+    curriculum_id: uuid.UUID, body: ApproveRequest, service: Service
+) -> CurriculumOut:
+    return CurriculumOut.of_view(service.approve(curriculum_id, body.branch_mode))
+
+
+@router.put("/curricula/{curriculum_id}/settings")
+def update_settings(
+    curriculum_id: uuid.UUID, body: SettingsRequest, service: Service
+) -> CurriculumOut:
+    return CurriculumOut.of_view(service.update_settings(curriculum_id, body.branch_mode))
 
 
 @router.delete("/curricula/{curriculum_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -46,15 +65,29 @@ def delete_curriculum(curriculum_id: uuid.UUID, service: Service) -> None:
     service.delete(curriculum_id)
 
 
-@router.post("/curricula/{curriculum_id}/lesson")
-def current_lesson(curriculum_id: uuid.UUID, service: Service) -> NextLessonOut:
-    lesson = service.current_lesson(curriculum_id)
-    return NextLessonOut(lesson=LessonOut.of(lesson) if lesson else None)
+@router.post("/curricula/{curriculum_id}/next")
+def next_step(curriculum_id: uuid.UUID, service: Service) -> NextOut:
+    return NextOut.of(service.next(curriculum_id))
 
 
-@router.post("/lessons/{lesson_id}/answer")
-def submit_answer(lesson_id: uuid.UUID, body: AnswerRequest, service: Service) -> AnswerOut:
-    return AnswerOut.of(service.submit_answer(lesson_id, body.answer))
+@router.post("/curricula/{curriculum_id}/choose")
+def choose(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service) -> NextOut:
+    return NextOut.of(service.choose(curriculum_id, body.concept_key))
+
+
+@router.post("/curricula/{curriculum_id}/start")
+def start_concept(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service) -> NextOut:
+    return NextOut.of(service.start_concept(curriculum_id, body.concept_key))
+
+
+@router.post("/curricula/{curriculum_id}/move-on")
+def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service) -> CurriculumOut:
+    return CurriculumOut.of_view(service.move_on(curriculum_id, body.concept_key))
+
+
+@router.post("/lessons/{lesson_id}/reply")
+def reply(lesson_id: uuid.UUID, body: ReplyRequest, service: Service) -> ReplyOut:
+    return ReplyOut.of(service.reply(lesson_id, body.message))
 
 
 @router.post("/curricula/{curriculum_id}/questions")

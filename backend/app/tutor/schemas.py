@@ -10,13 +10,18 @@ from pydantic import BaseModel, Field
 class GeneratedConcept(BaseModel):
     id: str = Field(description="Short snake_case identifier, unique within the curriculum")
     title: str = Field(description="Plain-language name a beginner would recognize")
+    area: str = Field(
+        description="Short name of the branch this concept belongs to; 'Core' for the trunk"
+    )
     summary: str = Field(description="One sentence: what this concept is")
     why_it_matters: str = Field(description="One sentence: why a learner would want this")
     prerequisites: list[str] = Field(description="ids of concepts that must be learned first")
 
 
 class GeneratedCurriculum(BaseModel):
-    concepts: list[GeneratedConcept] = Field(description="Listed in a sensible teaching order")
+    concepts: list[GeneratedConcept] = Field(
+        description="Every concept listed after all of its prerequisites"
+    )
 
 
 class Lesson(BaseModel):
@@ -28,9 +33,20 @@ class Lesson(BaseModel):
     new_terms: list[str] = Field(description="Every term this lesson introduces and defines")
 
 
-class Grade(BaseModel):
-    score: float = Field(description="0.0 (no understanding) to 1.0 (full understanding)")
-    feedback: str = Field(description="Two or three encouraging, specific sentences")
+class CheckQuestion(BaseModel):
+    question: str = Field(
+        description="One open question that shows whether the learner understands the concept"
+    )
+
+
+class CheckTurn(BaseModel):
+    """The tutor's next move in a knowledge-check conversation."""
+
+    done: bool = Field(description="True when the check is finished")
+    score: float = Field(description="0.0 to 1.0: understanding shown in the whole conversation")
+    reply: str = Field(
+        description="If not done: a follow-up question about what's missing. If done: feedback"
+    )
     misconceptions: list[str] = Field(description="Specific misunderstandings shown, if any")
 
 

@@ -6,8 +6,8 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import get_session
-from app.learning import LearningService
+from app.db import SessionLocal, get_session
+from app.learning import CurriculumGenerator, LearningService, SessionFactory
 from app.tutor import Tutor
 from app.tutor.factory import build_tutor
 
@@ -21,12 +21,32 @@ def get_clock():
     return lambda: datetime.now(UTC)
 
 
+def get_session_factory() -> SessionFactory:
+    """For work that outlives the request (background generation)."""
+    return SessionLocal
+
+
 def get_service(
     session: Annotated[Session, Depends(get_session)],
     tutor: Annotated[Tutor, Depends(get_tutor)],
     clock: Annotated[object, Depends(get_clock)],
 ) -> LearningService:
-    return LearningService(session, tutor, clock)
+    settings = get_settings()
+    return LearningService(
+        session,
+        tutor,
+        clock,
+        verify_every_n_lessons=settings.verify_every_n_lessons,
+        max_follow_ups=settings.max_check_follow_ups,
+    )
+
+
+def get_generator(
+    session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    tutor: Annotated[Tutor, Depends(get_tutor)],
+) -> CurriculumGenerator:
+    return CurriculumGenerator(session_factory, tutor)
 
 
 Service = Annotated[LearningService, Depends(get_service)]
+Generator = Annotated[CurriculumGenerator, Depends(get_generator)]

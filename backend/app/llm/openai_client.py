@@ -1,10 +1,14 @@
 """OpenAI-compatible implementation of `StructuredLLM`: OpenAI itself, Ollama, or any other
 server that speaks the Chat Completions API with `response_format` structured outputs."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 import openai
 import pydantic
 
-from app.llm.client import Effort, LLMError, LLMRefusalError, T
+from app.llm.client import Effort, LLMError, LLMRefusalError, PartialCallback, T
+from app.llm.streaming import consume_json_stream
 
 
 class OpenAICompatibleLLM:
@@ -20,6 +24,19 @@ class OpenAICompatibleLLM:
         # Only reasoning models accept `reasoning_effort`; others reject the request outright.
         self._send_reasoning_effort = send_reasoning_effort
 
+    def _request(self, system: str, prompt: str, output_type: type, model: str, effort: Effort):
+        request = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "response_format": output_type,
+        }
+        if self._send_reasoning_effort:
+            request["reasoning_effort"] = effort
+        return request
+
     def generate(
         self,
         *,
@@ -29,30 +46,55 @@ class OpenAICompatibleLLM:
         model: str,
         effort: Effort,
     ) -> T:
-        extra = {"reasoning_effort": effort} if self._send_reasoning_effort else {}
-        try:
+        with _translate_errors(output_type):
             completion = self._client.chat.completions.parse(
-                model=model,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": prompt},
-                ],
-                response_format=output_type,
-                **extra,
+                **self._request(system, prompt, output_type, model, effort)
             )
-        except openai.LengthFinishReasonError as exc:
-            raise LLMError("Response hit the token limit and was cut off") from exc
-        except openai.ContentFilterFinishReasonError as exc:
-            raise LLMRefusalError("The model's content filter blocked this request") from exc
-        except pydantic.ValidationError as exc:
-            # Common with small local models: JSON that doesn't match the schema.
-            raise LLMError(f"Model output didn't match {output_type.__name__}: {exc}") from exc
-        except openai.APIError as exc:
-            raise LLMError(f"Model request failed: {exc}") from exc
+        return _parsed(completion.choices[0].message)
 
-        message = completion.choices[0].message
-        if message.refusal:
-            raise LLMRefusalError(f"The model declined: {message.refusal}")
-        if message.parsed is None:
-            raise LLMError("The model returned no structured output")
-        return message.parsed
+    def generate_streaming(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        output_type: type[T],
+        model: str,
+        effort: Effort,
+        on_partial: PartialCallback,
+    ) -> T:
+        def chunks() -> Iterator[str]:
+            with self._client.chat.completions.stream(
+                **self._request(system, prompt, output_type, model, effort)
+            ) as stream:
+                for event in stream:
+                    if event.type == "content.delta":
+                        yield event.delta
+                message = stream.get_final_completion().choices[0].message
+                if message.refusal:
+                    raise LLMRefusalError(f"The model declined: {message.refusal}")
+
+        with _translate_errors(output_type):
+            return consume_json_stream(chunks(), output_type, on_partial)
+
+
+@contextmanager
+def _translate_errors(output_type: type):
+    try:
+        yield
+    except openai.LengthFinishReasonError as exc:
+        raise LLMError("Response hit the token limit and was cut off") from exc
+    except openai.ContentFilterFinishReasonError as exc:
+        raise LLMRefusalError("The model's content filter blocked this request") from exc
+    except pydantic.ValidationError as exc:
+        # Common with small local models: JSON that doesn't match the schema.
+        raise LLMError(f"Model output didn't match {output_type.__name__}: {exc}") from exc
+    except openai.APIError as exc:
+        raise LLMError(f"Model request failed: {exc}") from exc
+
+
+def _parsed(message):
+    if message.refusal:
+        raise LLMRefusalError(f"The model declined: {message.refusal}")
+    if message.parsed is None:
+        raise LLMError("The model returned no structured output")
+    return message.parsed

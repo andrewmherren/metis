@@ -31,8 +31,15 @@ class CurriculumRow(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     topic: Mapped[str] = mapped_column(String(200))
     version: Mapped[int] = mapped_column(default=1)
-    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft | active
+    # generating → draft (map ready for review) → active; or generating → failed
+    status: Mapped[str] = mapped_column(String(16), default="generating")
+    error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    # Learning path (TECH_SPEC D17)
+    branch_mode: Mapped[str] = mapped_column(String(16), default="branch")  # engine.BranchMode
+    focus_concept: Mapped[str | None] = mapped_column(String(100))
+    focus_area: Mapped[str | None] = mapped_column(String(100))
 
     concepts: Mapped[list["ConceptRow"]] = relationship(
         order_by="ConceptRow.position", cascade="all, delete-orphan", passive_deletes=True
@@ -46,8 +53,9 @@ class ConceptRow(Base):
         ForeignKey("curricula.id", ondelete="CASCADE"), primary_key=True
     )
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
-    position: Mapped[int]  # teaching order
+    position: Mapped[int]  # teaching order (stream order while generating)
     title: Mapped[str] = mapped_column(Text)
+    area: Mapped[str] = mapped_column(String(100), default="Core")
     summary: Mapped[str] = mapped_column(Text)
     why_it_matters: Mapped[str] = mapped_column(Text)
     prerequisites: Mapped[list[str]] = mapped_column(JSONB)
@@ -61,6 +69,7 @@ class ConceptStateRow(Base):
 
     curriculum_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     concept_key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    standing: Mapped[str] = mapped_column(String(16))  # engine.Standing
     mastery: Mapped[float] = mapped_column(Float)
     attempts: Mapped[int]
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -69,7 +78,11 @@ class ConceptStateRow(Base):
 
 
 class LessonRow(Base):
-    """One lesson as taught, plus the learner's answer and grade once submitted."""
+    """One learning session on a concept: an optional lesson, then a check conversation.
+
+    `reason` (engine.Reason) says why: new/continue lessons teach first; review, verify and
+    placement sessions are a check only (explanation/example empty).
+    """
 
     __tablename__ = "lessons"
     __table_args__ = (_concept_fk(),)
@@ -77,18 +90,19 @@ class LessonRow(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     curriculum_id: Mapped[uuid.UUID]
     concept_key: Mapped[str] = mapped_column(String(100))
-    reason: Mapped[str] = mapped_column(String(16))  # engine.Reason
-    explanation: Mapped[str] = mapped_column(Text)
-    example: Mapped[str] = mapped_column(Text)
-    check_question: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(String(16))
+    explanation: Mapped[str | None] = mapped_column(Text)
+    example: Mapped[str | None] = mapped_column(Text)
     new_terms: Mapped[list[str]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    answer: Mapped[str | None] = mapped_column(Text)
+    # The check conversation: [{"role": "tutor" | "learner", "text": ...}], tutor first.
+    messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+    follow_ups: Mapped[int] = mapped_column(default=0)
     score: Mapped[float | None]
-    feedback: Mapped[str | None] = mapped_column(Text)
     misconceptions: Mapped[list[str] | None] = mapped_column(JSONB)
-    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    passed: Mapped[bool | None]
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ParkedQuestionRow(Base):

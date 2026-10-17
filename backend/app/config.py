@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # Default: Ollama installed on the host machine, reached from inside the container.
     ollama_base_url: str = "http://host.docker.internal:11434/v1"
 
+    # Seconds between streamed concepts with the fake provider, so the map visibly grows.
+    fake_stream_delay: float = 0.8
+
+    # Learning path (TECH_SPEC D17)
+    verify_every_n_lessons: int = 3  # VerificationCadence
+    max_check_follow_ups: int = 2  # follow-up questions in a knowledge-check conversation
+
 
 @lru_cache
 def get_settings() -> Settings:

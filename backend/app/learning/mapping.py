@@ -2,35 +2,39 @@
 
 from datetime import timedelta
 
-from app.engine import Concept, ConceptGraph, ConceptState, LearnerModel
+from app.engine import Concept, ConceptGraph, ConceptState, LearnerModel, Standing
 from app.models import ConceptRow, ConceptStateRow, CurriculumRow
 
 
+def concept_from_row(row: ConceptRow) -> Concept:
+    return Concept(
+        id=row.key,
+        title=row.title,
+        summary=row.summary,
+        why_it_matters=row.why_it_matters,
+        area=row.area,
+        prerequisites=frozenset(row.prerequisites),
+    )
+
+
 def graph_from_rows(curriculum: CurriculumRow) -> ConceptGraph:
-    return ConceptGraph(
-        Concept(
-            id=row.key,
-            title=row.title,
-            summary=row.summary,
-            why_it_matters=row.why_it_matters,
-            prerequisites=frozenset(row.prerequisites),
-        )
-        for row in curriculum.concepts  # ordered by position
+    return ConceptGraph(concept_from_row(row) for row in curriculum.concepts)
+
+
+def concept_row(concept: Concept, position: int) -> ConceptRow:
+    return ConceptRow(
+        key=concept.id,
+        position=position,
+        title=concept.title,
+        area=concept.area,
+        summary=concept.summary,
+        why_it_matters=concept.why_it_matters,
+        prerequisites=sorted(concept.prerequisites),
     )
 
 
 def concept_rows(graph: ConceptGraph) -> list[ConceptRow]:
-    return [
-        ConceptRow(
-            key=c.id,
-            position=graph.rank(c.id),
-            title=c.title,
-            summary=c.summary,
-            why_it_matters=c.why_it_matters,
-            prerequisites=sorted(c.prerequisites),
-        )
-        for c in graph
-    ]
+    return [concept_row(c, graph.rank(c.id)) for c in graph]
 
 
 def learner_from_rows(rows: list[ConceptStateRow]) -> LearnerModel:
@@ -40,6 +44,7 @@ def learner_from_rows(rows: list[ConceptStateRow]) -> LearnerModel:
         learner.restore(
             row.concept_key,
             ConceptState(
+                standing=Standing(row.standing),
                 mastery=row.mastery,
                 attempts=row.attempts,
                 last_seen=row.last_seen,
@@ -51,6 +56,7 @@ def learner_from_rows(rows: list[ConceptStateRow]) -> LearnerModel:
 
 
 def apply_state(row: ConceptStateRow, state: ConceptState) -> None:
+    row.standing = state.standing.value
     row.mastery = state.mastery
     row.attempts = state.attempts
     row.last_seen = state.last_seen

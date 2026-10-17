@@ -2,16 +2,17 @@ import pytest
 
 from app.engine import Concept, ConceptGraph
 from app.llm import LLMError
-from app.tutor import Grade, Lesson, QuestionRouting, Tutor
-from app.tutor.schemas import GeneratedConcept, GeneratedCurriculum
+from app.tutor import CheckTurn, Lesson, QuestionRouting, Turn, Tutor
+from app.tutor.schemas import CheckQuestion, GeneratedConcept, GeneratedCurriculum
 
 from .fakes import FakeLLM
 
 
-def generated(cid: str, *prereqs: str) -> GeneratedConcept:
+def generated(cid: str, *prereqs: str, area: str = "Core") -> GeneratedConcept:
     return GeneratedConcept(
         id=cid,
         title=cid.title(),
+        area=area,
         summary=f"About {cid}",
         why_it_matters="It matters",
         prerequisites=list(prereqs),
@@ -22,9 +23,9 @@ VALID = GeneratedCurriculum(
     concepts=[
         generated("shares"),
         generated("markets", "shares"),
-        generated("earnings", "shares"),
+        generated("earnings", "shares", area="Valuation"),
         generated("price", "markets"),
-        generated("pe_ratio", "price", "earnings"),
+        generated("pe_ratio", "price", "earnings", area="Valuation"),
     ]
 )
 CYCLIC = GeneratedCurriculum(
@@ -67,30 +68,45 @@ def graph() -> ConceptGraph:
 # --- concept graphs ---
 
 
-def test_generates_a_validated_graph():
+def test_generates_a_validated_graph_with_areas():
     llm = FakeLLM([VALID])
     graph = make_tutor(llm).generate_concept_graph("stock investing")
 
     assert graph.order[:2] == ("shares", "markets")
     assert graph["pe_ratio"].prerequisites == {"price", "earnings"}
+    assert graph["earnings"].area == "Valuation"
     [call] = llm.calls
     assert call.model == "tutor-model"
     assert "<learner_input>\nstock investing\n</learner_input>" in call.prompt
+    assert "upside-down tree" in call.prompt
 
 
-def test_invalid_graph_is_retried_with_the_error_fed_back():
+def test_concepts_are_reported_one_at_a_time_as_they_stream():
+    seen: list[str] = []
+    llm = FakeLLM([VALID])
+    make_tutor(llm).generate_concept_graph("x", on_concept=lambda c: seen.append(c.id))
+
+    assert seen == ["shares", "markets", "earnings", "price", "pe_ratio"]
+    assert len(llm.partials) > 1, "expected several partial updates while streaming"
+
+
+def test_invalid_graph_is_retried_with_the_error_fed_back_and_a_restart_signal():
+    seen, restarts = [], []
     llm = FakeLLM([CYCLIC, VALID])
-    graph = make_tutor(llm).generate_concept_graph("stock investing")
+    graph = make_tutor(llm).generate_concept_graph(
+        "stock investing", on_concept=lambda c: seen.append(c.id), on_restart=restarts.append
+    )
 
     assert len(graph) == 5
     assert "previous attempt was invalid" not in llm.calls[0].prompt
     assert "cycle" in llm.calls[1].prompt
+    assert len(restarts) == 1 and "cycle" in restarts[0]
+    assert seen[-5:] == ["shares", "markets", "earnings", "price", "pe_ratio"]
 
 
 def test_gives_up_after_the_configured_attempts():
-    llm = FakeLLM([CYCLIC, CYCLIC])
     with pytest.raises(LLMError, match="No valid curriculum after 2 attempts"):
-        make_tutor(llm).generate_concept_graph("stock investing")
+        make_tutor(FakeLLM([CYCLIC, CYCLIC])).generate_concept_graph("stock investing")
 
 
 def test_rejects_a_trivially_small_curriculum():
@@ -99,25 +115,23 @@ def test_rejects_a_trivially_small_curriculum():
         make_tutor(FakeLLM([tiny, tiny])).generate_concept_graph("x")
 
 
-# --- lessons ---
+# --- lessons and check questions ---
 
 
 def test_lesson_prompt_limits_vocabulary_to_what_the_learner_knows(graph):
     llm = FakeLLM([LESSON])
-    make_tutor(llm).write_lesson(graph, "markets", mastered={"shares"})
+    make_tutor(llm).write_lesson(graph, "markets", known={"shares"})
 
     prompt = llm.calls[0].prompt
     known, not_yet = prompt.split("Do not teach or rely on")
     assert "Shares: Pieces of a company" in known
     assert "Options" not in known
     assert "Options: Contracts on shares" in not_yet
-    assert "Teach this concept:\n- Markets" in prompt
 
 
 def test_parked_questions_are_passed_to_the_lesson(graph):
     llm = FakeLLM([LESSON])
     make_tutor(llm).write_lesson(graph, "markets", {"shares"}, ["Who sets the price?", "  "])
-
     prompt = llm.calls[0].prompt
     assert "<learner_input>\nWho sets the price?\n</learner_input>" in prompt
     assert prompt.count("<learner_input>") == 1
@@ -129,31 +143,59 @@ def test_lesson_without_a_check_question_is_rejected(graph):
         make_tutor(FakeLLM([broken])).write_lesson(graph, "shares", set())
 
 
-# --- grading ---
-
-
-def test_grading_uses_the_grader_model_and_wraps_the_answer(graph):
-    llm = FakeLLM([Grade(score=0.7, feedback="Good.", misconceptions=[])])
-    grade = make_tutor(llm).grade_answer(
-        graph, "shares", "What is a share?", "A piece of a company"
+def test_standalone_check_question(graph):
+    llm = FakeLLM([CheckQuestion(question="What does a market do?")])
+    assert make_tutor(llm).write_check_question(graph, "markets", {"shares"}) == (
+        "What does a market do?"
     )
-
-    assert grade.score == 0.7
-    assert llm.calls[0].model == "grader-model"
-    assert "<learner_input>\nA piece of a company\n</learner_input>" in llm.calls[0].prompt
+    assert "Markets: Where shares trade" in llm.calls[0].prompt
 
 
-def test_blank_answer_scores_zero_without_calling_the_model(graph):
+# --- check conversations ---
+
+TRANSCRIPT = [Turn("tutor", "What is a share?"), Turn("learner", "A piece of a company")]
+
+
+def test_check_turn_uses_the_grader_model_and_wraps_learner_text(graph):
+    turn = CheckTurn(
+        done=False, score=0.5, reply="Good. What do you get with it?", misconceptions=[]
+    )
+    llm = FakeLLM([turn])
+    result = make_tutor(llm).continue_check(graph, "shares", TRANSCRIPT, must_finish=False)
+
+    assert result == turn
+    call = llm.calls[0]
+    assert call.model == "grader-model"
+    assert "TUTOR: What is a share?" in call.prompt
+    assert "LEARNER: <learner_input>\nA piece of a company\n</learner_input>" in call.prompt
+    assert "ask about the specific missing piece" in call.prompt
+
+
+def test_last_turn_is_forced_to_finish(graph):
+    llm = FakeLLM([CheckTurn(done=False, score=0.5, reply="Hmm.", misconceptions=[])])
+    result = make_tutor(llm).continue_check(graph, "shares", TRANSCRIPT, must_finish=True)
+    assert result.done
+    assert "This is the last turn" in llm.calls[0].prompt
+
+
+def test_blank_reply_finishes_with_zero_without_calling_the_model(graph):
     llm = FakeLLM()
-    assert make_tutor(llm).grade_answer(graph, "shares", "Q?", "   ").score == 0.0
+    transcript = [Turn("tutor", "Q?"), Turn("learner", "  ")]
+    result = make_tutor(llm).continue_check(graph, "shares", transcript, must_finish=False)
+    assert (result.done, result.score) == (True, 0.0)
     assert llm.calls == []
+
+
+def test_transcript_must_end_with_the_learner(graph):
+    with pytest.raises(ValueError):
+        make_tutor(FakeLLM()).continue_check(graph, "shares", TRANSCRIPT[:1], must_finish=False)
 
 
 @pytest.mark.parametrize("score", [-0.1, 1.5, float("nan")])
 def test_out_of_range_scores_are_rejected(graph, score):
-    llm = FakeLLM([Grade(score=score, feedback="", misconceptions=[])])
+    llm = FakeLLM([CheckTurn(done=True, score=score, reply="ok", misconceptions=[])])
     with pytest.raises(LLMError, match="invalid score"):
-        make_tutor(llm).grade_answer(graph, "shares", "Q?", "answer")
+        make_tutor(llm).continue_check(graph, "shares", TRANSCRIPT, must_finish=False)
 
 
 # --- question routing ---
@@ -161,8 +203,7 @@ def test_out_of_range_scores_are_rejected(graph, score):
 
 def test_routes_a_question_to_a_concept(graph):
     llm = FakeLLM([QuestionRouting(concept_id="options", short_answer="A kind of contract.")])
-    routing = make_tutor(llm).route_question(graph, "What are calls and puts?")
-    assert routing.concept_id == "options"
+    assert make_tutor(llm).route_question(graph, "What are puts?").concept_id == "options"
 
 
 def test_routing_to_an_unknown_concept_is_rejected(graph):

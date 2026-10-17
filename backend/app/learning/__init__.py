@@ -1,21 +1,29 @@
 """Application service: orchestrates engine, tutor and database for the learning flow."""
 
 from app.learning.service import (
-    AnswerResult,
+    ChoiceView,
+    ConceptView,
     Conflict,
+    CurriculumGenerator,
     CurriculumView,
     InvalidInput,
     LearningService,
     NotFound,
     QuestionResult,
+    ReplyResult,
+    SessionFactory,
 )
 
 __all__ = [
-    "AnswerResult",
+    "ChoiceView",
+    "ConceptView",
     "Conflict",
+    "CurriculumGenerator",
     "CurriculumView",
     "InvalidInput",
     "LearningService",
     "NotFound",
     "QuestionResult",
+    "ReplyResult",
+    "SessionFactory",
 ]

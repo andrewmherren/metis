@@ -1,14 +1,26 @@
 """Tutor: the LLM tasks the app needs, with model output validated before the engine sees it."""
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
+from typing import Any
 
 from app.engine import Concept, ConceptGraph, GraphError
 from app.llm import LLMError, StructuredLLM
 from app.tutor import prompts
-from app.tutor.schemas import GeneratedCurriculum, Grade, Lesson, QuestionRouting
+from app.tutor.conversation import Turn
+from app.tutor.schemas import (
+    CheckQuestion,
+    CheckTurn,
+    GeneratedConcept,
+    GeneratedCurriculum,
+    Lesson,
+    QuestionRouting,
+)
 
 MIN_CONCEPTS = 5
+
+ConceptCallback = Callable[[Concept], None]
+RestartCallback = Callable[[str], None]
 
 
 class Tutor:
@@ -25,17 +37,31 @@ class Tutor:
         self._grader_model = grader_model
         self._graph_attempts = graph_attempts
 
-    def generate_concept_graph(self, topic: str) -> ConceptGraph:
-        """Ask for a curriculum and validate it as a DAG, feeding errors back for a retry."""
+    def generate_concept_graph(
+        self,
+        topic: str,
+        on_concept: ConceptCallback | None = None,
+        on_restart: RestartCallback | None = None,
+    ) -> ConceptGraph:
+        """Stream a curriculum, reporting each concept as soon as it's complete.
+
+        The finished graph is validated as a DAG; if it's invalid the error is fed back for
+        another attempt, and `on_restart` tells the caller to discard what it has shown.
+        """
         error: str | None = None
-        for _ in range(self._graph_attempts):
-            curriculum = self._llm.generate(
+        for attempt in range(self._graph_attempts):
+            if attempt > 0 and on_restart:
+                on_restart(error or "")
+            emitter = _ConceptEmitter(on_concept)
+            curriculum = self._llm.generate_streaming(
                 system=prompts.TUTOR_SYSTEM,
                 prompt=prompts.curriculum_prompt(topic, previous_error=error),
                 output_type=GeneratedCurriculum,
                 model=self._tutor_model,
                 effort="high",
+                on_partial=emitter.partial,
             )
+            emitter.finish(curriculum)
             try:
                 return _to_graph(curriculum)
             except GraphError as exc:
@@ -46,20 +72,22 @@ class Tutor:
         self,
         graph: ConceptGraph,
         concept_id: str,
-        mastered: Iterable[str],
+        known: Iterable[str],
         parked_questions: Iterable[str] = (),
     ) -> Lesson:
-        """Write a lesson that builds only on what the learner has mastered.
+        """Write a lesson that builds only on what the learner knows.
 
         This is the fix for "it goes too deep": the model is told exactly what the learner
         knows and which later concepts are off limits.
         """
-        mastered_ids = set(mastered)
-        known = [c for c in graph if c.id in mastered_ids]
-        not_yet = [c for c in graph if c.id not in mastered_ids and c.id != concept_id]
+        known_ids = set(known)
+        known_concepts = [c for c in graph if c.id in known_ids]
+        not_yet = [c for c in graph if c.id not in known_ids and c.id != concept_id]
         lesson = self._llm.generate(
             system=prompts.TUTOR_SYSTEM,
-            prompt=prompts.lesson_prompt(graph[concept_id], known, not_yet, parked_questions),
+            prompt=prompts.lesson_prompt(
+                graph[concept_id], known_concepts, not_yet, parked_questions
+            ),
             output_type=Lesson,
             model=self._tutor_model,
             effort="medium",
@@ -68,22 +96,51 @@ class Tutor:
             raise LLMError("Lesson is missing its explanation or check question")
         return lesson
 
-    def grade_answer(
-        self, graph: ConceptGraph, concept_id: str, question: str, answer: str
-    ) -> Grade:
-        if not answer.strip():
-            return Grade(score=0.0, feedback="No answer was given.", misconceptions=[])
-        grade = self._llm.generate(
-            system=prompts.GRADER_SYSTEM,
-            prompt=prompts.grading_prompt(graph[concept_id], question, answer),
-            output_type=Grade,
+    def write_check_question(
+        self, graph: ConceptGraph, concept_id: str, known: Iterable[str]
+    ) -> str:
+        """A standalone question for placement, review or verification (no lesson first)."""
+        known_ids = set(known)
+        check = self._llm.generate(
+            system=prompts.TUTOR_SYSTEM,
+            prompt=prompts.check_question_prompt(
+                graph[concept_id], [c for c in graph if c.id in known_ids]
+            ),
+            output_type=CheckQuestion,
+            model=self._tutor_model,
+            effort="low",
+        )
+        if not check.question.strip():
+            raise LLMError("Check question is empty")
+        return check.question
+
+    def continue_check(
+        self,
+        graph: ConceptGraph,
+        concept_id: str,
+        transcript: Sequence[Turn],
+        must_finish: bool,
+    ) -> CheckTurn:
+        """The tutor's next move in a knowledge-check conversation: follow up, or finish."""
+        if not transcript or transcript[-1].role != "learner":
+            raise ValueError("The transcript must end with the learner's reply")
+        if not transcript[-1].text.strip():
+            return CheckTurn(done=True, score=0.0, reply="No answer was given.", misconceptions=[])
+        turn = self._llm.generate(
+            system=prompts.CHECKER_SYSTEM,
+            prompt=prompts.check_turn_prompt(graph[concept_id], transcript, must_finish),
+            output_type=CheckTurn,
             model=self._grader_model,
             effort="medium",
         )
-        # Scores feed the mastery model directly; an out-of-range one means the output is broken.
-        if not math.isfinite(grade.score) or not 0 <= grade.score <= 1:
-            raise LLMError(f"Grader returned an invalid score: {grade.score}")
-        return grade
+        # Scores feed the learner model directly; an out-of-range one means the output is broken.
+        if not math.isfinite(turn.score) or not 0 <= turn.score <= 1:
+            raise LLMError(f"Checker returned an invalid score: {turn.score}")
+        if not turn.reply.strip():
+            raise LLMError("Checker returned an empty reply")
+        if must_finish and not turn.done:
+            turn = turn.model_copy(update={"done": True})
+        return turn
 
     def route_question(self, graph: ConceptGraph, question: str) -> QuestionRouting:
         """Find which concept answers an out-of-order question, plus a one-line answer for now."""
@@ -99,19 +156,52 @@ class Tutor:
         return routing
 
 
+class _ConceptEmitter:
+    """Turns partial curricula into "concept complete" events.
+
+    While streaming, the last concept in the list may still be being written, so a concept
+    is reported once a later one has started; the last one is reported at the end.
+    """
+
+    def __init__(self, on_concept: ConceptCallback | None) -> None:
+        self._on_concept = on_concept
+        self._emitted = 0
+
+    def partial(self, partial: dict[str, Any]) -> None:
+        concepts = partial.get("concepts")
+        if isinstance(concepts, list):
+            self._emit_up_to(concepts, len(concepts) - 1)
+
+    def finish(self, curriculum: GeneratedCurriculum) -> None:
+        concepts = [c.model_dump() for c in curriculum.concepts]
+        self._emit_up_to(concepts, len(concepts))
+
+    def _emit_up_to(self, concepts: list[Any], end: int) -> None:
+        while self._emitted < end:
+            raw = concepts[self._emitted]
+            self._emitted += 1
+            if self._on_concept and isinstance(raw, dict):
+                try:
+                    concept = _to_concept(GeneratedConcept.model_validate(raw))
+                except (ValueError, GraphError):
+                    continue  # malformed in the stream; final validation will decide
+                self._on_concept(concept)
+
+
+def _to_concept(c: GeneratedConcept) -> Concept:
+    if not c.id.strip() or not c.title.strip():
+        raise GraphError("Every concept needs a non-empty id and title")
+    return Concept(
+        id=c.id.strip(),
+        title=c.title.strip(),
+        summary=c.summary.strip(),
+        why_it_matters=c.why_it_matters.strip(),
+        area=c.area.strip() or "Core",
+        prerequisites=frozenset(p.strip() for p in c.prerequisites),
+    )
+
+
 def _to_graph(curriculum: GeneratedCurriculum) -> ConceptGraph:
     if len(curriculum.concepts) < MIN_CONCEPTS:
         raise GraphError(f"Only {len(curriculum.concepts)} concepts; need at least {MIN_CONCEPTS}")
-    for c in curriculum.concepts:
-        if not c.id.strip() or not c.title.strip():
-            raise GraphError("Every concept needs a non-empty id and title")
-    return ConceptGraph(
-        Concept(
-            id=c.id.strip(),
-            title=c.title.strip(),
-            summary=c.summary.strip(),
-            why_it_matters=c.why_it_matters.strip(),
-            prerequisites=frozenset(p.strip() for p in c.prerequisites),
-        )
-        for c in curriculum.concepts
-    )
+    return ConceptGraph(_to_concept(c) for c in curriculum.concepts)

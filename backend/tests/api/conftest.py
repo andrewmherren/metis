@@ -1,6 +1,7 @@
 """API tests run against a real Postgres test database, each test inside a rolled-back
 transaction, with the fake tutor LLM and a controllable clock."""
 
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_clock, get_tutor
+from app.api.deps import get_clock, get_session_factory, get_tutor
 from app.config import get_settings
 from app.db import get_session
 from app.main import app
@@ -53,6 +54,8 @@ class Clock:
         self.now = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
 
     def __call__(self) -> datetime:
+        # Advance a little on every read so finish times are strictly ordered.
+        self.now += timedelta(seconds=1)
         return self.now
 
     def advance(self, **kwargs) -> None:
@@ -72,6 +75,8 @@ def llm() -> FakeTutorLLM:
 @pytest.fixture
 def client(session, clock, llm):
     app.dependency_overrides[get_session] = lambda: session
+    # The background generator shares the test session (and its rollback).
+    app.dependency_overrides[get_session_factory] = lambda: lambda: nullcontext(session)
     app.dependency_overrides[get_clock] = lambda: clock
     app.dependency_overrides[get_tutor] = lambda: Tutor(llm, tutor_model="t", grader_model="g")
     yield TestClient(app)

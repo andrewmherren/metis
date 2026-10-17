@@ -124,8 +124,40 @@ LLM knowledge goes stale, which matters most for fast-moving topics, so curricul
 - **Parked questions:** stored as rows and released into the lesson for their concept. This replaces the in-memory `ParkingLot` engine class, because parking is storage, not curriculum logic.
 - **`LLM_PROVIDER=fake`:** canned, deterministic tutor responses (built in `app/tutor`, since it knows the tutor's schemas). Used for UI development, the API flow tests, and future e2e tests, with no model or cost.
 - **API errors:** domain errors map to 404/409/422. LLM failures map to 502 with a friendly message, and the detail is logged server-side. Config errors map to 503 with the setting to fix.
-- **Frontend:** React Router, a typed fetch client, and plain CSS with light and dark themes. The concept map is shown as an ordered list for now (sidebar during lessons); a visual graph (React Flow) is deferred.
+- **Frontend:** React Router, a typed fetch client, and plain CSS with light and dark themes. *(The ordered-list map is superseded by D18's force-directed graph.)*
 - **Not in Stage 1 yet:** the placement diagnostic, map editing (only approve or discard), and streaming lesson text.
+
+### D17. Learner agency: standings, start anywhere, branch choice, verification: **Decided** (2026-10-17)
+Shaped by Drew's answers to the step 7 design questions.
+- **Per-concept standing**, replacing "mastered or not":
+  - `new` → `learning` → `passed`.
+  - `skipped`: the learner passed a check on a more advanced concept, so this one was jumped over. It's assumed known but not yet verified.
+  - `unproven`: the learner didn't pass a check but chose to move on anyway.
+  - `skipped`, `unproven` and `passed` all **clear** a concept for prerequisite purposes.
+  - "Current" is whatever is being taught right now.
+  - The UI only uses positive wording: `unproven` displays as "Keep practicing" (yellow), never "failed".
+- **Start anywhere:** clicking a node runs a knowledge check on it.
+  - Pass: the node becomes `passed`, and its uncleared ancestors become `skipped`.
+  - Fail: the node is taught anyway and shows yellow (`unproven`) until passed; ancestors are still `skipped`.
+- **Single checks** (placement, review, verification) pass at score ≥ 0.7 and become `passed`; a fail becomes `unproven`. Lessons still use the moving-average mastery (D13) to reach `passed`. **Supersedes part of D13:** a failed spaced review no longer re-locks dependents. The concept becomes `unproven` and comes back through verification, which respects the learner's choice to move on.
+- **Verification cadence:** `skipped` and `unproven` concepts come back as a verification check every Nth lesson (N = 3), foundations first. Behind a `VerificationCadence` protocol. Alternatives considered: a daily drip, or all up front.
+- **Branch choice:** behind a `BranchPolicy` protocol, with a per-curriculum mode the learner can change at any time from a settings panel.
+  - `branch` (default): concepts carry a named area. The learner is asked only when new material spans 2+ areas, then stays in the chosen area.
+  - `fork`: ask whenever the concept just learned unlocks 2+ new ones.
+  - Clicking any node overrides the policy by setting it as the focus.
+
+### D18. Living map and conversational checks: **Decided** (2026-10-17)
+- **Curricula are generated as an inverted tree:** foundations, a "Core" trunk, then 3–6 named branches (each concept has an `area`) that may reconnect.
+- **Streaming generation:**
+  - `StructuredLLM` gained `generate_streaming`. Both connectors stream structured output, and a shared helper parses the partial JSON (`pydantic_core.from_json(allow_partial=True)`).
+  - The tutor reports each concept once the next one starts.
+  - A background task (`CurriculumGenerator`) saves concepts as they arrive. The UI polls the curriculum every 0.8s and the map grows.
+  - **Polling chosen over Server-Sent Events:** it survives page reloads and navigation, works through any proxy, and keeps the client trivial. SSE can be swapped in later behind the same endpoints.
+  - **Background tasks** are fine for single-user Stage 1. Stage 2 should move generation to a job queue.
+- **Graph rendering:** `react-force-graph-2d` in DAG mode, bottom-up so foundations sit at the base, with d3 collision and charge forces. Node objects are reused across updates so existing nodes keep their positions as new ones glide in. Alternatives considered: React Flow (a static layout, not the physics feel requested) and raw d3 (more code).
+- **Conversational checks** replace single-shot grading. The tutor opens with a question. A partial answer gets a follow-up about the specific missing piece; at most 2 follow-ups (`MAX_CHECK_FOLLOW_UPS`), then it must finish. The score reflects the whole conversation, and something that only came out after a follow-up scores about 0.8. Conversations are stored on the lesson row as messages.
+- **Sessions:** a lesson (new/continue) teaches and then checks. Review, verification and placement sessions are a check only.
+- **Fallback verification:** when nothing else is left, skipped and unproven concepts are verified regardless of cadence, so a learner who skips to the end still gets their foundations confirmed.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

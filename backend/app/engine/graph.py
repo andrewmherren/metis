@@ -15,6 +15,7 @@ class Concept:
     title: str
     summary: str = ""
     why_it_matters: str = ""  # shown for "on the horizon" concepts the learner can't reach yet
+    area: str = ""  # named branch of the curriculum (e.g. "Valuation"); see BranchPolicy
     prerequisites: frozenset[str] = frozenset()
 
 
@@ -101,5 +102,17 @@ class ConceptGraph:
         """Concepts that directly require this one (what learning it unlocks)."""
         return self._dependents[concept_id]
 
-    def is_unlocked(self, concept_id: str, mastered: frozenset[str] | set[str]) -> bool:
-        return self.prerequisites_of(concept_id) <= mastered
+    def is_unlocked(self, concept_id: str, cleared: frozenset[str] | set[str]) -> bool:
+        """True when every prerequisite is in `cleared`."""
+        return self.prerequisites_of(concept_id) <= cleared
+
+    def ancestors_of(self, concept_id: str) -> frozenset[str]:
+        """Every concept this one depends on, directly or indirectly."""
+        seen: set[str] = set()
+        stack = list(self.prerequisites_of(concept_id))
+        while stack:
+            cid = stack.pop()
+            if cid not in seen:
+                seen.add(cid)
+                stack.extend(self.prerequisites_of(cid))
+        return frozenset(seen)

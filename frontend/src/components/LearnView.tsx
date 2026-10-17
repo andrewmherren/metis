@@ -1,14 +1,22 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { api, type AnswerResult, type Curriculum, type Lesson } from "../api";
+import {
+  api,
+  type Concept,
+  type Curriculum,
+  type Lesson,
+  type NextStep,
+  type ReplyResult,
+} from "../api";
 import AskQuestion from "./AskQuestion";
-import ConceptSidebar from "./ConceptSidebar";
+import CheckChat from "./CheckChat";
+import ConceptGraph from "./ConceptGraph";
+import SettingsFlyout from "./SettingsFlyout";
 
 type Phase =
-  | { kind: "loading" }
-  | { kind: "lesson"; lesson: Lesson }
-  | { kind: "grading"; lesson: Lesson }
-  | { kind: "feedback"; lesson: Lesson; result: AnswerResult }
+  | { kind: "loading"; message: string }
+  | { kind: "lesson"; lesson: Lesson; result: ReplyResult | null }
+  | { kind: "choice"; options: Concept[] }
   | { kind: "done" }
   | { kind: "error"; message: string };
 
@@ -16,6 +24,8 @@ const REASON_LABELS: Record<Lesson["reason"], string> = {
   new: "New idea",
   continue: "Let's try that again",
   review: "Quick review",
+  verify: "Quick check on something you skipped",
+  placement: "Show what you know",
 };
 
 interface Props {
@@ -24,123 +34,200 @@ interface Props {
 }
 
 export default function LearnView({ curriculum, onProgress }: Props) {
-  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
-  const [answer, setAnswer] = useState("");
+  const [phase, setPhase] = useState<Phase>({ kind: "loading", message: "Getting ready…" });
   const titles = new Map(curriculum.concepts.map((c) => [c.key, c.title]));
 
-  const loadLesson = useCallback(async () => {
-    setPhase({ kind: "loading" });
-    setAnswer("");
-    try {
-      const { lesson } = await api.currentLesson(curriculum.id);
-      setPhase(lesson ? { kind: "lesson", lesson } : { kind: "done" });
-    } catch (err) {
-      setPhase({ kind: "error", message: (err as Error).message });
-    }
-  }, [curriculum.id]);
+  const show = useCallback(
+    (step: NextStep) => {
+      if (step.kind === "lesson") setPhase({ kind: "lesson", lesson: step.lesson, result: null });
+      else if (step.kind === "choice") setPhase({ kind: "choice", options: step.options });
+      else setPhase({ kind: "done" });
+      onProgress();
+    },
+    [onProgress],
+  );
+
+  const run = useCallback(
+    async (message: string, action: () => Promise<NextStep>) => {
+      setPhase({ kind: "loading", message });
+      try {
+        show(await action());
+      } catch (err) {
+        setPhase({ kind: "error", message: (err as Error).message });
+      }
+    },
+    [show],
+  );
+
+  const loadNext = useCallback(
+    () => run("Preparing your next step…", () => api.next(curriculum.id)),
+    [run, curriculum.id],
+  );
 
   useEffect(() => {
-    loadLesson();
-  }, [loadLesson]);
+    loadNext();
+    // Only on first load; later steps are driven by the learner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curriculum.id]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (phase.kind !== "lesson") return;
-    const lesson = phase.lesson;
-    setPhase({ kind: "grading", lesson });
-    try {
-      const result = await api.answer(lesson.id, answer);
-      setPhase({ kind: "feedback", lesson, result });
-      onProgress();
-    } catch (err) {
-      setPhase({ kind: "error", message: (err as Error).message });
-    }
+  function selectConcept(concept: Concept) {
+    const message =
+      concept.status === "locked"
+        ? `Let's see what you already know about “${concept.title}”…`
+        : `Getting “${concept.title}” ready…`;
+    run(message, () => api.startAt(curriculum.id, concept.key));
   }
 
-  const currentKey = "lesson" in phase ? phase.lesson.concept_key : null;
+  async function moveOn(key: string) {
+    await api.moveOn(curriculum.id, key);
+    loadNext();
+  }
+
+  const lessonPhase = phase.kind === "lesson" ? phase : null;
+  const currentKey = lessonPhase?.lesson.concept_key ?? curriculum.current_concept;
 
   return (
     <div className="learn">
-      <ConceptSidebar concepts={curriculum.concepts} currentKey={currentKey} />
+      <section className="card map-panel">
+        <div className="map-header">
+          <h2>{curriculum.topic}</h2>
+          <SettingsFlyout curriculum={curriculum} onChanged={onProgress} />
+        </div>
+        <ConceptGraph
+          concepts={curriculum.concepts}
+          currentKey={currentKey}
+          onSelect={selectConcept}
+          height={420}
+        />
+        <p className="muted small">Click any idea to learn it, practice it, or start there.</p>
+      </section>
+
       <div className="learn-main">
-        {phase.kind === "loading" && <p className="card muted">Preparing your next lesson…</p>}
+        {phase.kind === "loading" && (
+          <p className="card muted status-line">
+            <span className="spinner" aria-hidden /> {phase.message}
+          </p>
+        )}
 
         {phase.kind === "error" && (
           <div className="card">
             <p className="error">{phase.message}</p>
-            <button onClick={loadLesson}>Try again</button>
+            <button onClick={loadNext}>Try again</button>
           </div>
         )}
 
         {phase.kind === "done" && (
           <div className="card">
-            <h1>You've mastered everything on this map 🎉</h1>
-            <p className="muted">Come back later; we'll bring back ideas when they're due for a review.</p>
+            <h1>You've learned everything on this map 🎉</h1>
+            <p className="muted">Come back later; we'll bring ideas back when they're due for a review.</p>
           </div>
         )}
 
-        {"lesson" in phase && (
+        {phase.kind === "choice" && (
+          <div className="card">
+            <h1>Which way next?</h1>
+            <p className="muted">A few directions open up from here. Pick the one that interests you most.</p>
+            <div className="choices">
+              {phase.options.map((option) => (
+                <button
+                  key={option.key}
+                  className="choice"
+                  onClick={() =>
+                    run(`Getting “${option.title}” ready…`, () =>
+                      api.choose(curriculum.id, option.key),
+                    )
+                  }
+                >
+                  <span className="eyebrow">{option.area}</span>
+                  <strong>{option.title}</strong>
+                  <span className="muted small">{option.why_it_matters}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {lessonPhase && (
           <article className="card lesson">
-            <p className="eyebrow">{REASON_LABELS[phase.lesson.reason]}</p>
-            <h1>{titles.get(phase.lesson.concept_key)}</h1>
-            <p className="explanation">{phase.lesson.explanation}</p>
-            <p className="example">
-              <strong>Example: </strong>
-              {phase.lesson.example}
-            </p>
-            {phase.lesson.new_terms.length > 0 && (
-              <p className="muted small">New terms: {phase.lesson.new_terms.join(", ")}</p>
+            <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
+            <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
+            {lessonPhase.lesson.explanation && (
+              <>
+                <p className="explanation">{lessonPhase.lesson.explanation}</p>
+                <p className="example">
+                  <strong>Example: </strong>
+                  {lessonPhase.lesson.example}
+                </p>
+                {lessonPhase.lesson.new_terms.length > 0 && (
+                  <p className="muted small">New terms: {lessonPhase.lesson.new_terms.join(", ")}</p>
+                )}
+              </>
             )}
 
-            <form onSubmit={submit} className="answer-form">
-              <label htmlFor="answer">
-                <strong>Check your understanding:</strong> {phase.lesson.check_question}
-              </label>
-              <textarea
-                id="answer"
-                rows={4}
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="Answer in your own words…"
-                disabled={phase.kind !== "lesson"}
-              />
-              {phase.kind === "lesson" && (
-                <button type="submit" disabled={!answer.trim()}>
-                  Check my answer
-                </button>
-              )}
-              {phase.kind === "grading" && <p className="muted">Checking your answer…</p>}
-            </form>
+            <CheckChat
+              key={lessonPhase.lesson.id}
+              lesson={lessonPhase.lesson}
+              onFinished={(result) => {
+                setPhase({ ...lessonPhase, result });
+                onProgress();
+              }}
+            />
 
-            {phase.kind === "feedback" && (
-              <div className={`feedback ${phase.result.mastered ? "good" : ""}`}>
-                {phase.result.mastered && (
-                  <p>
-                    <strong>Mastered!</strong> You can build on this now.
-                  </p>
-                )}
-                {!phase.result.mastered && (
-                  <p className="small">
-                    Progress on this idea: {Math.round(phase.result.mastery * 100)}% (we'll come
-                    back to it until it sticks)
-                  </p>
-                )}
-                <p>{phase.result.feedback}</p>
-                {phase.result.misconceptions.length > 0 && (
-                  <ul>
-                    {phase.result.misconceptions.map((m) => (
-                      <li key={m}>{m}</li>
-                    ))}
-                  </ul>
-                )}
-                <button onClick={loadLesson}>Continue</button>
-              </div>
+            {lessonPhase.result && (
+              <Outcome
+                result={lessonPhase.result}
+                onContinue={loadNext}
+                onMoveOn={() => moveOn(lessonPhase.lesson.concept_key)}
+              />
             )}
           </article>
         )}
 
         <AskQuestion curriculumId={curriculum.id} />
       </div>
+    </div>
+  );
+}
+
+function Outcome({
+  result,
+  onContinue,
+  onMoveOn,
+}: {
+  result: ReplyResult;
+  onContinue: () => void;
+  onMoveOn: () => void;
+}) {
+  if (result.passed) {
+    return (
+      <div className="feedback good">
+        <p>
+          <strong>Learned!</strong> You can build on this now.
+        </p>
+        <button onClick={onContinue}>Continue</button>
+      </div>
+    );
+  }
+  if (result.can_move_on) {
+    return (
+      <div className="feedback">
+        <p>
+          You're getting there. We recommend another go at this before moving on, since the next
+          ideas build on it.
+        </p>
+        <div className="actions">
+          <button onClick={onContinue}>Keep practicing</button>
+          <button className="secondary" onClick={onMoveOn}>
+            Move on anyway
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="feedback">
+      <p>Thanks! We'll come back to this one later to practice it some more.</p>
+      <button onClick={onContinue}>Continue</button>
     </div>
   );
 }

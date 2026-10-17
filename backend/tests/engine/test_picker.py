@@ -1,109 +1,194 @@
 from datetime import timedelta
 
-from app.engine import LearnerModel, NextStep, Reason, pick_next_concept
+from app.engine import (
+    Choice,
+    EveryForkPolicy,
+    EveryNthLesson,
+    LearnerModel,
+    NextStep,
+    PathContext,
+    PickerState,
+    Reason,
+    Standing,
+    pick_next_concept,
+    start_at,
+)
 
 from .conftest import T0
 
 DAY = timedelta(days=1)
+FORK = EveryForkPolicy()
 
 
-def master(learner: LearnerModel, *cids: str, now=T0) -> None:
+def learn(learner: LearnerModel, *cids: str, now=T0) -> None:
     for cid in cids:
-        learner.record_answer(cid, 1.0, now)
-        learner.record_answer(cid, 1.0, now)
+        learner.record_lesson_answer(cid, 1.0, now)
+        learner.record_lesson_answer(cid, 1.0, now)
+
+
+def pick(graph, learner, now=T0, **state):
+    policy = state.pop("policy", None)
+    cadence = state.pop("cadence", None)
+    return pick_next_concept(graph, learner, now, PickerState(**state), policy, cadence)
 
 
 def test_fresh_learner_starts_at_the_root(investing):
-    assert pick_next_concept(investing, LearnerModel(), T0) == NextStep("shares", Reason.NEW)
+    assert pick(investing, LearnerModel()) == NextStep("shares", Reason.NEW)
 
 
 def test_continues_an_unfinished_concept_before_starting_a_new_one(investing):
     learner = LearnerModel()
-    learner.record_answer("shares", 1.0, T0)
-    assert pick_next_concept(investing, learner, T0) == NextStep("shares", Reason.CONTINUE)
-
-
-def test_new_concepts_follow_teaching_order(investing):
-    learner = LearnerModel()
-    master(learner, "shares")
-    # markets and earnings are both unlocked; markets comes first in teaching order
-    assert pick_next_concept(investing, learner, T0) == NextStep("markets", Reason.NEW)
-
-
-def test_never_teaches_a_concept_before_its_prerequisites(investing):
-    learner = LearnerModel()
-    master(learner, "shares", "markets", "price")
-    # pe_ratio still needs earnings, so earnings comes before pe_ratio despite order
-    assert pick_next_concept(investing, learner, T0) == NextStep("earnings", Reason.NEW)
+    learner.record_lesson_answer("shares", 1.0, T0)
+    assert pick(investing, learner) == NextStep("shares", Reason.CONTINUE)
 
 
 def test_weakest_unfinished_concept_comes_first(investing):
     learner = LearnerModel()
-    master(learner, "shares")
-    learner.record_answer("markets", 1.0, T0)
-    learner.record_answer("earnings", 0.2, T0)
-    assert pick_next_concept(investing, learner, T0) == NextStep("earnings", Reason.CONTINUE)
+    learn(learner, "shares")
+    learner.record_lesson_answer("markets", 1.0, T0)
+    learner.record_lesson_answer("earnings", 0.2, T0)
+    assert pick(investing, learner) == NextStep("earnings", Reason.CONTINUE)
+
+
+def test_never_teaches_a_concept_before_its_prerequisites_are_cleared(investing):
+    learner = LearnerModel()
+    learn(learner, "shares", "markets", "price")
+    step = pick(investing, learner, policy=FORK, path=PathContext(last_concept="earnings"))
+    assert step == Choice(("earnings", "diversification"))  # pe_ratio still needs earnings
+
+
+# --- branch policies ---
+
+
+def test_named_branches_ask_when_new_material_spans_areas(investing):
+    learner = LearnerModel()
+    learn(learner, "shares")
+    assert pick(investing, learner) == Choice(("markets", "earnings"))
+
+
+def test_named_branches_stay_in_the_chosen_area(investing):
+    learner = LearnerModel()
+    learn(learner, "shares")
+    step = pick(investing, learner, path=PathContext(focus_area="Valuation"))
+    assert step == NextStep("earnings", Reason.NEW)
+
+
+def test_named_branches_do_not_ask_within_a_single_area(investing):
+    learner = LearnerModel()
+    assert pick(investing, learner) == NextStep("shares", Reason.NEW)
+
+
+def test_every_fork_follows_a_single_path(investing):
+    learner = LearnerModel()
+    learn(learner, "shares", "markets")
+    step = pick(investing, learner, policy=FORK, path=PathContext(last_concept="markets"))
+    assert step == NextStep("price", Reason.NEW)
+
+
+def test_every_fork_asks_when_the_path_splits(investing):
+    learner = LearnerModel()
+    learn(learner, "shares")
+    step = pick(investing, learner, policy=FORK, path=PathContext(last_concept="shares"))
+    assert step == Choice(("markets", "earnings"))
+
+
+# --- focus (learner clicked a node or chose an option) ---
+
+
+def test_focus_concept_comes_first_until_passed(investing):
+    learner = LearnerModel()
+    learn(learner, "shares")
+    assert pick(investing, learner, focus_concept="earnings") == NextStep("earnings", Reason.NEW)
+    learner.record_lesson_answer("earnings", 0.5, T0)
+    assert pick(investing, learner, focus_concept="earnings") == NextStep(
+        "earnings", Reason.CONTINUE
+    )
+    learn(learner, "earnings")
+    assert pick(investing, learner, focus_concept="earnings") == NextStep("markets", Reason.NEW)
+
+
+def test_locked_focus_is_ignored(investing):
+    assert pick(investing, LearnerModel(), focus_concept="pe_ratio") == NextStep(
+        "shares", Reason.NEW
+    )
+
+
+# --- reviews and verification ---
 
 
 def test_due_review_comes_before_unfinished_work(investing):
     learner = LearnerModel()
-    master(learner, "shares")
-    learner.record_answer("markets", 0.5, T0)
-    assert pick_next_concept(investing, learner, T0 + DAY) == NextStep("shares", Reason.REVIEW)
+    learn(learner, "shares")
+    learner.record_lesson_answer("markets", 0.5, T0)
+    assert pick(investing, learner, T0 + DAY) == NextStep("shares", Reason.REVIEW)
 
 
 def test_most_overdue_review_comes_first(investing):
     learner = LearnerModel()
-    master(learner, "shares", now=T0 + DAY)
-    master(learner, "markets", now=T0)  # mastered earlier, so due earlier
-    assert pick_next_concept(investing, learner, T0 + 3 * DAY) == NextStep("markets", Reason.REVIEW)
+    learn(learner, "shares", now=T0 + DAY)
+    learn(learner, "markets", now=T0)
+    assert pick(investing, learner, T0 + 3 * DAY) == NextStep("markets", Reason.REVIEW)
 
 
-def test_failed_review_relocks_dependents_until_relearned(investing):
+def test_skipped_concepts_are_verified_every_nth_lesson_foundations_first(investing):
     learner = LearnerModel()
-    master(learner, "shares", "markets")
-    learner.record_answer("shares", 0.0, T0 + DAY)  # fails review of a prerequisite
+    start_at(investing, learner, "pe_ratio", 0.9, T0)
+    cadence = EveryNthLesson(3)
 
-    # markets is also due for review, but its foundation must be relearned first
-    assert learner.is_due_for_review("markets", T0 + DAY)
-    assert pick_next_concept(investing, learner, T0 + DAY) == NextStep("shares", Reason.CONTINUE)
+    assert pick(investing, learner, lessons_since_verification=2, cadence=cadence).reason is not (
+        Reason.VERIFY
+    )
+    assert pick(investing, learner, lessons_since_verification=3, cadence=cadence) == NextStep(
+        "shares", Reason.VERIFY
+    )
 
-    learner.record_answer("shares", 1.0, T0 + DAY)
-    learner.record_answer("shares", 1.0, T0 + DAY)
-    assert pick_next_concept(investing, learner, T0 + DAY) == NextStep("markets", Reason.REVIEW)
 
-
-def test_returns_none_when_everything_is_mastered_and_nothing_is_due(investing):
+def test_passing_verification_turns_a_skipped_concept_passed(investing):
     learner = LearnerModel()
-    master(learner, *investing.order)
-    assert pick_next_concept(investing, learner, T0) is None
+    start_at(investing, learner, "pe_ratio", 0.9, T0)
+    learner.record_check("shares", 0.8, T0)
+    assert learner.standing("shares") is Standing.PASSED
+    step = pick(investing, learner, lessons_since_verification=5)
+    assert step == NextStep("markets", Reason.VERIFY)
 
 
-def test_placement_lets_a_learner_skip_what_they_know(investing):
+def test_returns_none_when_everything_is_passed_and_nothing_is_due(investing):
     learner = LearnerModel()
-    learner.seed("shares", 0.9, T0)
-    learner.seed("markets", 0.9, T0)
-    assert pick_next_concept(investing, learner, T0) == NextStep("earnings", Reason.NEW)
+    learn(learner, *investing.order)
+    assert pick(investing, learner) is None
 
 
 def test_simulated_learner_covers_the_curriculum_in_prerequisite_order(investing):
-    """A learner who answers everything correctly walks the whole graph without skipping ahead."""
+    """A strong learner who always takes the first option walks the whole graph in order."""
     learner = LearnerModel()
     now = T0
     introduced: list[str] = []
+    focus = None
 
     for _ in range(100):
-        step = pick_next_concept(investing, learner, now)
+        step = pick(investing, learner, now, focus_concept=focus)
         if step is None:
             break
+        if isinstance(step, Choice):
+            focus = step.options[0]
+            continue
         if step.reason is Reason.NEW:
-            assert investing.prerequisites_of(step.concept_id) <= learner.mastered()
+            assert investing.prerequisites_of(step.concept_id) <= learner.cleared()
             introduced.append(step.concept_id)
-        learner.record_answer(step.concept_id, 1.0, now)
+        learner.record_lesson_answer(step.concept_id, 1.0, now)
         now += timedelta(minutes=10)
 
     assert step is None, "picker never finished"
-    assert introduced == list(investing.order)
+    assert sorted(introduced) == sorted(investing.order)
+    for cid in introduced:
+        for prereq in investing.prerequisites_of(cid):
+            assert introduced.index(prereq) < introduced.index(cid)
 
-    # A day later, reviews come due before anything else.
-    assert pick_next_concept(investing, learner, now + DAY).reason is Reason.REVIEW
+
+def test_unverified_concepts_are_checked_once_nothing_else_is_left(investing):
+    learner = LearnerModel()
+    start_at(investing, learner, "pe_ratio", 0.9, T0)
+    learn(learner, "diversification")
+    assert pick(investing, learner, lessons_since_verification=0) == NextStep(
+        "shares", Reason.VERIFY
+    )
