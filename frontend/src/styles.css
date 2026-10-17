@@ -872,6 +872,7 @@ button.attention {
 .waiting-question {
   position: sticky;
   bottom: 0;
+  margin-top: auto; /* the bottom corner, even when the conversation is short */
   align-self: flex-end;
   max-width: 85%;
   padding: 0.35rem 0.75rem;
