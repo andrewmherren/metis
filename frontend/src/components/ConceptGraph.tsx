@@ -137,8 +137,8 @@ export default function ConceptGraph({
         dagLevelDistance={70}
         onDagError={() => undefined}
         cooldownTicks={150}
-        // Colors come from CSS variables at draw time; keep redrawing so a theme switch
-        // (dev note #205) shows at once rather than on the next interaction.
+        // Keep redrawing: colors come from CSS variables at draw time, so a theme switch
+        // (dev note #205) shows at once, and the current idea's pulse animates (#212).
         autoPauseRedraw={false}
         d3VelocityDecay={0.3}
         linkColor={() => cssVar("--edge")}
@@ -171,6 +171,7 @@ export default function ConceptGraph({
             ctx.arc(x, y, radius + 4, 0, 2 * Math.PI);
             ctx.fillStyle = cssVar("--accent-soft");
             ctx.fill();
+            if (!reducedMotion) drawPulse(ctx, x, y, radius, cssVar("--node-learning"));
           }
           ctx.beginPath();
           ctx.arc(x, y, radius, 0, 2 * Math.PI);
@@ -213,6 +214,23 @@ export default function ConceptGraph({
       </ul>
     </div>
   );
+}
+
+// The idea being learned now pulses so it's easy to spot (dev note #212): a ring that grows
+// and fades every PULSE_MS. The graph redraws continuously, so this animates for free.
+const PULSE_MS = 1600;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function drawPulse(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string) {
+  const t = (performance.now() % PULSE_MS) / PULSE_MS;
+  ctx.save();
+  ctx.globalAlpha *= 1 - t;
+  ctx.beginPath();
+  ctx.arc(x, y, radius + 3 + t * 10, 0, 2 * Math.PI);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
 }
 
 function truncate(text: string, length: number): string {
