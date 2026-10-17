@@ -9,6 +9,7 @@ from app.llm import LLMError, StructuredLLM
 from app.tutor import prompts
 from app.tutor.conversation import Turn
 from app.tutor.schemas import (
+    AssessmentTurn,
     CheckQuestion,
     CheckTurn,
     Discussion,
@@ -176,6 +177,24 @@ class Tutor:
         if reply.about_concept_id not in graph:  # tolerate a bad id: treat as on-topic
             reply = reply.model_copy(update={"about_concept_id": concept_id})
         return reply
+
+    def assess(
+        self, graph: ConceptGraph, topic: str, transcript: Sequence[Turn], turns_left: int
+    ) -> AssessmentTurn:
+        """The assessor's next move: another question, or a placement (TECH_SPEC D22)."""
+        turn = self._llm.generate(
+            system=prompts.ASSESSOR_SYSTEM,
+            prompt=prompts.assessment_prompt(topic, graph, transcript, turns_left),
+            output_type=AssessmentTurn,
+            model=self._tutor_model,
+            effort="medium",
+        )
+        if not turn.reply.strip():
+            raise LLMError("Assessor returned an empty reply")
+        if turns_left <= 0 and not turn.done:
+            turn = turn.model_copy(update={"done": True})
+        known = [cid for cid in turn.known_concept_ids if cid in graph]
+        return turn.model_copy(update={"known_concept_ids": known if turn.done else []})
 
     def route_question(self, graph: ConceptGraph, question: str) -> QuestionRouting:
         """Find which concept answers an out-of-order question, plus a one-line answer for now."""

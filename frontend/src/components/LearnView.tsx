@@ -10,6 +10,7 @@ import {
 } from "../api";
 import { setDevContext } from "../devContext";
 import AskQuestion from "./AskQuestion";
+import AssessmentPanel from "./AssessmentPanel";
 import ConceptGraph from "./ConceptGraph";
 import LessonChat from "./LessonChat";
 import SettingsFlyout from "./SettingsFlyout";
@@ -18,6 +19,7 @@ type Phase =
   | { kind: "loading"; message: string }
   | { kind: "lesson"; lesson: Lesson; result: ReplyResult | null }
   | { kind: "choice"; options: Concept[] }
+  | { kind: "assessment" }
   | { kind: "done" }
   | { kind: "error"; message: string };
 
@@ -34,9 +36,10 @@ const REASON_LABELS: Record<Lesson["reason"], string> = {
 interface Props {
   curriculum: Curriculum;
   onProgress: () => void;
+  startWithAssessment?: boolean;
 }
 
-export default function LearnView({ curriculum, onProgress }: Props) {
+export default function LearnView({ curriculum, onProgress, startWithAssessment }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading", message: "Getting ready…" });
   const titles = new Map(curriculum.concepts.map((c) => [c.key, c.title]));
 
@@ -73,8 +76,9 @@ export default function LearnView({ curriculum, onProgress }: Props) {
   useEffect(() => {
     if (loadedFor.current === curriculum.id) return;
     loadedFor.current = curriculum.id;
-    loadNext();
-  }, [curriculum.id, loadNext]);
+    if (startWithAssessment) setPhase({ kind: "assessment" });
+    else loadNext();
+  }, [curriculum.id, loadNext, startWithAssessment]);
 
   function selectConcept(concept: Concept) {
     setDevContext({ lastAction: `clicked ${concept.key} (${concept.status})` });
@@ -106,7 +110,17 @@ export default function LearnView({ curriculum, onProgress }: Props) {
       <section className="card map-panel">
         <div className="map-header">
           <h2>{curriculum.topic}</h2>
-          <SettingsFlyout curriculum={curriculum} onChanged={onProgress} />
+          <div className="actions">
+            <button
+              className="secondary"
+              onClick={() => setPhase({ kind: "assessment" })}
+              disabled={phase.kind === "assessment"}
+              title="A few questions to place you on the map"
+            >
+              📋 Brief assessment
+            </button>
+            <SettingsFlyout curriculum={curriculum} onChanged={onProgress} />
+          </div>
         </div>
         <ConceptGraph
           concepts={curriculum.concepts}
@@ -122,6 +136,17 @@ export default function LearnView({ curriculum, onProgress }: Props) {
           <p className="card muted status-line">
             <span className="spinner" aria-hidden /> {phase.message}
           </p>
+        )}
+
+        {phase.kind === "assessment" && (
+          <AssessmentPanel
+            curriculumId={curriculum.id}
+            onDone={() => {
+              onProgress();
+              loadNext();
+            }}
+            onCancel={loadNext}
+          />
         )}
 
         {phase.kind === "error" && (
@@ -235,7 +260,9 @@ export default function LearnView({ curriculum, onProgress }: Props) {
           </article>
         )}
 
-        {!lessonPhase && <AskQuestion curriculumId={curriculum.id} />}
+        {!lessonPhase && phase.kind !== "assessment" && (
+          <AskQuestion curriculumId={curriculum.id} />
+        )}
       </div>
     </div>
   );

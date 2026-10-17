@@ -7,7 +7,7 @@ import ConceptGraph from "./ConceptGraph";
 
 interface Props {
   curriculum: Curriculum;
-  onApproved: (curriculum: Curriculum) => void;
+  onApproved: (curriculum: Curriculum, assess: boolean) => void;
 }
 
 /** The "lay of the land": the whole map before any teaching starts. */
@@ -44,9 +44,17 @@ export default function MapReview({ curriculum, onApproved }: Props) {
       <div className="actions">
         <button
           disabled={busy}
-          onClick={() => run(async () => onApproved(await api.approve(curriculum.id, mode)))}
+          onClick={() => run(async () => onApproved(await api.approve(curriculum.id, mode), true))}
+          title="A few questions so you don't start with what you already know"
         >
-          Looks good, start learning
+          Start with a brief assessment
+        </button>
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() => run(async () => onApproved(await api.approve(curriculum.id, mode), false))}
+        >
+          Start from the beginning
         </button>
         <button
           className="secondary"

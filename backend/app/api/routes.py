@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, status
 from app.api.deps import Generator, Service
 from app.api.schemas import (
     ApproveRequest,
+    AssessmentOut,
     ConceptKeyRequest,
     CreateCurriculumRequest,
     CurriculumOut,
@@ -99,3 +100,22 @@ def advance(lesson_id: uuid.UUID, service: Service) -> NextOut:
 @router.post("/curricula/{curriculum_id}/questions")
 def ask_question(curriculum_id: uuid.UUID, body: QuestionRequest, service: Service) -> QuestionOut:
     return QuestionOut.of(service.ask_question(curriculum_id, body.question))
+
+
+@router.post("/curricula/{curriculum_id}/assessment")
+def start_assessment(curriculum_id: uuid.UUID, service: Service) -> AssessmentOut:
+    """Start (or resume) a brief placement conversation."""
+    return AssessmentOut.of(service.start_assessment(curriculum_id))
+
+
+@router.post("/assessments/{assessment_id}/reply")
+def reply_assessment(
+    assessment_id: uuid.UUID, body: ReplyRequest, service: Service
+) -> AssessmentOut:
+    return AssessmentOut.of(service.reply_assessment(assessment_id, body.message))
+
+
+@router.post("/assessments/{assessment_id}/finish")
+def finish_assessment(assessment_id: uuid.UUID, service: Service) -> AssessmentOut:
+    """Place the learner now with what the conversation has shown so far."""
+    return AssessmentOut.of(service.finish_assessment(assessment_id))

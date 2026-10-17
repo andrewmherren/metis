@@ -21,6 +21,7 @@ from app.llm import Effort
 from app.llm.client import PartialCallback, T
 from app.llm.streaming import consume_json_stream
 from app.tutor.schemas import (
+    AssessmentTurn,
     CheckQuestion,
     CheckTurn,
     Discussion,
@@ -77,6 +78,8 @@ class FakeTutorLLM:
             return CheckQuestion(question=f"In your own words, what is {_checked_title(prompt)}?")
         if output_type is CheckTurn:
             return _check_turn(prompt, inputs)
+        if output_type is AssessmentTurn:
+            return _assessment(prompt, inputs)
         if output_type is Discussion:
             current = _CURRENT_LESSON.search(prompt)
             question = inputs[-1] if inputs else ""
@@ -180,4 +183,26 @@ def _check_turn(prompt: str, inputs: list[str]) -> CheckTurn:
         score=0.2,
         reply="(Fake) Not quite. Here's the key idea in one sentence.",
         misconceptions=["(Fake) Answer was very short."],
+    )
+
+
+_ASSESS_ID = re.compile(r"^- ([a-z0-9_]+) \(", re.MULTILINE)
+
+
+def _assessment(prompt: str, answers: list[str]) -> AssessmentTurn:
+    """Two questions, then place by how much was said: 20+ words → knows the first two."""
+    if "place the learner now" not in prompt and len(answers) < 2:
+        return AssessmentTurn(
+            done=False,
+            reply=f"(Fake assessor) Question {len(answers) + 1}: what do you already know?",
+            level="",
+            known_concept_ids=[],
+        )
+    words = sum(len(a.split()) for a in answers)
+    known = _ASSESS_ID.findall(prompt)[:2] if words >= 20 else []
+    return AssessmentTurn(
+        done=True,
+        reply=f"(Fake assessor) Based on {words} words, you'll start after {len(known)} ideas.",
+        level="Solid on the basics" if known else "New to this",
+        known_concept_ids=known,
     )

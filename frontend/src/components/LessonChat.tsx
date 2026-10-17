@@ -21,6 +21,12 @@ export default function LessonChat({ lesson, allowAsk, onReply }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Give focus back to the box once the tutor has replied, so the learner can keep typing.
+  useEffect(() => {
+    if (!busy) inputRef.current?.focus();
+  }, [busy]);
 
   useEffect(() => setMessages(lesson.messages), [lesson.messages]);
 
@@ -85,6 +91,7 @@ export default function LessonChat({ lesson, allowAsk, onReply }: Props) {
             </div>
           )}
           <textarea
+            ref={inputRef}
             rows={3}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

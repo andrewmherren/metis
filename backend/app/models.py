@@ -165,3 +165,29 @@ class AuditEventRow(Base):
     duration_ms: Mapped[int | None]
     data: Mapped[dict] = mapped_column(JSONB, default=dict)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AssessmentRow(Base):
+    """A placement conversation: the tutor gauges the learner's level and places them on the
+    map (TECH_SPEC D22). At most one open per curriculum."""
+
+    __tablename__ = "assessments"
+    __table_args__ = (
+        Index(
+            "one_open_assessment_per_curriculum",
+            "curriculum_id",
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    curriculum_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("curricula.id", ondelete="CASCADE"), index=True
+    )
+    messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)  # [{"role", "text"}]
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    level: Mapped[str | None] = mapped_column(Text)  # e.g. "Comfortable with the basics"
+    summary: Mapped[str | None] = mapped_column(Text)  # where they'll start, and why
+    placed: Mapped[list[str]] = mapped_column(JSONB, default=list)  # concepts judged known

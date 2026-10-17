@@ -245,3 +245,24 @@ def test_discuss_treats_an_unknown_concept_id_as_on_topic(graph):
     llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="nonsense")])
     result = make_tutor(llm).discuss(graph, "markets", "Why?", set())
     assert result.about_concept_id == "markets"
+
+
+def test_assess_keeps_only_real_concepts_and_must_place_when_out_of_questions(graph):
+    from app.tutor.schemas import AssessmentTurn
+
+    early = AssessmentTurn(
+        done=False, reply="Tell me more?", level="", known_concept_ids=["shares"]
+    )
+    final = AssessmentTurn(
+        done=False, reply="You know the basics.", level="Basics", known_concept_ids=["shares", "x"]
+    )
+    llm = FakeLLM([early, final])
+    tutor = make_tutor(llm)
+
+    first = tutor.assess(graph, "investing", [], turns_left=5)
+    assert (first.done, first.known_concept_ids) == (False, [])  # no placement mid-way
+    assert "advisor" in llm.calls[0].system
+
+    last = tutor.assess(graph, "investing", [Turn("tutor", "Q?"), Turn("learner", "A")], 0)
+    assert (last.done, last.known_concept_ids) == (True, ["shares"])
+    assert "place the learner now" in llm.calls[1].prompt

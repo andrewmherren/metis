@@ -444,3 +444,66 @@ def test_only_one_session_can_be_open_per_curriculum(client, session, clock):
     )
     with pytest.raises(IntegrityError):
         session.flush()
+
+
+# --- placement assessment ---
+
+LONG = "I have invested for years and understand the basic ideas and the key terms very well"
+
+
+def assess(client, cid):
+    response = client.post(f"/api/curricula/{cid}/assessment")
+    assert response.status_code == 200
+    return response.json()
+
+
+def assessment_reply(client, aid, message):
+    response = client.post(f"/api/assessments/{aid}/reply", json={"message": message})
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_assessment_is_a_short_conversation_that_places_the_learner(client):
+    cid = start(client)
+    first = assess(client, cid)
+    assert [m["role"] for m in first["messages"]] == ["tutor"]
+    assert (first["finished"], first["questions_left"]) == (False, 4)
+    assert assess(client, cid)["id"] == first["id"]  # resumes the open one
+
+    middle = assessment_reply(client, first["id"], LONG)
+    assert not middle["finished"]
+    done = assessment_reply(client, first["id"], LONG)
+
+    assert done["finished"] and done["level"] == "Solid on the basics"
+    assert done["placed"] == ["foundations", "key_terms"]
+    assert statuses(client, cid)["key_terms"] == "skipped"
+    # Placed past the trunk: the first decision is which branch to take.
+    assert next_step(client, cid)["kind"] == "choice"
+
+
+def test_a_beginner_is_placed_at_the_start(client):
+    cid = start(client)
+    aid = assess(client, cid)["id"]
+    assessment_reply(client, aid, "not much")
+    done = assessment_reply(client, aid, "no idea")
+    assert (done["level"], done["placed"]) == ("New to this", [])
+    assert lesson(client, cid)["concept_key"] == "foundations"
+
+
+def test_assessment_can_be_finished_early_and_not_answered_after(client):
+    cid = start(client)
+    aid = assess(client, cid)["id"]
+    done = client.post(f"/api/assessments/{aid}/finish").json()
+    assert done["finished"] and done["questions_left"] == 0
+    after = client.post(f"/api/assessments/{aid}/reply", json={"message": "more"})
+    assert after.status_code == 409
+
+
+def test_assessment_restarts_the_path_from_the_new_placement(client):
+    cid = start(client)
+    abandoned = lesson(client, cid)  # untouched lesson on foundations
+    aid = assess(client, cid)["id"]
+    assessment_reply(client, aid, LONG)
+    assessment_reply(client, aid, LONG)
+    response = client.post(f"/api/lessons/{abandoned['id']}/reply", json={"message": GOOD})
+    assert response.status_code == 404  # replaced by the new placement

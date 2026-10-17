@@ -13,6 +13,7 @@ export default function CurriculumPage() {
   const navigate = useNavigate();
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [assessFirst, setAssessFirst] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -65,7 +66,17 @@ export default function CurriculumPage() {
     );
   }
   if (curriculum.status === "draft") {
-    return <MapReview curriculum={curriculum} onApproved={setCurriculum} />;
+    return (
+      <MapReview
+        curriculum={curriculum}
+        onApproved={(approved, assess) => {
+          setAssessFirst(assess);
+          setCurriculum(approved);
+        }}
+      />
+    );
   }
-  return <LearnView curriculum={curriculum} onProgress={refresh} />;
+  return (
+    <LearnView curriculum={curriculum} onProgress={refresh} startWithAssessment={assessFirst} />
+  );
 }

@@ -201,6 +201,29 @@ Goal: when the app does something odd, the reason can be reconstructed and discu
   - Context variables carry the ids into deep code without threading them through every call.
   - Alternatives for later: shipping events to an external log or observability backend (OpenTelemetry) through another sink.
 
+### D21. Lessons are ongoing conversations with a confidence meter: **Decided** (2026-10-17)
+Drew's feedback: the learner should be able to both answer and ask, see the tutor's confidence, and decide when to move on.
+- **One scrolling chat per lesson, two modes:**
+  - **Answer:** the knowledge check, in rounds: a question, the learner's answers, and follow-ups. Each finished round updates mastery (D13), and a fresh question follows.
+  - **Ask:** the learner's own questions, answered in the lesson's context by `Tutor.discuss`. A question that's really about another concept gets a short answer and a pointer to the lesson that covers it, and is parked there.
+  - Messages are tagged with their mode, and only Answer-mode messages are graded.
+- **Confidence:** mastery measured against the pass threshold (100% means passed).
+  - "Next lesson" is enabled at 100%, and the app never moves the learner on automatically.
+  - Rounds after 100% are practice and can't lower the standing.
+  - "Move on anyway" is always available.
+- **Leaving a lesson** (clicking another concept, or placement) closes it with its conversation kept. Untouched sessions are still deleted.
+- **Quick checks** (probe, review, verify) stay single-round with a Continue button.
+- **Why this lesson:** each session stores a learner-facing reason ("The next step in Core.", "You chose this.").
+- **Branch fix:** found by investigating real data. A map whose concepts are all in one area (e.g. made before areas existed) made `NamedBranchPolicy` never ask. It now falls back to `EveryForkPolicy` when a map has fewer than 2 areas.
+
+### D22. Brief placement assessment: **Decided** (2026-10-17)
+An advisor-style conversation that places the learner on the map, available at map approval and at any time from the lesson view.
+- **`Tutor.assess`** asks up to 5 open questions (`MAX_ASSESSMENT_QUESTIONS`), adapting to the answers. Rather than marking answers right or wrong, it reads the ideas, the vocabulary, correct use of jargon and familiarity with advanced concepts. It may stop early; "Finish now" forces a placement with the evidence so far.
+- **Placement:** `engine.place` marks the concepts judged known, and their foundations, as `skipped`, not `passed`. An assessment is a best guess, and verification checks (D17) correct an over-generous one. Already-cleared concepts are never downgraded, and unknown ids are ignored.
+- **After placement:** the focus is cleared and open sessions are closed, so the path restarts from the new placement.
+- **Storage:** `assessments` table, with at most one open assessment per curriculum (partial unique index).
+- **Alternatives for later:** marking judged-known concepts as `passed`; placement as a starting focus rather than skips.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

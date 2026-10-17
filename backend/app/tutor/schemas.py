@@ -62,3 +62,17 @@ class Discussion(BaseModel):
     about_concept_id: str = Field(
         description="id of the curriculum concept the question is mainly about"
     )
+
+
+class AssessmentTurn(BaseModel):
+    """The assessor's next move in a placement conversation."""
+
+    done: bool = Field(description="True when you have enough evidence to place the learner")
+    reply: str = Field(
+        description="If not done: your next question. If done: a friendly summary of where "
+        "they'll start and why"
+    )
+    level: str = Field(description="If done: their level in a few plain words; else empty")
+    known_concept_ids: list[str] = Field(
+        description="If done: ids of concepts they clearly already understand; else empty"
+    )

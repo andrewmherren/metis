@@ -14,6 +14,7 @@ from app.engine.learner import (
     Standing,
 )
 from app.engine.picker import NextStep, PickerState, Reason, pick_next_concept
+from app.engine.placement import place
 from app.engine.policies import (
     BranchMode,
     BranchPolicy,
@@ -53,6 +54,7 @@ __all__ = [
     "VerificationCadence",
     "branch_policy",
     "pick_next_concept",
+    "place",
     "apply_probe",
     "gaps",
     "probe_strategy",

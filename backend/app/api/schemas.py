@@ -14,7 +14,8 @@ from app.learning import (
     ReplyResult,
     SessionView,
 )
-from app.models import CurriculumRow
+from app.learning.service import assessment_questions_left
+from app.models import AssessmentRow, CurriculumRow
 
 ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", "unproven"]
 CurriculumStatus = Literal["generating", "draft", "active", "failed"]
@@ -181,3 +182,27 @@ class QuestionOut(BaseModel):
     @classmethod
     def of(cls, result: QuestionResult) -> "QuestionOut":
         return cls(**vars(result))
+
+
+class AssessmentOut(BaseModel):
+    """A placement conversation (TECH_SPEC D22)."""
+
+    id: uuid.UUID
+    messages: list[Message]
+    finished: bool
+    questions_left: int
+    level: str | None
+    summary: str | None
+    placed: list[str]  # concepts now marked "skipped ahead"
+
+    @classmethod
+    def of(cls, row: AssessmentRow) -> "AssessmentOut":
+        return cls(
+            id=row.id,
+            messages=[Message(**m) for m in row.messages],
+            finished=row.finished_at is not None,
+            questions_left=assessment_questions_left(row),
+            level=row.level,
+            summary=row.summary,
+            placed=row.placed,
+        )

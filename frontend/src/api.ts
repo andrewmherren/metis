@@ -80,6 +80,16 @@ export interface QuestionResult {
   parked: boolean;
 }
 
+export interface Assessment {
+  id: string;
+  messages: Message[];
+  finished: boolean;
+  questions_left: number;
+  level: string | null;
+  summary: string | null;
+  placed: string[];
+}
+
 export interface DevNote {
   text: string;
   page: string;
@@ -124,6 +134,11 @@ export const api = {
   reply: (lessonId: string, message: string, mode: ChatMode) =>
     request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, { message, mode }),
   advance: (lessonId: string) => request<NextStep>("POST", `/lessons/${lessonId}/advance`),
+  startAssessment: (id: string) => request<Assessment>("POST", `/curricula/${id}/assessment`),
+  replyAssessment: (assessmentId: string, message: string) =>
+    request<Assessment>("POST", `/assessments/${assessmentId}/reply`, { message }),
+  finishAssessment: (assessmentId: string) =>
+    request<Assessment>("POST", `/assessments/${assessmentId}/finish`),
   config: () => request<{ dev_notes_enabled: boolean }>("GET", "/config"),
   addDevNote: (note: DevNote) => request<{ recorded: boolean }>("POST", "/dev-notes", note),
   ask: (id: string, question: string) =>

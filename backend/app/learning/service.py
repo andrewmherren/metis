@@ -33,6 +33,7 @@ from app.engine import (
     apply_probe,
     branch_policy,
     pick_next_concept,
+    place,
     probe_strategy,
     verification_cadence,
 )
@@ -46,7 +47,13 @@ from app.learning.mapping import (
     learner_from_rows,
 )
 from app.llm import LLMError
-from app.models import ConceptStateRow, CurriculumRow, LessonRow, ParkedQuestionRow
+from app.models import (
+    AssessmentRow,
+    ConceptStateRow,
+    CurriculumRow,
+    LessonRow,
+    ParkedQuestionRow,
+)
 from app.tutor import Turn, Tutor
 
 Clock = Callable[[], datetime]
@@ -56,6 +63,7 @@ ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", 
 MAX_TOPIC_LENGTH = 200
 MAX_TEXT_LENGTH = 4000
 CHECK_ONLY = {Reason.REVIEW, Reason.VERIFY, Reason.PROBE}
+MAX_ASSESSMENT_QUESTIONS = 5  # a brief placement conversation (TECH_SPEC D22)
 PROBE_FOLLOW_UPS = 1  # probes are quick: at most one follow-up question
 
 
@@ -526,6 +534,86 @@ class LearningService:
             parked=not already_learned,
         )
 
+    # --- placement assessment ---
+
+    def start_assessment(self, curriculum_id: uuid.UUID) -> AssessmentRow:
+        """Start (or resume) a brief conversation that places the learner on the map."""
+        curriculum = self._active_curriculum(curriculum_id)
+        existing = self._open_assessment(curriculum_id)
+        if existing is not None:
+            return existing
+        graph = graph_from_rows(curriculum)
+        turn = self._tutor.assess(graph, curriculum.topic, [], MAX_ASSESSMENT_QUESTIONS)
+        row = AssessmentRow(
+            curriculum_id=curriculum_id,
+            messages=[_msg("tutor", turn.reply)],
+            started_at=self._clock(),
+            placed=[],
+        )
+        self._session.add(row)
+        try:
+            self._session.commit()
+        except IntegrityError:  # a concurrent request started one first
+            self._session.rollback()
+            return self._open_assessment(curriculum_id) or row
+        audit.record(audit.Kind.ACTION, "Started a placement assessment")
+        return row
+
+    def reply_assessment(self, assessment_id: uuid.UUID, message: str) -> AssessmentRow:
+        row = self._assessment(assessment_id)
+        message = _clean(message, "Answer", MAX_TEXT_LENGTH)
+        row.messages = [*row.messages, _msg("learner", message)]
+        return self._assess(row, MAX_ASSESSMENT_QUESTIONS - _questions_asked(row))
+
+    def finish_assessment(self, assessment_id: uuid.UUID) -> AssessmentRow:
+        """Place the learner now, with whatever the conversation has shown so far."""
+        return self._assess(self._assessment(assessment_id), turns_left=0)
+
+    def _assess(self, row: AssessmentRow, turns_left: int) -> AssessmentRow:
+        curriculum = self._curriculum(row.curriculum_id)
+        graph = graph_from_rows(curriculum)
+        transcript = [Turn(m["role"], m["text"]) for m in row.messages]
+        turn = self._tutor.assess(graph, curriculum.topic, transcript, turns_left)
+        row.messages = [*row.messages, _msg("tutor", turn.reply)]
+        if turn.done:
+            learner = self._learner(curriculum.id)
+            row.placed = place(graph, learner, turn.known_concept_ids)
+            row.level = turn.level
+            row.summary = turn.reply
+            row.finished_at = self._clock()
+            self._save_states(curriculum.id, learner)
+            _set_focus(curriculum, None)
+            self._abandon_pending(curriculum.id)  # the path changed; start fresh from here
+            audit.record(
+                audit.Kind.RESULT,
+                f"Assessment placed the learner: {turn.level} ({len(row.placed)} skipped)",
+                data={
+                    "level": turn.level,
+                    "judged_known": turn.known_concept_ids,
+                    "skipped": row.placed,
+                },
+                sensitive={"conversation": row.messages},
+            )
+        self._session.commit()
+        return row
+
+    def _assessment(self, assessment_id: uuid.UUID) -> AssessmentRow:
+        row = self._session.get(AssessmentRow, assessment_id)
+        if row is None:
+            raise NotFound("Assessment not found")
+        if row.finished_at is not None:
+            raise Conflict("This assessment is already finished")
+        set_ids(curriculum_id=row.curriculum_id)
+        return row
+
+    def _open_assessment(self, curriculum_id: uuid.UUID) -> AssessmentRow | None:
+        return self._session.scalar(
+            select(AssessmentRow).where(
+                AssessmentRow.curriculum_id == curriculum_id,
+                AssessmentRow.finished_at.is_(None),
+            )
+        )
+
     # --- debugging ---
 
     def snapshot(self, curriculum_id: uuid.UUID) -> dict:
@@ -874,6 +962,14 @@ def _branch_mode(mode: str) -> str:
     if mode not in get_args(BranchMode):
         raise InvalidInput(f"Unknown branch mode {mode!r}")
     return mode
+
+
+def _questions_asked(row: AssessmentRow) -> int:
+    return sum(m["role"] == "tutor" for m in row.messages)
+
+
+def assessment_questions_left(row: AssessmentRow) -> int:
+    return 0 if row.finished_at else max(0, MAX_ASSESSMENT_QUESTIONS - _questions_asked(row))
 
 
 def _msg(role: str, text: str, mode: str = "answer") -> dict[str, str]:
