@@ -1,0 +1,95 @@
+# Tech Spec & Decision Log
+
+Living document: what we're building, the technical decisions behind it, and what's still open. Update it when a decision is made, changed, or reversed. Don't silently rewrite history: mark old decisions **Superseded** and link the replacement.
+
+**Status key:** **Decided** (committed) · **Proposed** (default unless someone objects) · **Open** (needs a decision)
+
+---
+
+## 1. Product summary
+
+An AI tutor that teaches any topic the way a good teacher would. It maps the territory first, places the learner, teaches one concept at a time in prerequisite order, checks understanding before moving on, revisits earlier material, and parks tangents for later.
+
+**Goals (in priority order; 1 and 2 are tied):**
+1. A tool that's actually useful for learning new topics (first test topic: stock investing).
+2. A strong portfolio project.
+3. If it proves valuable, make it available to others.
+4. Those others are mostly non-AI people, so there's zero setup: no skills, MCP servers, API keys or ecosystem features. Open a website, type a topic, learn.
+
+## 2. Core design principle
+
+> **Code decides *what* to teach next. The LLM only *teaches* and *grades*.**
+
+Prompt-only tutors drift because the model is both curriculum and teacher. Here, curriculum state lives in the database and selection logic is deterministic, testable code.
+
+| Component | Responsibility | Owner |
+|---|---|---|
+| Concept graph | Concepts, prerequisite edges, "why it matters" blurbs, horizon markers | LLM generates → user reviews/edits → frozen |
+| Learner model | Per-concept mastery, last-seen time, noted misconceptions | Code (simple knowledge tracing) |
+| Next-concept picker | Choose among unlocked concepts, weighting weakness and review due | Code |
+| Placement diagnostic | ~5 questions to seed initial mastery | LLM generates + grades; code applies results |
+| Lesson generator | Short lesson + one concrete example, using only mastered vocabulary | LLM, constrained by the mastered-terms list |
+| Grader | Score free-text answers against a rubric; flag misconceptions | LLM (cheaper model acceptable) |
+| Parking lot | Out-of-order questions attached to future concept nodes | Code stores; LLM gives a one-line answer |
+
+**Vocabulary constraint:** lesson generation receives the learner's mastered terms and must not rely on unlearned ones. This is the specific fix for "it goes too deep when I dig in."
+
+## 3. Staged plan
+
+Each stage is a thinner slice of the final product, not a throwaway prototype.
+
+| Stage | Scope | Exit gate |
+|---|---|---|
+| **1. Local single-user** | Topic → approve map → lesson/question/grade loop → mastery sidebar. Own API key, no auth. | After 1–2 weeks of personal use on stock investing, it's clearly better than plain Claude Learning mode at depth control and continuity between sessions. |
+| **2. Deployed, small beta** | AWS hosting, login, multi-user, per-user usage caps. 5–10 non-AI testers. | Testers return for a second session unprompted. |
+| **3. Polish / launch** | Evals, public writeup, billing model. | — |
+
+## 4. Decisions
+
+### D1. End state is a standalone web app: **Decided** (2026-10-17)
+MCP servers, skills and Claude artifacts were considered. They're rejected as the end state because target users (goal 4) won't install or configure anything, and a standalone app is the stronger portfolio piece. No MCP/artifact stepping stone: build the web app directly, thin.
+
+### D2. Backend: Python + FastAPI: **Decided** (2026-10-17)
+Chosen over TypeScript/Next.js for Python's AI tooling: model SDKs and evaluation libraries land there first.
+
+### D3. Frontend: React: **Decided** (2026-10-17)
+- **Proposed details:** TypeScript + Vite as a SPA; FastAPI serves a JSON API only. The concept map needs a graph rendering library (React Flow is the likely pick: **Open**).
+
+### D4. Hosting: AWS: **Decided** (2026-10-17)
+Infrastructure as code with Terraform in a top-level `terraform/` directory. **Not created until Stage 2.**
+- **Open:** compute choice (ECS Fargate vs App Runner vs Lambda), DB (RDS Postgres vs Aurora Serverless), frontend (S3 + CloudFront is the likely default), secrets (Secrets Manager vs SSM Parameter Store).
+
+### D5. Local development runs entirely in Docker: **Decided** (2026-10-17)
+Nothing gets installed on the host except Docker. All commands (run, test, lint, migrations, package installs) run through `docker compose`.
+- **Proposed layout:** `docker-compose.yml` with `backend` (FastAPI with hot reload), `frontend` (Vite dev server), `db` (Postgres) services, and source mounted as volumes.
+
+### D6. Database: Postgres from Stage 1: **Proposed** (2026-10-17)
+The original plan said SQLite for Stage 1. Since Docker makes Postgres free locally, start with it to avoid a migration before Stage 2 and to match production.
+- **Proposed tooling:** SQLAlchemy 2.x + Alembic migrations.
+
+### D7. LLM access behind a provider interface: **Decided** (2026-10-17)
+All model calls go through one internal interface (e.g. `generate_graph`, `generate_lesson`, `grade_answer`) so providers and models can be swapped per task. Claude is the default provider. The grader may use a cheaper model than the lesson generator.
+- Stage 1 billing: developer's own API key, via env var / `.env` (never committed).
+
+### D8. Billing for other users: **Open** (decide at Stage 3)
+Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
+
+### D9. Evals are a first-class deliverable: **Decided** (2026-10-17)
+Planned evals: grader agreement with a hand-graded answer set (top quality risk: lenient grading marks shaky answers as mastered), concept-graph sanity (no cycles, plausible prerequisites), and vocabulary adherence in lessons.
+
+### D10. Python tooling: **Proposed** (2026-10-17)
+`uv` for dependency management, `pytest` for tests, `ruff` for lint/format. The engine (graph, learner model, picker) gets thorough unit tests, since it's deterministic and it's the core of the project.
+
+## 5. Known risks
+
+- **Bad generated graphs** (missing or circular prerequisites): user review/edit step plus graph validation.
+- **Lenient grader**: measured by the eval set; consider rubric-based structured output.
+- **Weak moat** versus built-in study modes: matters for goal 3, barely for goal 2.
+- **Domain disclaimers**: investing content needs an "educational, not financial advice" notice if public.
+
+## 6. Open questions
+
+- Knowledge-tracing model: simple heuristic score vs. Bayesian Knowledge Tracing vs. spaced-repetition scheduler (e.g. FSRS) for review timing.
+- Graph rendering library (React Flow?).
+- Data model for concept graphs: per-user copies vs. shared topic graphs.
+- AWS service choices (see D4).

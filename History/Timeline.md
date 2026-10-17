@@ -1,0 +1,19 @@
+# Project Timeline
+
+A documentary-style account of how this project evolved: the turning points, the reasoning, the dead ends. Not a log of every change. For the raw conversation that started it all, see [Inception.md](Inception.md).
+
+---
+
+## 2026-10-17: The idea, and the first decisions
+
+**The problem.** Drew wanted to use Claude to learn new subjects (stock investing first) and kept hitting the same wall. The AI behaved like a subject-matter expert who'd forgotten what it was like not to know the subject. It started too high-level, then went far too deep when asked to dig in. What was missing was a *teacher*: someone who maps the territory, finds where you are, and walks you through it in order, the way you'd teach a child addition before subtraction before order of operations.
+
+**Prompting first.** An earlier claude.ai chat concluded that a well-designed tutor prompt plus a "learner state" file gets most of the way there. A real harness, with a concept graph and mastery tracking enforced by code, was flagged as the next step if prompting drifted, and as a credible portfolio piece.
+
+**From idea to project.** In the first Claude Code session, the harness idea took shape around one principle: *code decides what to teach next; the LLM only teaches and grades.* Delivery options were compared: an MCP server/skill, a Claude artifact, or a standalone web app. Along the way, a half-remembered "sign in with your AI account" billing feature turned out to be OpenAI's (Sign in with ChatGPT), while Anthropic had moved to block third-party use of Claude subscriptions.
+
+**Goals clarified the answer.** Drew laid out four goals: a genuinely useful tool, a portfolio project, possibly making it available to others, and those others being mostly non-AI people. That last one settled it: a standalone web app, built in thin real slices rather than throwaway prototypes, with explicit gates to kill the idea cheaply if it doesn't beat the built-in study modes.
+
+**Stack chosen.** FastAPI + React, hosted on AWS with Terraform (deferred until deployment), and all local development inside Docker to keep the host machine clean. Decisions are recorded in [TECH_SPEC.md](../TECH_SPEC.md).
+
+**Next:** scaffold the Docker dev environment and build the Stage 1 engine.
