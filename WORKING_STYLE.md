@@ -8,8 +8,10 @@ How I (Drew) want to be worked with. This file is project-agnostic and reused ac
 
 - Chat replies are short and easy to scan, never one dense paragraph. Use this format:
   - **Done:** bullet points of the main things done, high level, with links to the files involved.
+  - **To test:** (optional, when there's something I can try myself) short bullet steps for seeing the latest changes: links, what to click, what to look for. Build on earlier rounds instead of repeating them; for example, once you've explained logging in, just link the page and say what's new.
   - **Next:** 1–3 sentences or bullets.
 - I'll ask for more detail when I need it.
+- **Direct questions** (e.g. "how does X work?") skip Done/To test/Next. Answer with whatever mix of short sentences and bullets fits the question, leading with the key point. Stay concise.
 - Don't repeat instructions in chat. Put them in a NextSteps file and link to it.
 - Be concise in files too: bullets or numbered steps, not essays.
 

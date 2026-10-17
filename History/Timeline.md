@@ -18,4 +18,6 @@ A documentary-style account of how this project evolved: the turning points, the
 
 **Guardrails before code.** Before any code existed, Drew set ground rules for working with AI agents. Agents can never read secrets: deny rules plus a project hook block secret files and environment dumps, layered on the user-level secrets hook already in place. Git stays local, with GitHub handled by hand. Manual setup tasks go into a checklist folder rather than long chat replies. Playwright MCP was passed over as too token-hungry, in favor of e2e tests in Docker plus Claude in Chrome for occasional visual checks.
 
-**Next:** scaffold the Docker dev environment and build the Stage 1 engine.
+**The skeleton and the engine.** A three-container dev stack (Postgres, FastAPI, React) came up first. The product name was kept out of the code entirely, read from configuration because it's still undecided. Then came the heart of the project: the curriculum engine, written as pure, deterministic Python with no LLM in sight. The tests caught a real design gap. When a learner failed a review of a foundational concept, the picker would still schedule reviews of material built on top of it. The fix became a rule worth stating: every pick, reviews included, requires its prerequisites to be mastered, so a cracked foundation is repaired before anything stacked on it.
+
+**Next:** the LLM provider interface, for generating concept graphs, writing lessons and grading answers.

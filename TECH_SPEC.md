@@ -80,6 +80,15 @@ AI agents may never read secret files or print secret values. This is enforced b
 ### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Proposed** (2026-10-17)
 Playwright MCP was rejected as too token-heavy (it streams page snapshots and screenshots into context). Automated e2e tests cost no tokens and are a portfolio asset; Claude in Chrome covers occasional "look at it" checks.
 
+### D13. Engine design (Stage 1): **Decided** (2026-10-17)
+Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no LLM calls, and callers pass `now` instead of the engine reading the clock.
+- **Graph:** an immutable DAG. Duplicate ids, self-loops, unknown prerequisites and cycles are rejected on construction, because LLM output can't be trusted. Teaching order is a topological sort that breaks ties by the author's listed order.
+- **Mastery:** an exponential moving average of graded scores (learning rate 0.6, mastered at ≥ 0.8), so two strong answers in a row are needed to master a concept. Chosen over Bayesian Knowledge Tracing for Stage 1 because it's simple to explain and tune.
+- **Reviews:** a doubling interval (1 day, capped at 60). A failed review can drop a concept back to "learning."
+- **Picker priority:** due reviews (most overdue first), then unfinished concepts (weakest first), then new concepts (teaching order). Every pick requires mastered prerequisites, so a slipped foundation is relearned before anything built on it.
+- **Swappable:** all tuning lives in `MasteryPolicy`, and the picker only uses the learner model's public queries, so BKT or FSRS can replace the mastery model later.
+- **Known gap:** a learner who keeps failing one concept loops on it. "Stuck" detection is deferred until real usage shows whether it's needed.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
@@ -98,7 +107,7 @@ Planned evals: grader agreement with a hand-graded answer set (top quality risk:
 
 ## 6. Open questions
 
-- Knowledge-tracing model: simple heuristic score vs. Bayesian Knowledge Tracing vs. spaced-repetition scheduler (e.g. FSRS) for review timing.
+- Knowledge-tracing model: revisit BKT or FSRS after the Stage 1 gate (an EMA is used for now; see D13).
 - Graph rendering library (React Flow?).
 - Data model for concept graphs: per-user copies vs. shared topic graphs.
 - AWS service choices (see D4).
