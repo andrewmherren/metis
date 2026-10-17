@@ -1,7 +1,14 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
+
+LLMProvider = Literal["anthropic", "openai", "ollama"]
+
+
+class ConfigError(ValueError):
+    """Required configuration is missing or inconsistent."""
 
 
 class Settings(BaseSettings):
@@ -10,10 +17,19 @@ class Settings(BaseSettings):
     app_name: str  # APP_NAME in .env; the product name is TBD, so it's never hardcoded
     database_url: str = "postgresql+psycopg://app:app@db:5432/app"
 
-    # LLM. SecretStr keeps the key out of reprs and logs.
+    # LLM provider and models. Secrets are SecretStr so they stay out of reprs and logs.
+    llm_provider: LLMProvider = "anthropic"
+    tutor_model: str | None = None  # concept graphs and lessons; provider default if unset
+    grader_model: str | None = None  # grading; falls back to tutor_model
+
     anthropic_api_key: SecretStr | None = None
-    tutor_model: str = "claude-opus-5-5"  # concept graphs and lessons
-    grader_model: str = "claude-opus-5-5"  # grading; a cheaper model can be set via env
+
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str | None = None  # for other OpenAI-compatible hosts
+    openai_reasoning_effort: bool = False  # send reasoning_effort (reasoning models only)
+
+    # Default: Ollama installed on the host machine, reached from inside the container.
+    ollama_base_url: str = "http://host.docker.internal:11434/v1"
 
 
 @lru_cache

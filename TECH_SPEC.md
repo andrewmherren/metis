@@ -31,6 +31,7 @@ Prompt-only tutors drift because the model is both curriculum and teacher. Here,
 | Lesson generator | Short lesson + one concrete example, using only mastered vocabulary | LLM, constrained by the mastered-terms list |
 | Grader | Score free-text answers against a rubric; flag misconceptions | LLM (cheaper model acceptable) |
 | Parking lot | Out-of-order questions attached to future concept nodes | Code stores; LLM gives a one-line answer |
+| Research phase *(planned, D15)* | Gather current sources on the topic before the graph is generated | LLM with web search; sources stored and cited |
 
 **Vocabulary constraint:** lesson generation receives the learner's mastered terms and must not rely on unlearned ones. This is the specific fix for "it goes too deep when I dig in."
 
@@ -41,6 +42,7 @@ Each stage is a thinner slice of the final product, not a throwaway prototype.
 | Stage | Scope | Exit gate |
 |---|---|---|
 | **1. Local single-user** | Topic → approve map → lesson/question/grade loop → mastery sidebar. Own API key, no auth. | After 1–2 weeks of personal use on stock investing, it's clearly better than plain Claude Learning mode at depth control and continuity between sessions. |
+| **1b. Research-grounded curricula** (D15) | Web research before graph generation; user-initiated "is this still current?" review of an existing curriculum. | Fast-moving topics (e.g. AI tooling) produce curricula that reflect sources from the last few months. |
 | **2. Deployed, small beta** | AWS hosting, login, multi-user, per-user usage caps. 5–10 non-AI testers. | Testers return for a second session unprompted. |
 | **3. Polish / launch** | Evals, public writeup, billing model. | — |
 
@@ -76,7 +78,11 @@ All model calls go through one internal interface (e.g. `generate_graph`, `gener
 - **Implemented (2026-10-17):** two layers.
   - `app/llm`: a one-method `StructuredLLM` protocol (system + prompt in, validated Pydantic object out), implemented by `AnthropicLLM` using the SDK's structured outputs (`messages.parse`).
   - `app/tutor`: owns the prompts and the task methods `generate_concept_graph`, `write_lesson`, `grade_answer` and `route_question`. Model output is validated before it reaches the engine: graphs must be valid DAGs (one retry, with the error fed back), scores must be in 0–1, and routed concepts must exist.
-- **Models:** Claude Opus 5.5 for both tutor and grader by default, each overridable via env (`TUTOR_MODEL`, `GRADER_MODEL`). Effort varies by task: high for graphs, medium for lessons and grading, low for question routing.
+- **Connectors (2026-10-17):** `LLM_PROVIDER` selects `anthropic`, `openai` or `ollama`.
+  - `OpenAICompatibleLLM` covers OpenAI, Ollama, and any other Chat Completions server with `response_format` structured outputs.
+  - `app/llm/factory.py` is the only place that knows which providers exist. Adding a connector means one class plus one factory branch.
+  - **Ollama is for free local development:** plumbing tests and demo runs. Lesson quality is judged on Claude.
+- **Models:** Claude Opus 5.5 for both tutor and grader by default on Anthropic. OpenAI and Ollama require `TUTOR_MODEL`, since the right model depends on the account or on what's installed locally. `GRADER_MODEL` falls back to `TUTOR_MODEL`. Effort varies by task: high for graphs, medium for lessons and grading, low for question routing.
 - **Refusals:** server-side fallbacks (`fallbacks: "default"`) re-run a safety-declined request on a fallback model. If the whole chain refuses, the client raises `LLMRefusalError`.
 - **Prompt injection:** learner text is wrapped in `<learner_input>` tags, and the system prompts say to treat it as data.
 
@@ -94,6 +100,19 @@ Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no L
 - **Picker priority:** due reviews (most overdue first), then unfinished concepts (weakest first), then new concepts (teaching order). Every pick requires mastered prerequisites, so a slipped foundation is relearned before anything built on it.
 - **Swappable:** all tuning lives in `MasteryPolicy`, and the picker only uses the learner model's public queries, so BKT or FSRS can replace the mastery model later.
 - **Known gap:** a learner who keeps failing one concept loops on it. "Stuck" detection is deferred until real usage shows whether it's needed.
+
+### D14. Ollama runs on the host, not in Docker: **Decided** (2026-10-17)
+An exception to D5. Native Ollama on Windows gets GPU acceleration with no setup, while GPU passthrough into Docker on Windows needs WSL2 and NVIDIA container tooling. The backend container reaches it at `host.docker.internal:11434`. Ollama is an optional dev tool; the app never requires it.
+
+### D15. Research-grounded curricula and curriculum review: **Planned** (Stage 1b)
+LLM knowledge goes stale, which matters most for fast-moving topics, so curricula should be built from current sources rather than model memory alone.
+- **Research phase:** before graph generation, an agent step searches the web, for example with Claude's server-side web search tool, and gathers and summarizes current sources. Graph generation then works from that brief, and concepts can cite their sources.
+- **Curriculum review (user-initiated):** re-run research for an existing curriculum and propose a diff (concepts added, removed or changed) for the learner to accept or reject. It is never automatic.
+- **Data-model implications to design for now:**
+  - Curricula are versioned, not overwritten.
+  - Learner mastery is keyed by stable concept ids, so it carries across versions.
+  - Sources are stored alongside concepts.
+- **Provider note:** research needs a web-search-capable model or a separate search API. The `StructuredLLM` interface may gain a research method, or research may be its own interface. To be decided when it's built.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
@@ -115,5 +134,6 @@ Planned evals: grader agreement with a hand-graded answer set (top quality risk:
 
 - Knowledge-tracing model: revisit BKT or FSRS after the Stage 1 gate (an EMA is used for now; see D13).
 - Graph rendering library (React Flow?).
-- Data model for concept graphs: per-user copies vs. shared topic graphs.
+- Data model for concept graphs: per-user copies vs. shared topic graphs, plus versioning for curriculum review (D15).
+- Research phase: which search mechanism (Claude web search vs. a search API usable with any provider), and how much research to do before showing the learner a map.
 - AWS service choices (see D4).

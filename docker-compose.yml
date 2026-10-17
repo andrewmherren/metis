@@ -31,6 +31,8 @@ services:
       WATCHFILES_FORCE_POLLING: "true" # file events don't cross Windows bind mounts
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # reach Ollama on the host (automatic on Docker Desktop)
     volumes:
       - ./backend:/app
     depends_on:
