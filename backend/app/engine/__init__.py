@@ -13,6 +13,7 @@ from app.engine.learner import (
     MasteryPolicy,
     Standing,
 )
+from app.engine.load import LoadGauge, LoadReading, SignalLoadGauge, StudyEvent, Zone, load_gauge
 from app.engine.picker import NextStep, PickerState, Reason, peek_after, pick_next_concept
 from app.engine.placement import place
 from app.engine.policies import (
@@ -52,6 +53,8 @@ __all__ = [
     "FrontierProbe",
     "GraphError",
     "LearnerModel",
+    "LoadGauge",
+    "LoadReading",
     "MasteryPolicy",
     "NamedBranchPolicy",
     "NextStep",
@@ -60,12 +63,16 @@ __all__ = [
     "PriorityModel",
     "ProbeStrategy",
     "Reason",
+    "SignalLoadGauge",
     "Standing",
+    "StudyEvent",
     "Suggestion",
     "VerificationCadence",
     "WeightedPriority",
+    "Zone",
     "branch_policy",
     "lessons_to_goal",
+    "load_gauge",
     "peek_after",
     "pick_next_concept",
     "recommended_lessons_to_goal",
