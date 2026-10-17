@@ -70,6 +70,7 @@ class ConceptOut(BaseModel):
     mastery: float
     review_due: bool
     importance: int  # 1 (elective) .. 5 (essential)
+    goal_relevance: int  # 0 (unrelated to their topic) .. 5 (answers it directly)
     priority: float  # 0-100, personal
     tags: list[str]  # on branch options: "Most important next", "Elective", ...
 

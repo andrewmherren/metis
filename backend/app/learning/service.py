@@ -94,6 +94,7 @@ class ConceptView:
     mastery: float
     review_due: bool
     importance: int
+    goal_relevance: int
     priority: float  # 0-100, personal (TECH_SPEC D24)
     tags: tuple[str, ...] = ()  # only on branch options, e.g. "Most important next"
 
@@ -802,6 +803,7 @@ class LearningService:
                 review_due=learner.standing(c.id) is Standing.PASSED
                 and learner.is_due_for_review(c.id, now),
                 importance=c.importance,
+                goal_relevance=c.goal_relevance,
                 priority=scores[c.id],
             )
             for c in graph
@@ -1004,6 +1006,7 @@ def _raw_view(curriculum: CurriculumRow) -> CurriculumView:
             mastery=0.0,
             review_due=False,
             importance=row.importance or 3,
+            goal_relevance=row.goal_relevance if row.goal_relevance is not None else 3,
             priority=0.0,
         )
         for row in curriculum.concepts

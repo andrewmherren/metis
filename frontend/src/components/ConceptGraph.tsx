@@ -17,6 +17,15 @@ interface GraphLink {
 
 const MAX_HIGHLIGHT_ZOOM = 2.5;
 
+// How essential a concept is to the subject (dev note #201); like required vs elective courses.
+const IMPORTANCE_LABELS: Record<number, string> = {
+  5: "Essential",
+  4: "Important",
+  3: "Useful",
+  2: "Nice to know",
+  1: "Elective",
+};
+
 interface Props {
   concepts: Concept[];
   currentKey?: string | null;
@@ -135,11 +144,14 @@ export default function ConceptGraph({
         linkColor={() => cssVar("--edge")}
         linkDirectionalArrowLength={4}
         linkDirectionalArrowRelPos={1}
-        nodeLabel={(node) =>
-          `<strong>${escapeHtml(node.concept.title)}</strong><br/>${escapeHtml(node.concept.area)} · ${
-            STATUS_LABELS[node.concept.status]
-          }<br/>${escapeHtml(node.concept.summary)}`
-        }
+        nodeLabel={(node) => {
+          const c = node.concept;
+          return `<strong>${escapeHtml(c.title)}</strong><br/>${escapeHtml(c.area)} · ${
+            STATUS_LABELS[c.status]
+          }<br/>${escapeHtml(c.summary)}<br/><span class="graph-scores">${
+            IMPORTANCE_LABELS[c.importance] ?? ""
+          } · Fits your goal: ${c.goal_relevance}/5 · Priority for you: ${Math.round(c.priority)}</span>`;
+        }}
         onNodeClick={(node) => onSelect?.(node.concept)}
         nodeCanvasObject={(node, ctx, scale) => {
           // Bigger nodes matter more to this learner (TECH_SPEC D24).
@@ -191,6 +203,13 @@ export default function ConceptGraph({
             {STATUS_LABELS[status]}
           </li>
         ))}
+        <li className="legend-size" title="Priority blends how essential an idea is with how much it serves your goal. Hover an idea for its scores.">
+          <span className="size-dots" aria-hidden>
+            <span />
+            <span />
+          </span>
+          Bigger = higher priority for you
+        </li>
       </ul>
     </div>
   );

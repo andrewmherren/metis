@@ -29,6 +29,7 @@ export interface Concept {
   mastery: number;
   review_due: boolean;
   importance: number; // 1 (elective) .. 5 (essential)
+  goal_relevance: number; // 0 (unrelated to their topic) .. 5 (answers it directly)
   priority: number; // 0-100, personal
   tags: string[]; // on branch options
 }

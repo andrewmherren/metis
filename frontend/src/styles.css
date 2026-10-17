@@ -808,3 +808,36 @@ button.attention {
 .choice.suggested {
   border: 2px solid var(--warn);
 }
+
+/* --- priority on the map (dev note #201) --- */
+
+.graph-scores {
+  opacity: 0.85;
+  font-size: 0.9em;
+}
+
+.legend-size {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: help;
+}
+
+.size-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.size-dots span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+
+.size-dots span + span {
+  width: 12px;
+  height: 12px;
+}
