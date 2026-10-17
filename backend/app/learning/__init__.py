@@ -12,6 +12,7 @@ from app.learning.service import (
     QuestionResult,
     ReplyResult,
     SessionFactory,
+    SessionView,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "QuestionResult",
     "ReplyResult",
     "SessionFactory",
+    "SessionView",
 ]

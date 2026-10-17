@@ -97,10 +97,19 @@ class ChoiceView:
 
 
 @dataclass(frozen=True)
-class ReplyResult:
+class SessionView:
+    """An open (or just finished) session, with the tutor's confidence in the learner."""
+
     lesson: LessonRow
-    done: bool
-    passed: bool | None
+    confidence: float  # 0..1; reaching 1.0 enables "advance" in a lesson
+    can_advance: bool
+
+
+@dataclass(frozen=True)
+class ReplyResult:
+    session: SessionView
+    round_done: bool  # a check round just finished (vs. a follow-up, or an "ask" reply)
+    passed: bool
     status: ConceptStatus
     can_move_on: bool  # not passed and still blocking: offer "move on anyway"
 
@@ -113,7 +122,7 @@ class QuestionResult:
     parked: bool  # False when the concept is already passed: nothing to wait for
 
 
-NextResult = LessonRow | ChoiceView | None
+NextResult = SessionView | ChoiceView | None
 
 
 class LearningService:
@@ -187,12 +196,12 @@ class LearningService:
         everything is passed and nothing is due.
         """
         curriculum = self._active_curriculum(curriculum_id)
+        learner = self._learner(curriculum_id)
         pending = self._pending_lesson(curriculum_id)
         if pending is not None:
-            return pending
+            return self._session_view(pending, learner)
 
         graph = graph_from_rows(curriculum)
-        learner = self._learner(curriculum_id)
         state = self._picker_state(curriculum)
         step = pick_next_concept(
             graph,
@@ -216,7 +225,7 @@ class LearningService:
             )
             views = {v.key: v for v in self._concept_views(graph, learner)}
             return ChoiceView([views[key] for key in step.options])
-        lesson = self._open_session(curriculum, graph, learner, step)
+        lesson = self._open_session(curriculum, graph, learner, step, _why(step, curriculum, graph))
         _audit_decision(
             f"Next: {step.concept_id} ({step.reason.value})",
             curriculum,
@@ -226,8 +235,9 @@ class LearningService:
             concept=step.concept_id,
             reason=step.reason.value,
             gaps=lesson.gaps,
+            why=lesson.why,
         )
-        return lesson
+        return self._session_view(lesson, learner)
 
     def choose(self, curriculum_id: uuid.UUID, concept_key: str) -> NextResult:
         """The learner picked a direction at a fork."""
@@ -257,7 +267,11 @@ class LearningService:
         )
         if learner.standing(concept.id) is Standing.PASSED:
             step = NextStep(concept.id, Reason.REVIEW)
-            return self._open_session(curriculum, graph_from_rows(curriculum), learner, step)
+            graph = graph_from_rows(curriculum)
+            lesson = self._open_session(
+                curriculum, graph, learner, step, "You chose to practice this."
+            )
+            return self._session_view(lesson, learner)
         self._session.commit()
         return self.next(curriculum_id)
 
@@ -269,6 +283,9 @@ class LearningService:
         before = learner.standing(concept_key)
         learner.move_on(concept_key)
         self._save_states(curriculum_id, learner)
+        pending = self._pending_lesson(curriculum_id)
+        if pending is not None and pending.concept_key == concept_key:
+            pending.finished_at = self._clock()
         audit.record(
             audit.Kind.ACTION,
             f"Moved on from {concept_key}",
@@ -279,28 +296,67 @@ class LearningService:
         self._session.commit()
         return self.get_curriculum(curriculum_id)
 
-    # --- the check conversation ---
+    # --- the lesson conversation ---
 
-    def reply(self, lesson_id: uuid.UUID, message: str) -> ReplyResult:
+    def reply(self, lesson_id: uuid.UUID, message: str, mode: str = "answer") -> ReplyResult:
+        """The learner's message in a session: an answer to the check, or their own question.
+
+        Lessons (new/continue) are ongoing: each answered round updates the tutor's confidence
+        and, while the session is open, a fresh question follows. The learner leaves with
+        `advance` once confident (or `move_on`). Quick checks (probe, review, verify) are a
+        single round that finishes the session (TECH_SPEC D21).
+        """
         lesson = self._session.get(LessonRow, lesson_id)
         if lesson is None:
             raise NotFound("Lesson not found")
         if lesson.finished_at is not None:
-            raise Conflict("This check is already finished")
-        message = _clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
+            raise Conflict("This session is already finished")
+        if mode not in ("answer", "ask"):
+            raise InvalidInput(f"Unknown mode {mode!r}")
         set_ids(lesson_id=lesson.id)
-
         curriculum = self._curriculum(lesson.curriculum_id)
         graph = graph_from_rows(curriculum)
-        transcript = [Turn(m["role"], m["text"]) for m in lesson.messages]
-        transcript.append(Turn("learner", message))
-        is_probe = lesson.reason == Reason.PROBE.value
-        must_finish = lesson.follow_ups >= (PROBE_FOLLOW_UPS if is_probe else self._max_follow_ups)
-        turn = self._tutor.continue_check(graph, lesson.concept_key, transcript, must_finish)
-
-        lesson.messages = [*lesson.messages, _msg("learner", message), _msg("tutor", turn.reply)]
         learner = self._learner(curriculum.id)
+        if mode == "ask":
+            question = _clean(message, "Question", MAX_TEXT_LENGTH)
+            self._discuss(curriculum, graph, learner, lesson, question)
+            return self._reply_result(lesson, learner, graph, round_done=False)
+        answer = _clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
+        return self._answer(curriculum, graph, learner, lesson, answer)
+
+    def advance(self, lesson_id: uuid.UUID) -> NextResult:
+        """Leave a lesson the tutor is confident about, and go on to what's next."""
+        lesson = self._session.get(LessonRow, lesson_id)
+        if lesson is None:
+            raise NotFound("Lesson not found")
+        learner = self._learner(lesson.curriculum_id)
+        if learner.standing(lesson.concept_key) is not Standing.PASSED:
+            raise Conflict("Keep going until the tutor is confident, or move on anyway")
+        if lesson.finished_at is None:
+            lesson.finished_at = self._clock()
+            lesson.passed = True
+            self._session.commit()
+        audit.record(audit.Kind.ACTION, f"Advanced past {lesson.concept_key}", lesson_id=lesson.id)
+        return self.next(lesson.curriculum_id)
+
+    def _answer(
+        self,
+        curriculum: CurriculumRow,
+        graph: ConceptGraph,
+        learner: LearnerModel,
+        lesson: LessonRow,
+        answer: str,
+    ) -> ReplyResult:
         key = lesson.concept_key
+        round_messages = [
+            m for m in lesson.messages[lesson.round_start :] if m.get("mode", "answer") == "answer"
+        ]
+        transcript = [Turn(m["role"], m["text"]) for m in round_messages]
+        transcript.append(Turn("learner", answer))
+        limit = PROBE_FOLLOW_UPS if lesson.reason == Reason.PROBE.value else self._max_follow_ups
+        turn = self._tutor.continue_check(graph, key, transcript, lesson.follow_ups >= limit)
+        lesson.messages = [*lesson.messages, _msg("learner", answer), _msg("tutor", turn.reply)]
+
         if not turn.done:
             lesson.follow_ups += 1
             self._session.commit()
@@ -314,19 +370,25 @@ class LearningService:
                     "score": turn.score,
                     "follow_ups": lesson.follow_ups,
                 },
-                sensitive={"answer": message, "follow_up": turn.reply},
+                sensitive={"answer": answer, "follow_up": turn.reply},
             )
-            status = _status(graph, learner, key)
-            return ReplyResult(lesson, False, None, status, False)
+            return self._reply_result(lesson, learner, graph, round_done=False)
 
         before = {k: s.standing.value for k, s in learner.states().items()}
-        self._apply_result(curriculum, graph, learner, lesson, turn.score)
-        standing = learner.standing(key)
+        practice = Reason(lesson.reason) not in CHECK_ONLY and learner.standing(key) is (
+            Standing.PASSED
+        )
+        if not practice:  # once confident, more rounds are practice and don't count against
+            self._apply_result(curriculum, graph, learner, lesson, turn.score)
         lesson.score = turn.score
         lesson.misconceptions = turn.misconceptions
-        lesson.passed = standing is Standing.PASSED
-        lesson.finished_at = self._clock()
+        lesson.passed = learner.standing(key) is Standing.PASSED
+        if Reason(lesson.reason) in CHECK_ONLY:
+            lesson.finished_at = self._clock()
+        else:
+            self._next_round(graph, learner, lesson)
         self._session.commit()
+
         changed = {
             k: f"{before.get(k, 'new')} → {s.standing.value}"
             for k, s in learner.states().items()
@@ -334,25 +396,100 @@ class LearningService:
         }
         audit.record(
             audit.Kind.RESULT,
-            f"{lesson.reason} check on {key}: score {turn.score:.2f} → {standing.value}",
+            f"{lesson.reason} round on {key}: score {turn.score:.2f} → "
+            f"{learner.standing(key).value}{' (practice)' if practice else ''}",
             data={
                 "concept": key,
                 "reason": lesson.reason,
                 "done": True,
                 "score": turn.score,
-                "follow_ups": lesson.follow_ups,
+                "practice": practice,
+                "confidence": self._confidence(learner, key),
                 "standing_changes": changed,
                 "focus_after": curriculum.focus_concept,
             },
-            sensitive={"conversation": lesson.messages, "misconceptions": turn.misconceptions},
+            sensitive={
+                "round": [*round_messages, _msg("learner", answer)],
+                "feedback": turn.reply,
+                "misconceptions": turn.misconceptions,
+            },
         )
+        return self._reply_result(lesson, learner, graph, round_done=True)
+
+    def _next_round(self, graph: ConceptGraph, learner: LearnerModel, lesson: LessonRow) -> None:
+        """Keep the lesson going with a fresh question from a new angle."""
+        question = self._tutor.write_check_question(graph, lesson.concept_key, learner.cleared())
+        lesson.messages = [*lesson.messages, _msg("tutor", question)]
+        lesson.round_start = len(lesson.messages) - 1
+        lesson.follow_ups = 0
+
+    def _discuss(
+        self,
+        curriculum: CurriculumRow,
+        graph: ConceptGraph,
+        learner: LearnerModel,
+        lesson: LessonRow,
+        question: str,
+    ) -> None:
+        key = lesson.concept_key
+        history = [Turn(m["role"], m["text"]) for m in lesson.messages if m.get("mode") == "ask"]
+        reply = self._tutor.discuss(
+            graph, key, question, learner.cleared(), lesson.explanation, history
+        )
+        lesson.messages = [
+            *lesson.messages,
+            _msg("learner", question, "ask"),
+            _msg("tutor", reply.answer, "ask"),
+        ]
+        about = reply.about_concept_id
+        parked = about != key and learner.standing(about) is not Standing.PASSED
+        if parked:  # it'll come up properly in that concept's lesson
+            self._session.add(
+                ParkedQuestionRow(
+                    curriculum_id=curriculum.id,
+                    concept_key=about,
+                    question=question,
+                    short_answer=reply.answer,
+                    asked_at=self._clock(),
+                )
+            )
+        self._session.commit()
+        audit.record(
+            audit.Kind.ACTION,
+            f"Asked a question during {key} (about {about})",
+            data={"concept": key, "about": about, "parked": parked},
+            sensitive={"question": question, "answer": reply.answer},
+        )
+
+    def _reply_result(
+        self, lesson: LessonRow, learner: LearnerModel, graph: ConceptGraph, round_done: bool
+    ) -> ReplyResult:
+        key = lesson.concept_key
+        standing = learner.standing(key)
         return ReplyResult(
-            lesson,
-            True,
-            lesson.passed,
-            _status(graph, learner, lesson.concept_key),
-            can_move_on=standing is Standing.LEARNING,
+            session=self._session_view(lesson, learner),
+            round_done=round_done,
+            passed=standing is Standing.PASSED,
+            status=_status(graph, learner, key),
+            can_move_on=Reason(lesson.reason) not in CHECK_ONLY
+            and standing in (Standing.NEW, Standing.LEARNING),
         )
+
+    def _session_view(self, lesson: LessonRow, learner: LearnerModel) -> SessionView:
+        key = lesson.concept_key
+        teaching = Reason(lesson.reason) not in CHECK_ONLY
+        return SessionView(
+            lesson=lesson,
+            confidence=self._confidence(learner, key),
+            can_advance=teaching and learner.standing(key) is Standing.PASSED,
+        )
+
+    @staticmethod
+    def _confidence(learner: LearnerModel, key: str) -> float:
+        """How sure the tutor is that the learner has this concept: 1.0 once it's passed."""
+        if learner.standing(key) is Standing.PASSED:
+            return 1.0
+        return min(1.0, learner.state(key).mastery / learner.policy.mastery_threshold)
 
     # --- tangent questions ---
 
@@ -420,7 +557,12 @@ class LearningService:
     # --- helpers ---
 
     def _open_session(
-        self, curriculum: CurriculumRow, graph: ConceptGraph, learner: LearnerModel, step: NextStep
+        self,
+        curriculum: CurriculumRow,
+        graph: ConceptGraph,
+        learner: LearnerModel,
+        step: NextStep,
+        why: str,
     ) -> LessonRow:
         now = self._clock()
         key = step.concept_id
@@ -431,6 +573,8 @@ class LearningService:
             new_terms=[],
             created_at=now,
             follow_ups=0,
+            round_start=0,
+            why=why,
         )
         if step.reason in CHECK_ONLY:
             question = self._tutor.write_check_question(graph, key, learner.cleared())
@@ -560,14 +704,18 @@ class LearningService:
         )
 
     def _abandon_pending(self, curriculum_id: uuid.UUID) -> None:
-        """Drop unfinished sessions when the learner changes direction."""
+        """Close unfinished sessions when the learner changes direction."""
         open_lessons = self._session.scalars(
             select(LessonRow).where(
                 LessonRow.curriculum_id == curriculum_id, LessonRow.finished_at.is_(None)
             )
         )
         for pending in list(open_lessons):
-            # Questions released into this lesson go back to waiting for their concept.
+            if any(m["role"] == "learner" for m in pending.messages):
+                # Keep a conversation the learner took part in; just close it.
+                pending.finished_at = self._clock()
+                continue
+            # Untouched: drop it, and its released questions go back to waiting.
             self._session.execute(
                 update(ParkedQuestionRow)
                 .where(
@@ -728,8 +876,27 @@ def _branch_mode(mode: str) -> str:
     return mode
 
 
-def _msg(role: str, text: str) -> dict[str, str]:
-    return {"role": role, "text": text}
+def _msg(role: str, text: str, mode: str = "answer") -> dict[str, str]:
+    return {"role": role, "text": text, "mode": mode}
+
+
+def _why(step: NextStep, curriculum: CurriculumRow, graph: ConceptGraph) -> str:
+    """Why this session, in the learner's words (shown above the lesson)."""
+    concept = graph[step.concept_id]
+    match step.reason:
+        case Reason.NEW if curriculum.focus_concept == concept.id:
+            return "You chose this."
+        case Reason.NEW:
+            return f"The next step in {concept.area}."
+        case Reason.CONTINUE:
+            return "Picking up where you left off."
+        case Reason.REVIEW:
+            return "It's been a while: a quick review so it sticks."
+        case Reason.VERIFY:
+            return "You skipped past this earlier: a quick check that it's solid."
+        case Reason.PROBE:
+            return "Checking what you already know, so the lesson starts at the right level."
+    return ""
 
 
 def _clean(text: str, field: str, max_length: int, allow_empty: bool = False) -> str:

@@ -53,3 +53,12 @@ class CheckTurn(BaseModel):
 class QuestionRouting(BaseModel):
     concept_id: str = Field(description="id of the curriculum concept that answers this question")
     short_answer: str = Field(description="A one-sentence answer for now, in plain language")
+
+
+class Discussion(BaseModel):
+    """The tutor's reply to a question the learner asked during a lesson."""
+
+    answer: str = Field(description="A helpful, plain-language reply: a few sentences at most")
+    about_concept_id: str = Field(
+        description="id of the curriculum concept the question is mainly about"
+    )

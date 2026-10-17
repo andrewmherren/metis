@@ -154,3 +154,45 @@ Curriculum concepts (id: title: summary):
 
 Pick the single concept whose lesson best answers this question, and give a one-sentence \
 plain-language answer for now. The full answer will come when that concept is taught."""
+
+
+def discuss_prompt(
+    concept: Concept,
+    explanation: str | None,
+    known: Iterable[Concept],
+    catalog: Iterable[Concept],
+    history: Sequence[Turn],
+    question: str,
+) -> str:
+    lines = []
+    for turn in history[-6:]:  # recent Q&A only: enough context, bounded cost
+        text = _learner_input(turn.text) if turn.role == "learner" else turn.text
+        lines.append(f"{turn.role.upper()}: {text}")
+    recent = "\n\n".join(lines) or "(none)"
+    concepts = "\n".join(f"- {c.id}: {c.title}: {c.summary}" for c in catalog)
+    return f"""\
+The learner is in a lesson on this concept (id: {concept.id}):
+- {concept.title}: {concept.summary}
+
+The lesson so far:
+{explanation or "(a quick check, no lesson text)"}
+
+The learner already understands:
+{_concept_lines(known)}
+
+All concepts in the curriculum (id: title: summary):
+{concepts}
+
+Earlier questions in this lesson:
+{recent}
+
+The learner now asks:
+{_learner_input(question)}
+
+Reply like a good tutor:
+- Answer helpfully and briefly in plain words, using only ideas the learner knows or is \
+learning now.
+- If the question is really about another concept in the curriculum, give a short answer, \
+say which lesson covers it properly (by its title), and gently steer back to this lesson.
+- Set about_concept_id to the concept the question is mainly about ({concept.id} if it's \
+about this lesson)."""

@@ -30,7 +30,7 @@ def test_generation_decisions_llm_calls_and_results_are_recorded(client, audit_e
 
     [result] = audit_events.of_kind("result")
     assert result.data["standing_changes"] == {"foundations": "new → learning"}
-    assert result.data["conversation"][1]["text"] == GOOD  # full detail in development
+    assert result.data["round"][1]["text"] == GOOD  # full detail in development
 
 
 def test_events_from_one_request_share_its_request_id(client, audit_events):

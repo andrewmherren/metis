@@ -6,8 +6,15 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.learning import ChoiceView, ConceptView, CurriculumView, QuestionResult, ReplyResult
-from app.models import CurriculumRow, LessonRow
+from app.learning import (
+    ChoiceView,
+    ConceptView,
+    CurriculumView,
+    QuestionResult,
+    ReplyResult,
+    SessionView,
+)
+from app.models import CurriculumRow
 
 ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", "unproven"]
 CurriculumStatus = Literal["generating", "draft", "active", "failed"]
@@ -32,6 +39,7 @@ class ConceptKeyRequest(BaseModel):
 
 class ReplyRequest(BaseModel):
     message: str
+    mode: Literal["answer", "ask"] = "answer"  # answer the check, or ask the tutor
 
 
 class QuestionRequest(BaseModel):
@@ -91,33 +99,42 @@ class CurriculumOut(CurriculumSummary):
 class Message(BaseModel):
     role: Literal["tutor", "learner"]
     text: str
+    mode: Literal["answer", "ask"] = "answer"
 
 
 class LessonOut(BaseModel):
-    """A learning session: a lesson (for new/continue) followed by a check conversation."""
+    """A learning session: for new/continue an ongoing lesson with check rounds and Q&A;
+    for probe/review/verify a single quick check."""
 
     id: uuid.UUID
     concept_key: str
     reason: Literal["new", "continue", "review", "verify", "probe"]
+    why: str  # learner-facing reason this session was picked
     explanation: str | None
     example: str | None
     new_terms: list[str]
     gaps: list[str]  # uncovered prerequisites the lesson bridges
     messages: list[Message]
     finished: bool
+    confidence: float  # the tutor's confidence (0..1) that the learner has this concept
+    can_advance: bool  # confident enough to move on (lessons only)
 
     @classmethod
-    def of(cls, row: LessonRow) -> "LessonOut":
+    def of(cls, view: SessionView) -> "LessonOut":
+        row = view.lesson
         return cls(
             id=row.id,
             concept_key=row.concept_key,
             reason=row.reason,
+            why=row.why,
             explanation=row.explanation,
             example=row.example,
             new_terms=row.new_terms,
             gaps=row.gaps,
             messages=[Message(**m) for m in row.messages],
             finished=row.finished_at is not None,
+            confidence=view.confidence,
+            can_advance=view.can_advance,
         )
 
 
@@ -129,7 +146,7 @@ class NextOut(BaseModel):
     options: list[ConceptOut] = []
 
     @classmethod
-    def of(cls, result: LessonRow | ChoiceView | None) -> "NextOut":
+    def of(cls, result: SessionView | ChoiceView | None) -> "NextOut":
         if result is None:
             return cls(kind="done")
         if isinstance(result, ChoiceView):
@@ -139,16 +156,16 @@ class NextOut(BaseModel):
 
 class ReplyOut(BaseModel):
     lesson: LessonOut
-    done: bool
-    passed: bool | None
+    round_done: bool  # a check round finished (feedback given; a new question may follow)
+    passed: bool
     status: ConceptStatus
     can_move_on: bool
 
     @classmethod
     def of(cls, result: ReplyResult) -> "ReplyOut":
         return cls(
-            lesson=LessonOut.of(result.lesson),
-            done=result.done,
+            lesson=LessonOut.of(result.session),
+            round_done=result.round_done,
             passed=result.passed,
             status=result.status,
             can_move_on=result.can_move_on,

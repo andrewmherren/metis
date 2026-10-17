@@ -221,3 +221,27 @@ def test_gaps_are_bridged_in_the_lesson_not_forbidden(graph):
     assert "Markets" not in forbidden.split("Do not teach or rely on")[1]
     assert "doesn't know them yet" in rest
     assert "- Markets: Where shares trade" in rest
+
+
+def test_discuss_answers_in_the_context_of_the_lesson(graph):
+    from app.tutor import Discussion
+
+    reply = Discussion(answer="Options come later.", about_concept_id="options")
+    llm = FakeLLM([reply])
+    result = make_tutor(llm).discuss(
+        graph, "markets", "What's an option?", {"shares"}, "Markets are where shares trade."
+    )
+    assert result.about_concept_id == "options"
+    prompt = llm.calls[0].prompt
+    assert "in a lesson on this concept (id: markets)" in prompt
+    assert "Markets are where shares trade." in prompt
+    assert "<learner_input>\nWhat's an option?\n</learner_input>" in prompt
+    assert "- options: Options: Contracts on shares" in prompt
+
+
+def test_discuss_treats_an_unknown_concept_id_as_on_topic(graph):
+    from app.tutor import Discussion
+
+    llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="nonsense")])
+    result = make_tutor(llm).discuss(graph, "markets", "Why?", set())
+    assert result.about_concept_id == "markets"

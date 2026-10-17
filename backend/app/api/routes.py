@@ -87,7 +87,13 @@ def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service)
 
 @router.post("/lessons/{lesson_id}/reply")
 def reply(lesson_id: uuid.UUID, body: ReplyRequest, service: Service) -> ReplyOut:
-    return ReplyOut.of(service.reply(lesson_id, body.message))
+    return ReplyOut.of(service.reply(lesson_id, body.message, body.mode))
+
+
+@router.post("/lessons/{lesson_id}/advance")
+def advance(lesson_id: uuid.UUID, service: Service) -> NextOut:
+    """Leave a lesson the tutor is confident about and get what's next."""
+    return NextOut.of(service.advance(lesson_id))
 
 
 @router.post("/curricula/{curriculum_id}/questions")

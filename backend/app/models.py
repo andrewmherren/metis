@@ -118,9 +118,13 @@ class LessonRow(Base):
     gaps: Mapped[list[str]] = mapped_column(JSONB, default=list)  # uncovered prerequisites
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    # The check conversation: [{"role": "tutor" | "learner", "text": ...}], tutor first.
+    # The conversation: [{"role": "tutor" | "learner", "text": ..., "mode": "answer" | "ask"}].
+    # "answer" messages are the knowledge check, in rounds (a question, the learner's
+    # answers, follow-ups); "ask" messages are the learner's own questions (TECH_SPEC D21).
     messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
-    follow_ups: Mapped[int] = mapped_column(default=0)
+    follow_ups: Mapped[int] = mapped_column(default=0)  # in the current round
+    round_start: Mapped[int] = mapped_column(default=0)  # index of the round's first message
+    why: Mapped[str] = mapped_column(Text, default="")  # learner-facing reason for this session
     score: Mapped[float | None]
     misconceptions: Mapped[list[str] | None] = mapped_column(JSONB)
     passed: Mapped[bool | None]

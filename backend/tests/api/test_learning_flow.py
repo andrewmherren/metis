@@ -4,8 +4,10 @@
                               └→ risk_basics ──→ risk_advanced ───┴→ putting_it_together
     Areas: Core (foundations, key_terms, putting_it_together), Growth, Risk
 
-The fake checker scores by length: 12+ words → 0.9 (done); 5-11 words → one follow-up
-question, then 0.75; fewer than 5 words → 0.2 (done).
+The fake checker scores by length: 12+ words → 0.9 (round done); 5-11 words → one
+follow-up question, then 0.75; fewer than 5 words → 0.2 (round done). Lessons stay open:
+each finished round updates confidence and a new question follows, until the learner
+advances (TECH_SPEC D21).
 """
 
 import pytest
@@ -52,9 +54,17 @@ def lesson(client, cid):
     return step["lesson"]
 
 
-def reply(client, lesson_id, message):
-    response = client.post(f"/api/lessons/{lesson_id}/reply", json={"message": message})
-    assert response.status_code == 200
+def reply(client, lesson_id, message, mode="answer"):
+    response = client.post(
+        f"/api/lessons/{lesson_id}/reply", json={"message": message, "mode": mode}
+    )
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def advance(client, lesson_id):
+    response = client.post(f"/api/lessons/{lesson_id}/advance")
+    assert response.status_code == 200, response.json()
     return response.json()
 
 
@@ -63,11 +73,14 @@ def statuses(client, cid):
 
 
 def pass_concept(client, cid, expected_key):
-    for _ in range(2):  # two strong answers pass a lesson
-        current = lesson(client, cid)
-        assert current["concept_key"] == expected_key
-        reply(client, current["id"], GOOD)
+    """Two strong rounds in one lesson make the tutor confident; then advance."""
+    current = lesson(client, cid)
+    assert current["concept_key"] == expected_key
+    for _ in range(2):
+        result = reply(client, current["id"], GOOD)
+    assert result["lesson"]["can_advance"]
     assert statuses(client, cid)[expected_key] == "passed"
+    return advance(client, current["id"])
 
 
 def start_at(client, cid, key):
@@ -136,32 +149,85 @@ def test_a_lesson_opens_with_the_tutor_asking_the_check_question(client):
     current = lesson(client, start(client))
     assert (current["concept_key"], current["reason"]) == ("foundations", "new")
     assert current["explanation"]
-    assert [m["role"] for m in current["messages"]] == ["tutor"]
+    assert current["why"] == "The next step in Core."
+    assert [(m["role"], m["mode"]) for m in current["messages"]] == [("tutor", "answer")]
+    assert (current["confidence"], current["can_advance"]) == (0.0, False)
 
 
-def test_two_strong_answers_pass_a_concept_and_unlock_the_next(client):
+def test_confidence_grows_each_round_and_advance_unlocks_at_100_percent(client):
     cid = start(client)
-    first = lesson(client, cid)
-    result = reply(client, first["id"], GOOD)
-    assert result["done"] and result["passed"] is False
-    assert result["status"] == "learning" and result["can_move_on"]
+    current = lesson(client, cid)
 
-    second = lesson(client, cid)
-    assert (second["concept_key"], second["reason"]) == ("foundations", "continue")
-    assert reply(client, second["id"], GOOD)["passed"]
+    first = reply(client, current["id"], GOOD)
+    assert first["round_done"] and not first["passed"]
+    assert 0 < first["lesson"]["confidence"] < 1
+    assert not first["lesson"]["can_advance"]
+    assert first["lesson"]["messages"][-1]["role"] == "tutor"  # a fresh question follows
+    assert first["lesson"]["finished"] is False
+
+    second = reply(client, current["id"], GOOD)
+    assert second["passed"]
+    assert (second["lesson"]["confidence"], second["lesson"]["can_advance"]) == (1.0, True)
     assert statuses(client, cid)["key_terms"] == "available"
+
+    after = advance(client, current["id"])
+    assert after["lesson"]["concept_key"] == "key_terms"
+
+
+def test_advance_is_refused_until_the_tutor_is_confident(client):
+    current = lesson(client, start(client))
+    reply(client, current["id"], GOOD)
+    assert client.post(f"/api/lessons/{current['id']}/advance").status_code == 409
+
+
+def test_staying_after_100_percent_is_practice_that_cannot_lower_the_standing(client):
+    cid = start(client)
+    current = lesson(client, cid)
+    for _ in range(2):
+        reply(client, current["id"], GOOD)
+    practice = reply(client, current["id"], WEAK)
+    assert practice["passed"] and practice["lesson"]["confidence"] == 1.0
+    assert statuses(client, cid)["foundations"] == "passed"
 
 
 def test_partial_answers_get_a_follow_up_question(client):
     current = lesson(client, start(client))
     first = reply(client, current["id"], MEDIUM)
-    assert not first["done"]
+    assert not first["round_done"]
     assert [m["role"] for m in first["lesson"]["messages"]] == ["tutor", "learner", "tutor"]
     assert "tell me more" in first["lesson"]["messages"][-1]["text"]
 
     second = reply(client, current["id"], MEDIUM)
-    assert second["done"]
-    assert len(second["lesson"]["messages"]) == 5
+    assert second["round_done"]
+    # question, answer, follow-up, answer, feedback, next question
+    assert len(second["lesson"]["messages"]) == 6
+
+
+def test_ask_mode_answers_questions_without_affecting_the_check(client):
+    cid = start(client)
+    current = lesson(client, cid)
+    result = reply(client, current["id"], "How does this relate to daily life?", mode="ask")
+
+    assert not result["round_done"]
+    asked = result["lesson"]["messages"][-2:]
+    assert [(m["role"], m["mode"]) for m in asked] == [("learner", "ask"), ("tutor", "ask")]
+    assert "About foundations" in asked[1]["text"]
+    assert result["lesson"]["confidence"] == 0.0
+
+    # The check carries on from where it was: the ask didn't count as an answer.
+    graded = reply(client, current["id"], GOOD)
+    assert graded["round_done"] and graded["lesson"]["confidence"] > 0
+
+
+def test_off_topic_questions_are_parked_for_the_lesson_that_covers_them(client):
+    cid = start(client)
+    current = lesson(client, cid)
+    reply(client, current["id"], "Will we cover this later?", mode="ask")
+    target = start_at(client, cid, "putting_it_together")  # learn the concept it was about
+    while target["lesson"]["reason"] == "probe":
+        target = {"lesson": reply(client, target["lesson"]["id"], WEAK)["lesson"]}
+        target = next_step(client, cid)
+    assert "Will we cover this later?" in target["lesson"]["explanation"]
 
 
 def test_unfinished_session_is_resumed_not_regenerated(client):
@@ -170,10 +236,12 @@ def test_unfinished_session_is_resumed_not_regenerated(client):
     assert curriculum(client, cid)["current_concept"] == "foundations"
 
 
-def test_a_finished_check_cannot_be_answered_again(client):
-    current = lesson(client, start(client))
-    reply(client, current["id"], WEAK)
-    response = client.post(f"/api/lessons/{current['id']}/reply", json={"message": GOOD})
+def test_a_finished_quick_check_cannot_be_answered_again(client):
+    cid = start(client)
+    probe = start_at(client, cid, "key_terms")["lesson"]
+    assert probe["reason"] == "probe"
+    reply(client, probe["id"], WEAK)
+    response = client.post(f"/api/lessons/{probe['id']}/reply", json={"message": GOOD})
     assert response.status_code == 409
 
 
@@ -262,7 +330,7 @@ def test_unknown_prerequisites_lead_deeper_then_become_gaps_the_lesson_bridges(c
         probe = lesson(client, cid)
         assert (probe["concept_key"], probe["reason"]) == (expected, "probe")
         result = reply(client, probe["id"], WEAK)
-        assert result["done"] and not result["passed"] and not result["can_move_on"]
+        assert result["round_done"] and not result["passed"] and not result["can_move_on"]
 
     target = lesson(client, cid)
     assert (target["concept_key"], target["reason"]) == ("risk_advanced", "new")
@@ -283,8 +351,8 @@ def test_no_questions_when_the_groundwork_is_done(client):
 def test_probes_get_at_most_one_follow_up(client):
     cid = start(client)
     probe = start_at(client, cid, "risk_basics")["lesson"]
-    assert not reply(client, probe["id"], MEDIUM)["done"]
-    assert reply(client, probe["id"], WEAK)["done"]
+    assert not reply(client, probe["id"], MEDIUM)["round_done"]
+    assert reply(client, probe["id"], WEAK)["round_done"]
 
 
 def test_skipped_concepts_are_verified_and_turn_passed(client):
@@ -326,7 +394,9 @@ def test_reviews_come_due_after_a_day(client, clock):
     clock.advance(days=1)
     concepts = {c["key"]: c for c in curriculum(client, cid)["concepts"]}
     assert concepts["foundations"]["review_due"]
-    review = lesson(client, cid)
+    # Finishing the lesson already open (key_terms), the due review comes before new material.
+    after = pass_concept(client, cid, "key_terms")
+    review = after["lesson"]
     assert (review["concept_key"], review["reason"]) == ("foundations", "review")
 
 

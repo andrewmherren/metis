@@ -37,21 +37,27 @@ export interface Curriculum extends CurriculumSummary {
   concepts: Concept[];
 }
 
+export type ChatMode = "answer" | "ask";
+
 export interface Message {
   role: "tutor" | "learner";
   text: string;
+  mode: ChatMode;
 }
 
 export interface Lesson {
   id: string;
   concept_key: string;
   reason: "new" | "continue" | "review" | "verify" | "probe";
+  why: string;
   explanation: string | null;
   example: string | null;
   new_terms: string[];
   gaps: string[];
   messages: Message[];
   finished: boolean;
+  confidence: number; // the tutor's confidence (0..1) that you have this concept
+  can_advance: boolean;
 }
 
 export type NextStep =
@@ -61,8 +67,8 @@ export type NextStep =
 
 export interface ReplyResult {
   lesson: Lesson;
-  done: boolean;
-  passed: boolean | null;
+  round_done: boolean;
+  passed: boolean;
   status: ConceptStatus;
   can_move_on: boolean;
 }
@@ -115,8 +121,9 @@ export const api = {
     request<NextStep>("POST", `/curricula/${id}/start`, { concept_key: conceptKey }),
   moveOn: (id: string, conceptKey: string) =>
     request<Curriculum>("POST", `/curricula/${id}/move-on`, { concept_key: conceptKey }),
-  reply: (lessonId: string, message: string) =>
-    request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, { message }),
+  reply: (lessonId: string, message: string, mode: ChatMode) =>
+    request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, { message, mode }),
+  advance: (lessonId: string) => request<NextStep>("POST", `/lessons/${lessonId}/advance`),
   config: () => request<{ dev_notes_enabled: boolean }>("GET", "/config"),
   addDevNote: (note: DevNote) => request<{ recorded: boolean }>("POST", "/dev-notes", note),
   ask: (id: string, question: string) =>

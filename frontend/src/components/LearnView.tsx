@@ -10,8 +10,8 @@ import {
 } from "../api";
 import { setDevContext } from "../devContext";
 import AskQuestion from "./AskQuestion";
-import CheckChat from "./CheckChat";
 import ConceptGraph from "./ConceptGraph";
+import LessonChat from "./LessonChat";
 import SettingsFlyout from "./SettingsFlyout";
 
 type Phase =
@@ -21,9 +21,11 @@ type Phase =
   | { kind: "done" }
   | { kind: "error"; message: string };
 
+const QUICK_CHECKS: Lesson["reason"][] = ["probe", "review", "verify"];
+
 const REASON_LABELS: Record<Lesson["reason"], string> = {
   new: "New idea",
-  continue: "Let's try that again",
+  continue: "Continuing",
   review: "Quick review",
   verify: "Quick check on something you skipped",
   probe: "A quick question first",
@@ -84,12 +86,17 @@ export default function LearnView({ curriculum, onProgress }: Props) {
     loadNext();
   }
 
+  function advance(lessonId: string) {
+    setDevContext({ lastAction: "advanced" });
+    run("Preparing your next step…", () => api.advance(lessonId));
+  }
+
   const lessonPhase = phase.kind === "lesson" ? phase : null;
   useEffect(() => {
     setDevContext({
       curriculumId: curriculum.id,
       lessonId: phase.kind === "lesson" ? phase.lesson.id : undefined,
-      phase: phase.kind === "lesson" && phase.result ? "lesson (finished)" : phase.kind,
+      phase: phase.kind === "lesson" && phase.lesson.finished ? "lesson (finished)" : phase.kind,
     });
   }, [curriculum.id, phase]);
   const currentKey = lessonPhase?.lesson.concept_key ?? curriculum.current_concept;
@@ -159,6 +166,7 @@ export default function LearnView({ curriculum, onProgress }: Props) {
           <article className="card lesson">
             <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
             <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
+            {lessonPhase.lesson.why && <p className="muted small why">{lessonPhase.lesson.why}</p>}
             {lessonPhase.lesson.reason === "probe" && curriculum.focus_concept && (
               <p className="muted">
                 Before we teach “{titles.get(curriculum.focus_concept)}”, a quick question about
@@ -199,84 +207,103 @@ export default function LearnView({ curriculum, onProgress }: Props) {
               </>
             )}
 
-            <CheckChat
+            {!QUICK_CHECKS.includes(lessonPhase.lesson.reason) && (
+              <Confidence
+                lesson={lessonPhase.lesson}
+                onAdvance={() => advance(lessonPhase.lesson.id)}
+                onMoveOn={() => moveOn(lessonPhase.lesson.concept_key)}
+              />
+            )}
+
+            <LessonChat
               key={lessonPhase.lesson.id}
               lesson={lessonPhase.lesson}
-              onFinished={(result) => {
-                setPhase({ ...lessonPhase, result });
-                onProgress();
+              allowAsk={!QUICK_CHECKS.includes(lessonPhase.lesson.reason)}
+              onReply={(result) => {
+                setPhase({ ...lessonPhase, lesson: result.lesson, result });
+                if (result.round_done) onProgress();
               }}
             />
 
-            {lessonPhase.result && (
-              <Outcome
+            {lessonPhase.lesson.finished && lessonPhase.result && (
+              <QuickCheckOutcome
                 probe={lessonPhase.lesson.reason === "probe"}
                 result={lessonPhase.result}
                 onContinue={loadNext}
-                onMoveOn={() => moveOn(lessonPhase.lesson.concept_key)}
               />
             )}
           </article>
         )}
 
-        <AskQuestion curriculumId={curriculum.id} />
+        {!lessonPhase && <AskQuestion curriculumId={curriculum.id} />}
       </div>
     </div>
   );
 }
 
-function Outcome({
+/** The tutor's confidence in this lesson, and the way forward once it's high enough. */
+function Confidence({
+  lesson,
+  onAdvance,
+  onMoveOn,
+}: {
+  lesson: Lesson;
+  onAdvance: () => void;
+  onMoveOn: () => void;
+}) {
+  const percent = Math.round(lesson.confidence * 100);
+  const answered = lesson.messages.some((m) => m.role === "learner" && m.mode === "answer");
+  return (
+    <div className="confidence">
+      <div className="confidence-row">
+        <span className="small">
+          Tutor's confidence: <strong>{percent}%</strong>
+        </span>
+        <span className="meter wide" aria-label={`Confidence ${percent}%`}>
+          <span style={{ width: `${percent}%` }} />
+        </span>
+      </div>
+      <div className="actions">
+        <button onClick={onAdvance} disabled={!lesson.can_advance}>
+          Next lesson →
+        </button>
+        {!lesson.can_advance && answered && (
+          <button className="link" onClick={onMoveOn}>
+            Move on anyway
+          </button>
+        )}
+      </div>
+      <p className="muted small">
+        {lesson.can_advance
+          ? "You've got this one. Move on whenever you're ready, or keep practicing and asking."
+          : "Answer the tutor's questions until it's confident you've got it. Ask anything along the way."}
+      </p>
+    </div>
+  );
+}
+
+function QuickCheckOutcome({
   probe,
   result,
   onContinue,
-  onMoveOn,
 }: {
   probe: boolean;
   result: ReplyResult;
   onContinue: () => void;
-  onMoveOn: () => void;
 }) {
+  let message: string;
   if (probe) {
-    return (
-      <div className={`feedback ${result.passed ? "good" : ""}`}>
-        <p>
-          {result.passed
-            ? "You already know this. We'll build on it."
-            : "Thanks, that helps. We'll cover what you need along the way."}
-        </p>
-        <button onClick={onContinue}>Continue</button>
-      </div>
-    );
-  }
-  if (result.passed) {
-    return (
-      <div className="feedback good">
-        <p>
-          <strong>Learned!</strong> You can build on this now.
-        </p>
-        <button onClick={onContinue}>Continue</button>
-      </div>
-    );
-  }
-  if (result.can_move_on) {
-    return (
-      <div className="feedback">
-        <p>
-          You're getting there. We recommend another go at this before moving on, since the next
-          ideas build on it.
-        </p>
-        <div className="actions">
-          <button onClick={onContinue}>Keep practicing</button>
-          <button className="secondary" onClick={onMoveOn}>
-            Move on anyway
-          </button>
-        </div>
-      </div>
-    );
+    message = result.passed
+      ? "You already know this. We'll build on it."
+      : "Thanks, that helps. We'll cover what you need along the way.";
+  } else {
+    message = result.passed
+      ? "Nicely done: that's still solid."
+      : "Thanks! We'll come back to this one later to practice it some more.";
   }
   return (
-    <div className="feedback">
-      <p>Thanks! We'll come back to this one later to practice it some more.</p>
+    <div className={`feedback ${result.passed ? "good" : ""}`}>
+      <p>{message}</p>
       <button onClick={onContinue}>Continue</button>
     </div>
   );

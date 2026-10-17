@@ -33,11 +33,18 @@ class BranchPolicy(Protocol):
 
 
 class NamedBranchPolicy:
-    """Stay in the chosen area; ask only when new material spans several areas."""
+    """Stay in the chosen area; ask only when new material spans several areas.
+
+    Branch names come from the model. If a map has no real branches (one area for
+    everything, e.g. a map made before areas existed), fall back to asking at forks so the
+    learner still gets a say.
+    """
 
     def choose(
         self, graph: ConceptGraph, candidates: Sequence[str], context: PathContext
     ) -> str | Choice:
+        if len({concept.area for concept in graph}) < 2:
+            return EveryForkPolicy().choose(graph, candidates, context)
         in_focus = [c for c in candidates if graph[c].area == context.focus_area]
         if in_focus:
             return in_focus[0]

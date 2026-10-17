@@ -11,6 +11,7 @@ from app.tutor.conversation import Turn
 from app.tutor.schemas import (
     CheckQuestion,
     CheckTurn,
+    Discussion,
     GeneratedConcept,
     GeneratedCurriculum,
     Lesson,
@@ -144,6 +145,37 @@ class Tutor:
         if must_finish and not turn.done:
             turn = turn.model_copy(update={"done": True})
         return turn
+
+    def discuss(
+        self,
+        graph: ConceptGraph,
+        concept_id: str,
+        question: str,
+        known: Iterable[str],
+        explanation: str | None = None,
+        history: Sequence[Turn] = (),
+    ) -> Discussion:
+        """Answer a question the learner asks during a lesson, keeping them on track."""
+        known_ids = set(known)
+        reply = self._llm.generate(
+            system=prompts.TUTOR_SYSTEM,
+            prompt=prompts.discuss_prompt(
+                graph[concept_id],
+                explanation,
+                [c for c in graph if c.id in known_ids],
+                graph,
+                history,
+                question,
+            ),
+            output_type=Discussion,
+            model=self._tutor_model,
+            effort="medium",
+        )
+        if not reply.answer.strip():
+            raise LLMError("Tutor returned an empty answer")
+        if reply.about_concept_id not in graph:  # tolerate a bad id: treat as on-topic
+            reply = reply.model_copy(update={"about_concept_id": concept_id})
+        return reply
 
     def route_question(self, graph: ConceptGraph, question: str) -> QuestionRouting:
         """Find which concept answers an out-of-order question, plus a one-line answer for now."""

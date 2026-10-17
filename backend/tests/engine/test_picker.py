@@ -197,3 +197,16 @@ def test_unverified_concepts_are_checked_once_nothing_else_is_left(investing):
     assert pick(investing, learner, lessons_since_verification=0) == NextStep(
         "shares", Reason.VERIFY
     )
+
+
+def test_named_branches_fall_back_to_forks_when_the_map_has_no_branches():
+    from app.engine import ConceptGraph
+
+    from .conftest import concept
+
+    flat = ConceptGraph(
+        [concept("a", area="Core"), concept("b", "a", area="Core"), concept("c", "a", area="Core")]
+    )
+    learner = LearnerModel()
+    learn(learner, "a")
+    assert pick(flat, learner, path=PathContext(last_concept="a")) == Choice(("b", "c"))

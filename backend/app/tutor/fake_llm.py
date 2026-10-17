@@ -23,6 +23,7 @@ from app.llm.streaming import consume_json_stream
 from app.tutor.schemas import (
     CheckQuestion,
     CheckTurn,
+    Discussion,
     GeneratedConcept,
     GeneratedCurriculum,
     Lesson,
@@ -34,6 +35,7 @@ _CONCEPT_TO_TEACH = re.compile(r"Teach this concept:\n- (.+?):")
 _CONCEPT_CHECKED = re.compile(
     r"(?:Concept being checked: |understands this concept, without teaching it first:\n- )(.+?):"
 )
+_CURRENT_LESSON = re.compile(r"in a lesson on this concept \(id: ([a-z0-9_]+)\)")
 _CATALOG_ID = re.compile(r"^- ([a-z0-9_]+): ", re.MULTILINE)
 
 _CURRICULUM = [
@@ -75,6 +77,14 @@ class FakeTutorLLM:
             return CheckQuestion(question=f"In your own words, what is {_checked_title(prompt)}?")
         if output_type is CheckTurn:
             return _check_turn(prompt, inputs)
+        if output_type is Discussion:
+            current = _CURRENT_LESSON.search(prompt)
+            question = inputs[-1] if inputs else ""
+            # Mentioning "later" makes the fake treat the question as about the last concept.
+            about = _CATALOG_ID.findall(prompt)[-1] if "later" in question else current.group(1)
+            return Discussion(
+                answer=f"(Fake answer) About {about}: good question.", about_concept_id=about
+            )
         if output_type is QuestionRouting:
             return QuestionRouting(
                 concept_id=_CATALOG_ID.findall(prompt)[-1],
