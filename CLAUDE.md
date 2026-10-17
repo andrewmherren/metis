@@ -23,16 +23,19 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 - **LLM:** all model calls go through the internal provider interface; Claude is the default. Never call an SDK directly from feature code.
 - **Hosting:** AWS via Terraform in `terraform/`. **Don't create this until Stage 2 (deployment).**
 
-## Working style (required for any agent that talks with Drew)
+## Shared style guides (required)
 
-Follow [WORKING_STYLE.md](WORKING_STYLE.md): short Done/Next replies in bullets, the `NextSteps/` task files, and `NextSteps/project_view.md`. Subagents that never talk with Drew can skip it.
+Two project-agnostic guides in [CLAUDE/](CLAUDE/), reused across Drew's projects:
+- [CLAUDE/WORKING_STYLE.md](CLAUDE/WORKING_STYLE.md): how to interact with Drew (short Done/Next replies in bullets, the `NextSteps/` task files, `NextSteps/project_view.md`). Required for any agent that talks with Drew; subagents that never do can skip it.
+- [CLAUDE/ARCHITECTURE_STYLE.md](CLAUDE/ARCHITECTURE_STYLE.md): how to build software (design for alternatives, pure core logic, Docker-only development). Required for every agent that writes code.
 
-## Development rules
+Rules below are specific to this project and take precedence where they're more specific.
 
-- **Everything runs in Docker.** Don't install packages, runtimes or tools on the host. Run, test, lint, migrate and add dependencies through `docker compose` (e.g. `docker compose run --rm backend pytest`). If a task seems to need a host install, stop and ask.
-- The engine (graph, learner model, picker) is deterministic: give it thorough unit tests.
-- **Design for alternatives.** When a behavior could reasonably be implemented more than one way (a scheduling rule, a branching strategy, an LLM provider, a layout), put it behind an interface (Protocol) and select the implementation through a factory or config. That way alternatives can be tried later and eventually offered to users as options. Name the alternatives considered in the TECH_SPEC decision.
-- Host shell is Windows (PowerShell / Git Bash). Keep scripts and docs cross-platform where practical.
+## Development rules (project-specific)
+
+- The "core logic" ARCHITECTURE_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
+- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch and verification policies (`app/engine/policies.py`).
+- Host shell is Windows (PowerShell / Git Bash).
 
 ## Git: local only
 
