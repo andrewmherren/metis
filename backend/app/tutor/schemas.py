@@ -70,6 +70,16 @@ class Discussion(BaseModel):
     )
 
 
+class PriorityNudge(BaseModel):
+    concept_id: str
+    factor: float = Field(
+        description="Multiplier on how much this concept matters to this learner: above 1 for "
+        "interest or low confidence (up to 2), below 1 when they already have much of its "
+        "value (down to 0.2)"
+    )
+    reason: str = Field(description="A few words on the evidence")
+
+
 class AssessmentTurn(BaseModel):
     """The assessor's next move in a placement conversation."""
 
@@ -81,6 +91,9 @@ class AssessmentTurn(BaseModel):
     level: str = Field(description="If done: their level in a few plain words; else empty")
     known_concept_ids: list[str] = Field(
         description="If done: ids of concepts they clearly already understand; else empty"
+    )
+    nudges: list[PriorityNudge] = Field(
+        description="If done: priority adjustments for concepts with clear evidence; else empty"
     )
 
 

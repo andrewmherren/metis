@@ -559,3 +559,16 @@ def test_older_maps_are_scored_once_in_the_background(client, session):
     session.expire_all()
     rescored = session.query(ConceptRow).filter_by(curriculum_id=uuid.UUID(cid)).all()
     assert {r.key: (r.importance, r.goal_relevance) for r in rescored}["risk_advanced"] == (4, 5)
+
+
+def test_assessment_nudges_priorities_for_this_learner(client, session):
+    import uuid
+
+    from app.models import ConceptStateRow
+
+    cid = start(client)
+    aid = assess(client, cid)["id"]
+    assessment_reply(client, aid, "I mostly want to understand the risk side of things")
+    assessment_reply(client, aid, "risk is what worries me")
+    state = session.get(ConceptStateRow, (uuid.UUID(cid), "putting_it_together"))
+    assert state.priority_adjustment == 1.8

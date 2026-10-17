@@ -253,10 +253,14 @@ def test_assess_keeps_only_real_concepts_and_must_place_when_out_of_questions(gr
     from app.tutor.schemas import AssessmentTurn
 
     early = AssessmentTurn(
-        done=False, reply="Tell me more?", level="", known_concept_ids=["shares"]
+        done=False, reply="Tell me more?", level="", known_concept_ids=["shares"], nudges=[]
     )
     final = AssessmentTurn(
-        done=False, reply="You know the basics.", level="Basics", known_concept_ids=["shares", "x"]
+        done=False,
+        reply="You know the basics.",
+        level="Basics",
+        known_concept_ids=["shares", "x"],
+        nudges=[],
     )
     llm = FakeLLM([early, final])
     tutor = make_tutor(llm)
@@ -304,3 +308,20 @@ def test_score_concepts_ignores_unknown_ids_and_clamps(graph):
         ]
     )
     assert make_tutor(FakeLLM([reply])).score_concepts(graph, "stocks") == {"shares": (5, 0)}
+
+
+def test_assess_clamps_nudges_and_drops_unknown_concepts(graph):
+    from app.tutor.schemas import AssessmentTurn, PriorityNudge
+
+    reply = AssessmentTurn(
+        done=True,
+        reply="Placed.",
+        level="Basics",
+        known_concept_ids=[],
+        nudges=[
+            PriorityNudge(concept_id="options", factor=9, reason="keen"),
+            PriorityNudge(concept_id="crypto", factor=1.5, reason="?"),
+        ],
+    )
+    turn = make_tutor(FakeLLM([reply])).assess(graph, "x", [], turns_left=0)
+    assert [(n.concept_id, n.factor) for n in turn.nudges] == [("options", 2.0)]

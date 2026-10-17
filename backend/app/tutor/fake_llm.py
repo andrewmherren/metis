@@ -31,6 +31,7 @@ from app.tutor.schemas import (
     GeneratedConcept,
     GeneratedCurriculum,
     Lesson,
+    PriorityNudge,
     QuestionRouting,
 )
 
@@ -224,12 +225,19 @@ def _assessment(prompt: str, answers: list[str]) -> AssessmentTurn:
             reply=f"(Fake assessor) Question {len(answers) + 1}: what do you already know?",
             level="",
             known_concept_ids=[],
+            nudges=[],
         )
     words = sum(len(a.split()) for a in answers)
     known = _ASSESS_ID.findall(prompt)[:2] if words >= 20 else []
+    ids = _ASSESS_ID.findall(prompt)
+    # Mentioning "risk" signals interest in the last concept.
+    keen = any("risk" in a.lower() for a in answers)
     return AssessmentTurn(
         done=True,
         reply=f"(Fake assessor) Based on {words} words, you'll start after {len(known)} ideas.",
         level="Solid on the basics" if known else "New to this",
         known_concept_ids=known,
+        nudges=[PriorityNudge(concept_id=ids[-1], factor=1.8, reason="(Fake) keen")]
+        if keen
+        else [],
     )

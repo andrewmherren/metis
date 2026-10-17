@@ -196,7 +196,17 @@ class Tutor:
         if turns_left <= 0 and not turn.done:
             turn = turn.model_copy(update={"done": True})
         known = [cid for cid in turn.known_concept_ids if cid in graph]
-        return turn.model_copy(update={"known_concept_ids": known if turn.done else []})
+        nudges = [
+            n.model_copy(update={"factor": min(2.0, max(0.2, n.factor))})
+            for n in turn.nudges
+            if n.concept_id in graph and math.isfinite(n.factor)
+        ]
+        return turn.model_copy(
+            update={
+                "known_concept_ids": known if turn.done else [],
+                "nudges": nudges if turn.done else [],
+            }
+        )
 
     def suggest_resources(
         self, graph: ConceptGraph, concept_id: str, known: Iterable[str], source: LinkSource

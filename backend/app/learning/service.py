@@ -611,6 +611,8 @@ class LearningService:
         if turn.done:
             learner = self._learner(curriculum.id)
             row.placed = place(graph, learner, turn.known_concept_ids)
+            for nudge in turn.nudges:
+                learner.adjust_priority(nudge.concept_id, nudge.factor)
             row.level = turn.level
             row.summary = turn.reply
             row.finished_at = self._clock()
@@ -624,6 +626,7 @@ class LearningService:
                     "level": turn.level,
                     "judged_known": turn.known_concept_ids,
                     "skipped": row.placed,
+                    "nudges": [n.model_dump() for n in turn.nudges],
                 },
                 sensitive={"conversation": row.messages},
             )

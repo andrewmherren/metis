@@ -251,6 +251,9 @@ When placing them:
 understand. Be conservative; anything you skip will be double-checked later. If they clearly \
 know an advanced concept, its foundations can be included too.
 - level: a few plain words, e.g. "New to this" or "Solid on the basics".
+- nudges: only where the conversation gives clear evidence. Raise a concept (factor up to \
+2) if they're keen on it or unsure of it; lower it (down to 0.2) if they already have much \
+of what it offers, e.g. real awareness of an idea even without the full picture.
 - reply: a warm summary of what you noticed and where they'll start."""
 
 
