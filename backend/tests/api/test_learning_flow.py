@@ -174,6 +174,23 @@ def test_confidence_grows_each_round_and_advance_unlocks_at_100_percent(client):
     assert after["lesson"]["concept_key"] == "key_terms"
 
 
+def test_lessons_preview_where_next_leads_and_the_map_counts_lessons_to_the_goal(client):
+    cid = start(client)
+    assert curriculum(client, cid)["lessons_to_goal"] == 4  # up to risk_advanced (goal 5)
+    current = lesson(client, cid)
+    assert current["up_next"] == {
+        "kind": "lesson",
+        "concept_key": "key_terms",
+        "reason": "new",
+        "options": [],
+    }
+
+    after = pass_concept(client, cid, "foundations")
+    assert after["lesson"]["concept_key"] == "key_terms"  # the preview was right
+    assert after["lesson"]["up_next"]["kind"] == "choice"  # Growth or Risk next
+    assert curriculum(client, cid)["lessons_to_goal"] == 3
+
+
 def test_advance_is_refused_until_the_tutor_is_confident(client):
     current = lesson(client, start(client))
     reply(client, current["id"], GOOD)

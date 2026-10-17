@@ -32,6 +32,8 @@ from app.engine import (
     Standing,
     apply_probe,
     branch_policy,
+    lessons_to_goal,
+    peek_after,
     pick_next_concept,
     place,
     priorities,
@@ -104,6 +106,7 @@ class CurriculumView:
     curriculum: CurriculumRow
     concepts: list[ConceptView]
     current_concept: str | None
+    lessons_to_goal: int | None = None  # nearest idea serving the learner's goal (#212)
 
 
 @dataclass(frozen=True)
@@ -114,12 +117,23 @@ class ChoiceView:
 
 
 @dataclass(frozen=True)
+class UpNext:
+    """A preview of the step after the current lesson (a hint; nothing is decided yet)."""
+
+    kind: Literal["lesson", "choice", "done"]
+    concept_key: str | None = None
+    reason: str | None = None  # Reason value, e.g. "new" or "verify"
+    options: tuple[str, ...] = ()  # at a choice
+
+
+@dataclass(frozen=True)
 class SessionView:
     """An open (or just finished) session, with the tutor's confidence in the learner."""
 
     lesson: LessonRow
     confidence: float  # 0..1; reaching 1.0 enables "advance" in a lesson
     can_advance: bool
+    up_next: UpNext | None = None  # lessons only: where leaving it would go (#203)
 
 
 @dataclass(frozen=True)
@@ -179,10 +193,12 @@ class LearningService:
         if curriculum.status in ("generating", "failed"):
             return _raw_view(curriculum)
         pending = self._pending_lesson(curriculum_id)
+        graph, learner = graph_from_rows(curriculum), self._learner(curriculum_id)
         return CurriculumView(
             curriculum,
-            self._concept_views(graph_from_rows(curriculum), self._learner(curriculum_id)),
+            self._concept_views(graph, learner),
             pending.concept_key if pending else None,
+            lessons_to_goal(graph, learner),
         )
 
     def approve(self, curriculum_id: uuid.UUID, branch_mode: str) -> CurriculumView:
@@ -516,7 +532,28 @@ class LearningService:
             lesson=lesson,
             confidence=self._confidence(learner, key),
             can_advance=teaching and learner.standing(key) is Standing.PASSED,
+            up_next=self._up_next(lesson, learner) if teaching else None,
         )
+
+    def _up_next(self, lesson: LessonRow, learner: LearnerModel) -> UpNext:
+        """Where "Next lesson" (or "Move on anyway") would lead from here."""
+        curriculum = self._curriculum(lesson.curriculum_id)
+        graph = graph_from_rows(curriculum)
+        step = peek_after(
+            graph,
+            learner,
+            self._clock(),
+            lesson.concept_key,
+            self._picker_state(curriculum),
+            branch_policy(curriculum.branch_mode),
+            self._cadence,
+            self._probes,
+        )
+        if step is None:
+            return UpNext("done")
+        if isinstance(step, Choice):
+            return UpNext("choice", options=tuple(step.options))
+        return UpNext("lesson", step.concept_id, step.reason.value)
 
     @staticmethod
     def _confidence(learner: LearnerModel, key: str) -> float:

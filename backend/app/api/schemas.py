@@ -85,6 +85,7 @@ class CurriculumOut(CurriculumSummary):
     resource_links: Literal["search", "model"]
     focus_concept: str | None
     current_concept: str | None
+    lessons_to_goal: int | None  # fewest lessons to an idea serving the learner's goal
     concepts: list[ConceptOut]
 
     @classmethod
@@ -100,6 +101,7 @@ class CurriculumOut(CurriculumSummary):
             resource_links=row.resource_links,
             focus_concept=row.focus_concept,
             current_concept=view.current_concept,
+            lessons_to_goal=view.lessons_to_goal,
             concepts=[ConceptOut.of(c) for c in view.concepts],
         )
 
@@ -108,6 +110,15 @@ class Message(BaseModel):
     role: Literal["tutor", "learner"]
     text: str
     mode: Literal["answer", "ask"] = "answer"
+
+
+class UpNextOut(BaseModel):
+    """A preview of where leaving the lesson leads (a hint; the real pick happens then)."""
+
+    kind: Literal["lesson", "choice", "done"]
+    concept_key: str | None
+    reason: Literal["new", "continue", "review", "verify", "probe"] | None
+    options: list[str]
 
 
 class LessonOut(BaseModel):
@@ -126,6 +137,7 @@ class LessonOut(BaseModel):
     finished: bool
     confidence: float  # the tutor's confidence (0..1) that the learner has this concept
     can_advance: bool  # confident enough to move on (lessons only)
+    up_next: UpNextOut | None  # lessons only
 
     @classmethod
     def of(cls, view: SessionView) -> "LessonOut":
@@ -143,6 +155,9 @@ class LessonOut(BaseModel):
             finished=row.finished_at is not None,
             confidence=view.confidence,
             can_advance=view.can_advance,
+            up_next=UpNextOut(**{**vars(view.up_next), "options": list(view.up_next.options)})
+            if view.up_next
+            else None,
         )
 
 
