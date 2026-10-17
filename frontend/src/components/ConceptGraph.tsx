@@ -34,6 +34,7 @@ interface Props {
   // A concept to point out (e.g. a branch option being hovered): it's ringed, the rest of
   // its branch stays bright, everything else dims, and the view zooms to the branch.
   highlightKey?: string | null;
+  nextKey?: string | null; // where "Next lesson" leads: a dashed ring (dev note #203)
 }
 
 /**
@@ -47,6 +48,7 @@ export default function ConceptGraph({
   onSelect,
   height,
   highlightKey,
+  nextKey,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -165,6 +167,15 @@ export default function ConceptGraph({
             ctx.strokeStyle = cssVar("--warn");
             ctx.lineWidth = 3;
             ctx.stroke();
+          }
+          if (node.id === nextKey && node.id !== highlightKey) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius + 5, 0, 2 * Math.PI);
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = cssVar("--accent");
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
           }
           if (node.id === currentKey) {
             ctx.beginPath();

@@ -7,6 +7,7 @@ import {
   type Lesson,
   type NextStep,
   type ReplyResult,
+  type UpNext,
 } from "../api";
 import { setDevContext } from "../devContext";
 import AskQuestion from "./AskQuestion";
@@ -47,7 +48,11 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   const [layout, setLayout] = useState<"chat" | "map">("chat");
   const [hoveredOption, setHoveredOption] = useState<string | null>(null); // dev note #68
   const [showSuggestion, setShowSuggestion] = useState(false); // dev note #66
-  useEffect(() => setShowSuggestion(false), [phase]);
+  const [pointAt, setPointAt] = useState<string | null>(null); // hovered "where next" (#203)
+  useEffect(() => {
+    setShowSuggestion(false);
+    setPointAt(null);
+  }, [phase]);
   useEffect(() => {
     if (phase.kind === "lesson" || phase.kind === "assessment") setLayout("chat");
     else if (phase.kind === "choice" || phase.kind === "done") setLayout("map");
@@ -121,6 +126,9 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
     });
   }, [curriculum.id, phase]);
   const currentKey = lessonPhase?.lesson.concept_key ?? curriculum.current_concept;
+  const upNext = lessonPhase && !lessonPhase.lesson.finished ? lessonPhase.lesson.up_next : null;
+  const nextKey = upNext?.kind === "lesson" ? upNext.concept_key : null;
+  const nextHint = upNext ? upNextText(upNext, titles) : undefined;
 
   return (
     <div className={`learn layout-${layout}`}>
@@ -154,10 +162,29 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           highlightKey={
             phase.kind === "choice"
               ? (hoveredOption ?? (showSuggestion ? phase.suggested : null))
-              : null
+              : pointAt
           }
+          nextKey={nextKey}
         />
-        <p className="muted small">Click any idea to learn it, practice it, or start there.</p>
+        <div className="map-info small">
+          {nextHint && (
+            <p
+              className={nextKey ? "pointable" : undefined}
+              onMouseEnter={() => setPointAt(nextKey)}
+              onMouseLeave={() => setPointAt(null)}
+            >
+              <span className="next-ring" aria-hidden /> <strong>Up next:</strong>{" "}
+              {nextHint}
+            </p>
+          )}
+          {curriculum.lessons_to_goal !== null && (
+            <p title="The fewest lessons until you learn an idea that serves what you asked about.">
+              <strong>Shortest path to your goal:</strong> {curriculum.lessons_to_goal}{" "}
+              {curriculum.lessons_to_goal === 1 ? "lesson" : "lessons"}
+            </p>
+          )}
+          <p className="muted">Click any idea to learn it, practice it, or start there.</p>
+        </div>
       </section>
 
       <div className="learn-main">
@@ -309,6 +336,8 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                   : {
                       onAdvance: () => advance(lessonPhase.lesson.id),
                       onMoveOn: () => moveOn(lessonPhase.lesson.concept_key),
+                      nextHint,
+                      onPointAtNext: (pointing) => setPointAt(pointing ? nextKey : null),
                     }
               }
               onReply={(result) => {
@@ -333,6 +362,22 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       </div>
     </div>
   );
+}
+
+/** "Emergency fund", for "Up next" under the map and the Next button's tooltip (dev note #203). */
+function upNextText(next: UpNext, titles: Map<string, string>): string {
+  if (next.kind === "done") return "nothing left for now; you've covered the map";
+  if (next.kind === "choice") {
+    const names = next.options.map((key) => titles.get(key) ?? key);
+    return `you choose a direction (${names.join(" or ")})`;
+  }
+  const title = titles.get(next.concept_key ?? "") ?? "";
+  const kinds: Partial<Record<Lesson["reason"], string>> = {
+    review: " (a quick review)",
+    verify: " (a quick check on something you skipped)",
+    probe: " (a quick question first)",
+  };
+  return `${title}${kinds[next.reason ?? "new"] ?? ""}`;
 }
 
 function QuickCheckOutcome({

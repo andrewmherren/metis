@@ -40,6 +40,7 @@ export interface Curriculum extends CurriculumSummary {
   resource_links: LinkSource;
   focus_concept: string | null;
   current_concept: string | null;
+  lessons_to_goal: number | null; // fewest lessons to an idea serving the learner's goal
   concepts: Concept[];
 }
 
@@ -49,6 +50,14 @@ export interface Message {
   role: "tutor" | "learner";
   text: string;
   mode: ChatMode;
+}
+
+// A preview of where leaving the lesson leads; the real pick happens when the learner leaves.
+export interface UpNext {
+  kind: "lesson" | "choice" | "done";
+  concept_key: string | null;
+  reason: Lesson["reason"] | null;
+  options: string[];
 }
 
 export interface Lesson {
@@ -64,6 +73,7 @@ export interface Lesson {
   finished: boolean;
   confidence: number; // the tutor's confidence (0..1) that you have this concept
   can_advance: boolean;
+  up_next: UpNext | null; // lessons only
 }
 
 interface Suggestion {

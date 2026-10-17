@@ -841,3 +841,28 @@ button.attention {
   width: 12px;
   height: 12px;
 }
+
+/* --- under the map: up next, path to goal (dev notes #203, #212) --- */
+
+.map-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.map-info p {
+  margin: 0;
+}
+
+.map-info .pointable {
+  cursor: default;
+}
+
+.next-ring {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 50%;
+  vertical-align: -1px;
+}

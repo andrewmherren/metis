@@ -5,6 +5,8 @@ import { api, type ChatMode, type Lesson, type ReplyResult } from "../api";
 interface LessonControls {
   onAdvance: () => void;
   onMoveOn: () => void;
+  nextHint?: string; // where Next leads, e.g. "Emergency fund" (dev note #203)
+  onPointAtNext?: (pointing: boolean) => void; // show on the map where Next leads
 }
 
 interface Props {
@@ -151,7 +153,14 @@ function LessonBar({
         </div>
         <span className="lesson-bar-spacer" />
         {!lesson.can_advance && answered && (
-          <button type="button" className="link small" onClick={controls.onMoveOn}>
+          <button
+            type="button"
+            className="link small"
+            onClick={controls.onMoveOn}
+            onMouseEnter={() => controls.onPointAtNext?.(true)}
+            onMouseLeave={() => controls.onPointAtNext?.(false)}
+            title={controls.nextHint && `Next: ${controls.nextHint}`}
+          >
             Move on anyway
           </button>
         )}
@@ -159,12 +168,20 @@ function LessonBar({
           type="button"
           className="advance"
           onClick={controls.onAdvance}
+          onMouseEnter={() => controls.onPointAtNext?.(true)}
+          onMouseLeave={() => controls.onPointAtNext?.(false)}
           disabled={!lesson.can_advance}
           // Shades from grey to the accent color as confidence grows.
           style={{
             background: `color-mix(in srgb, var(--accent) ${percent}%, var(--node-locked))`,
           }}
-          title={lesson.can_advance ? "On to the next lesson" : "Unlocks at 100%"}
+          title={
+            lesson.can_advance
+              ? controls.nextHint
+                ? `Next: ${controls.nextHint}`
+                : "On to the next lesson"
+              : `Unlocks at 100%${controls.nextHint ? `. Next: ${controls.nextHint}` : ""}`
+          }
         >
           Next lesson →
         </button>
