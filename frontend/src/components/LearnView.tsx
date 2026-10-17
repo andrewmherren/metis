@@ -44,6 +44,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   // Two layouts (dev note #74): the conversation in focus while learning, the map in focus
   // when choosing where to go. Switches automatically; the learner can flip it any time.
   const [layout, setLayout] = useState<"chat" | "map">("chat");
+  const [hoveredOption, setHoveredOption] = useState<string | null>(null); // dev note #68
   useEffect(() => {
     if (phase.kind === "lesson" || phase.kind === "assessment") setLayout("chat");
     else if (phase.kind === "choice" || phase.kind === "done") setLayout("map");
@@ -141,6 +142,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           concepts={curriculum.concepts}
           currentKey={currentKey}
           onSelect={selectConcept}
+          highlightKey={phase.kind === "choice" ? hoveredOption : null}
         />
         <p className="muted small">Click any idea to learn it, practice it, or start there.</p>
       </section>
@@ -186,6 +188,10 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                 <button
                   key={option.key}
                   className="choice"
+                  onMouseEnter={() => setHoveredOption(option.key)}
+                  onMouseLeave={() => setHoveredOption(null)}
+                  onFocus={() => setHoveredOption(option.key)}
+                  onBlur={() => setHoveredOption(null)}
                   onClick={() =>
                     run(`Getting “${option.title}” ready…`, () =>
                       api.choose(curriculum.id, option.key),

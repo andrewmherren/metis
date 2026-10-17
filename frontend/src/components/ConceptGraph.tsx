@@ -15,11 +15,16 @@ interface GraphLink {
   target: string;
 }
 
+const MAX_HIGHLIGHT_ZOOM = 2.5;
+
 interface Props {
   concepts: Concept[];
   currentKey?: string | null;
   onSelect?: (concept: Concept) => void;
   height?: number; // fixed height; omit to fill the parent's height
+  // A concept to point out (e.g. a branch option being hovered): it's ringed, the rest of
+  // its branch stays bright, everything else dims, and the view zooms to the branch.
+  highlightKey?: string | null;
 }
 
 /**
@@ -27,7 +32,13 @@ interface Props {
  * at the bottom, branches growing upward. New concepts glide in as they arrive, and existing
  * nodes keep their positions because node objects are reused across updates.
  */
-export default function ConceptGraph({ concepts, currentKey, onSelect, height }: Props) {
+export default function ConceptGraph({
+  concepts,
+  currentKey,
+  onSelect,
+  height,
+  highlightKey,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods<NodeObject<GraphNode>> | undefined>(undefined);
@@ -75,11 +86,35 @@ export default function ConceptGraph({ concepts, currentKey, onSelect, height }:
     graph.d3ReheatSimulation();
   }, []);
 
-  // Keep the whole map in view as it grows.
+  // The highlighted concept's branch: concepts in its area, plus the concept itself.
+  const highlighted = useMemo(() => {
+    const target = concepts.find((c) => c.key === highlightKey);
+    if (!target) return null;
+    return new Set(concepts.filter((c) => c.area === target.area).map((c) => c.key));
+  }, [concepts, highlightKey]);
+
+  // Keep the whole map in view as it grows, or frame the highlighted branch together with
+  // where the learner is coming from (its prerequisites), without zooming in too far.
   useEffect(() => {
-    const timer = setTimeout(() => graphRef.current?.zoomToFit(400, 70) /* room for labels */, 600);
-    return () => clearTimeout(timer);
-  }, [concepts.length, width, graphHeight]);
+    const graph = graphRef.current;
+    if (!graph) return;
+    if (!highlighted || !highlightKey) {
+      const timer = setTimeout(() => graph.zoomToFit(400, 70 /* room for labels */), 600);
+      return () => clearTimeout(timer);
+    }
+    const target = concepts.find((c) => c.key === highlightKey);
+    const frame = new Set([...highlighted, ...(target?.prerequisites ?? [])]);
+    const box = graph.getGraphBbox((node) => frame.has(String(node.id)));
+    if (!box) return;
+    const padding = 90;
+    const zoom = Math.min(
+      MAX_HIGHLIGHT_ZOOM,
+      width / (box.x[1] - box.x[0] + 2 * padding),
+      graphHeight / (box.y[1] - box.y[0] + 2 * padding),
+    );
+    graph.centerAt((box.x[0] + box.x[1]) / 2, (box.y[0] + box.y[1]) / 2, 400);
+    graph.zoom(zoom, 400);
+  }, [concepts, concepts.length, width, graphHeight, highlighted, highlightKey]);
 
   return (
     <div className={`graph ${height === undefined ? "fill" : ""}`} ref={containerRef}>
@@ -107,6 +142,14 @@ export default function ConceptGraph({ concepts, currentKey, onSelect, height }:
           const radius = 7;
           const x = node.x ?? 0;
           const y = node.y ?? 0;
+          ctx.globalAlpha = highlighted && !highlighted.has(String(node.id)) ? 0.25 : 1;
+          if (node.id === highlightKey) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius + 6, 0, 2 * Math.PI);
+            ctx.strokeStyle = cssVar("--warn");
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
           if (node.id === currentKey) {
             ctx.beginPath();
             ctx.arc(x, y, radius + 4, 0, 2 * Math.PI);
@@ -127,6 +170,7 @@ export default function ConceptGraph({ concepts, currentKey, onSelect, height }:
           ctx.textBaseline = "top";
           ctx.fillStyle = cssVar("--text");
           ctx.fillText(truncate(node.concept.title, 28), x, y + radius + 2);
+          ctx.globalAlpha = 1;
         }}
         nodePointerAreaPaint={(node, color, ctx) => {
           ctx.beginPath();
