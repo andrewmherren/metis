@@ -122,9 +122,9 @@ function LessonBar({
     <div className="lesson-bar">
       <div className="confidence-row">
         <span className="small">
-          Tutor's confidence: <strong>{percent}%</strong>
+          Your understanding: <strong>{percent}%</strong>
         </span>
-        <span className="meter wide" aria-label={`Confidence ${percent}%`}>
+        <span className="meter wide" aria-label={`Your understanding: ${percent}%`}>
           <span style={{ width: `${percent}%` }} />
         </span>
       </div>
