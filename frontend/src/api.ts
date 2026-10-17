@@ -41,6 +41,7 @@ export interface Curriculum extends CurriculumSummary {
   focus_concept: string | null;
   current_concept: string | null;
   lessons_to_goal: number | null; // fewest lessons to an idea serving the learner's goal
+  recommended_to_goal: number | null; // lessons to cover all the essentials for their goal
   concepts: Concept[];
 }
 

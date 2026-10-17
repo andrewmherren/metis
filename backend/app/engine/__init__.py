@@ -33,6 +33,7 @@ from app.engine.priority import (
     WeightedPriority,
     lessons_to_goal,
     priorities,
+    recommended_lessons_to_goal,
     suggest,
 )
 from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, probe_strategy
@@ -67,6 +68,7 @@ __all__ = [
     "lessons_to_goal",
     "peek_after",
     "pick_next_concept",
+    "recommended_lessons_to_goal",
     "place",
     "apply_probe",
     "gaps",

@@ -179,8 +179,13 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           )}
           {curriculum.lessons_to_goal !== null && (
             <p title="The fewest lessons until you learn an idea that serves what you asked about.">
-              <strong>Shortest path to your goal:</strong> {curriculum.lessons_to_goal}{" "}
-              {curriculum.lessons_to_goal === 1 ? "lesson" : "lessons"}
+              <strong>Shortest path to your goal:</strong> {lessons(curriculum.lessons_to_goal)}
+            </p>
+          )}
+          {curriculum.recommended_to_goal !== null && (
+            <p title="Lessons to cover every important idea that serves what you asked about, plus what they build on.">
+              <strong>Recommended path to your goal:</strong>{" "}
+              {lessons(curriculum.recommended_to_goal)}
             </p>
           )}
           <p className="muted">Click any idea to learn it, practice it, or start there.</p>
@@ -362,6 +367,10 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       </div>
     </div>
   );
+}
+
+function lessons(count: number): string {
+  return `${count} ${count === 1 ? "lesson" : "lessons"}`;
 }
 
 /** "Emergency fund", for "Up next" under the map and the Next button's tooltip (dev note #203). */

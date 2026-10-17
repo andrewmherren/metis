@@ -86,6 +86,7 @@ class CurriculumOut(CurriculumSummary):
     focus_concept: str | None
     current_concept: str | None
     lessons_to_goal: int | None  # fewest lessons to an idea serving the learner's goal
+    recommended_to_goal: int | None  # lessons to cover all the essentials for their goal
     concepts: list[ConceptOut]
 
     @classmethod
@@ -102,6 +103,7 @@ class CurriculumOut(CurriculumSummary):
             focus_concept=row.focus_concept,
             current_concept=view.current_concept,
             lessons_to_goal=view.lessons_to_goal,
+            recommended_to_goal=view.recommended_to_goal,
             concepts=[ConceptOut.of(c) for c in view.concepts],
         )
 

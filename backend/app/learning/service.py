@@ -38,6 +38,7 @@ from app.engine import (
     place,
     priorities,
     probe_strategy,
+    recommended_lessons_to_goal,
     suggest,
     verification_cadence,
 )
@@ -107,6 +108,7 @@ class CurriculumView:
     concepts: list[ConceptView]
     current_concept: str | None
     lessons_to_goal: int | None = None  # nearest idea serving the learner's goal (#212)
+    recommended_to_goal: int | None = None  # all the essentials for their goal (#212)
 
 
 @dataclass(frozen=True)
@@ -199,6 +201,7 @@ class LearningService:
             self._concept_views(graph, learner),
             pending.concept_key if pending else None,
             lessons_to_goal(graph, learner),
+            recommended_lessons_to_goal(graph, learner, priorities(graph, learner)),
         )
 
     def approve(self, curriculum_id: uuid.UUID, branch_mode: str) -> CurriculumView:

@@ -177,6 +177,7 @@ def test_confidence_grows_each_round_and_advance_unlocks_at_100_percent(client):
 def test_lessons_preview_where_next_leads_and_the_map_counts_lessons_to_the_goal(client):
     cid = start(client)
     assert curriculum(client, cid)["lessons_to_goal"] == 4  # up to risk_advanced (goal 5)
+    assert curriculum(client, cid)["recommended_to_goal"] == 7  # the capstone needs it all
     current = lesson(client, cid)
     assert current["up_next"] == {
         "kind": "lesson",

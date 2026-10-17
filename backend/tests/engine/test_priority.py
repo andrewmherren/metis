@@ -9,6 +9,7 @@ from app.engine import (
     WeightedPriority,
     lessons_to_goal,
     priorities,
+    recommended_lessons_to_goal,
     suggest,
 )
 
@@ -82,3 +83,29 @@ def test_lessons_to_goal_counts_the_nearest_goal_idea_and_what_it_still_needs(fo
     learner.skip("a")
     learner.skip("a_deep")
     assert lessons_to_goal(fork, learner) is None  # every goal idea is covered
+
+
+def test_recommended_path_covers_every_essential_goal_idea_and_what_it_needs():
+    graph = ConceptGraph(
+        [
+            c("root", importance=5, goal=2),
+            c("a", "root", importance=4, goal=5),
+            c("b", "root", importance=4, goal=4),
+            c("b_deep", "b", importance=2, goal=4),  # goal-relevant, but nice-to-know
+            c("side", "root", importance=2, goal=1),
+        ]
+    )
+    learner = LearnerModel()
+
+    def recommended():
+        return recommended_lessons_to_goal(graph, learner, priorities(graph, learner))
+
+    assert recommended() == 3  # root, a, b
+    assert lessons_to_goal(graph, learner) == 2  # the nearest: root, a
+
+    learner.adjust_priority("b", 0.2)  # the assessment found they already know most of b
+    assert recommended() == 2
+
+    learner.skip("root")
+    learner.skip("a")
+    assert recommended() is None

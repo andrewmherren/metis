@@ -17,6 +17,7 @@ from app.engine.learner import LearnerModel
 
 ELECTIVE_BELOW = 40  # priority under this is tagged "Elective"
 GOAL_RELEVANT = 4  # goal relevance at or above this counts as "your goal"
+ESSENTIAL_FROM = 3  # importance at or above this is more than nice-to-know
 
 
 class PriorityModel(Protocol):
@@ -97,6 +98,29 @@ def lessons_to_goal(graph: ConceptGraph, learner: LearnerModel) -> int | None:
         if c.goal_relevance >= GOAL_RELEVANT and c.id not in cleared
     ]
     return min(costs) if costs else None
+
+
+def recommended_lessons_to_goal(
+    graph: ConceptGraph, learner: LearnerModel, scores: dict[str, float]
+) -> int | None:
+    """Lessons to cover the essentials for the learner's goal (dev note #212).
+
+    The essentials are every goal-relevant concept that's at least "useful" for the subject
+    and isn't an elective for this learner (personal priority, so an assessment that found
+    they already know one drops it), plus whatever those still need first. None when they're
+    all covered.
+    """
+    cleared = learner.cleared()
+    targets = {
+        c.id
+        for c in graph
+        if c.goal_relevance >= GOAL_RELEVANT
+        and c.importance >= ESSENTIAL_FROM
+        and scores[c.id] >= ELECTIVE_BELOW
+        and c.id not in cleared
+    }
+    needed = targets.union(*(graph.ancestors_of(t) for t in targets)) - cleared
+    return len(needed) if targets else None
 
 
 def _downstream(graph: ConceptGraph, start: str, cleared) -> list[tuple[str, int]]:
