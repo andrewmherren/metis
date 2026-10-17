@@ -10,8 +10,8 @@ from app.engine import (
     PickerState,
     Reason,
     Standing,
+    apply_probe,
     pick_next_concept,
-    start_at,
 )
 
 from .conftest import T0
@@ -107,10 +107,15 @@ def test_focus_concept_comes_first_until_passed(investing):
     assert pick(investing, learner, focus_concept="earnings") == NextStep("markets", Reason.NEW)
 
 
-def test_locked_focus_is_ignored(investing):
-    assert pick(investing, LearnerModel(), focus_concept="pe_ratio") == NextStep(
-        "shares", Reason.NEW
-    )
+def test_locked_focus_probes_prerequisites_then_is_taught_anyway(investing):
+    learner = LearnerModel()
+    step = pick(investing, learner, focus_concept="pe_ratio")
+    assert step == NextStep("price", Reason.PROBE)
+
+    # Probes answered (known or not), the learner's pick is taught next regardless.
+    results = {"price": False, "markets": False, "shares": False, "earnings": False}
+    step = pick(investing, learner, focus_concept="pe_ratio", probe_results=results)
+    assert step == NextStep("pe_ratio", Reason.NEW)
 
 
 # --- reviews and verification ---
@@ -132,7 +137,7 @@ def test_most_overdue_review_comes_first(investing):
 
 def test_skipped_concepts_are_verified_every_nth_lesson_foundations_first(investing):
     learner = LearnerModel()
-    start_at(investing, learner, "pe_ratio", 0.9, T0)
+    apply_probe(investing, learner, "pe_ratio", 0.9, T0)
     cadence = EveryNthLesson(3)
 
     assert pick(investing, learner, lessons_since_verification=2, cadence=cadence).reason is not (
@@ -145,7 +150,7 @@ def test_skipped_concepts_are_verified_every_nth_lesson_foundations_first(invest
 
 def test_passing_verification_turns_a_skipped_concept_passed(investing):
     learner = LearnerModel()
-    start_at(investing, learner, "pe_ratio", 0.9, T0)
+    apply_probe(investing, learner, "pe_ratio", 0.9, T0)
     learner.record_check("shares", 0.8, T0)
     assert learner.standing("shares") is Standing.PASSED
     step = pick(investing, learner, lessons_since_verification=5)
@@ -187,7 +192,7 @@ def test_simulated_learner_covers_the_curriculum_in_prerequisite_order(investing
 
 def test_unverified_concepts_are_checked_once_nothing_else_is_left(investing):
     learner = LearnerModel()
-    start_at(investing, learner, "pe_ratio", 0.9, T0)
+    apply_probe(investing, learner, "pe_ratio", 0.9, T0)
     learn(learner, "diversification")
     assert pick(investing, learner, lessons_since_verification=0) == NextStep(
         "shares", Reason.VERIFY

@@ -74,19 +74,22 @@ class Tutor:
         concept_id: str,
         known: Iterable[str],
         parked_questions: Iterable[str] = (),
+        gaps: Iterable[str] = (),
     ) -> Lesson:
         """Write a lesson that builds only on what the learner knows.
 
         This is the fix for "it goes too deep": the model is told exactly what the learner
-        knows and which later concepts are off limits.
+        knows and which later concepts are off limits. `gaps` are uncovered prerequisites
+        (the learner chose to jump ahead); the lesson bridges just enough of each.
         """
-        known_ids = set(known)
+        known_ids, gap_ids = set(known), set(gaps)
         known_concepts = [c for c in graph if c.id in known_ids]
-        not_yet = [c for c in graph if c.id not in known_ids and c.id != concept_id]
+        gap_concepts = [c for c in graph if c.id in gap_ids]
+        not_yet = [c for c in graph if c.id not in known_ids | gap_ids and c.id != concept_id]
         lesson = self._llm.generate(
             system=prompts.TUTOR_SYSTEM,
             prompt=prompts.lesson_prompt(
-                graph[concept_id], known_concepts, not_yet, parked_questions
+                graph[concept_id], known_concepts, not_yet, parked_questions, gap_concepts
             ),
             output_type=Lesson,
             model=self._tutor_model,

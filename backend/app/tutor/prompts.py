@@ -60,6 +60,7 @@ def lesson_prompt(
     known: Iterable[Concept],
     not_yet: Iterable[Concept],
     parked_questions: Iterable[str],
+    gaps: Iterable[Concept] = (),
 ) -> str:
     prompt = f"""\
 Teach this concept:
@@ -79,6 +80,13 @@ Rules:
 new_terms.
 - About 150 words, one concrete everyday example, then one check question the learner \
 answers in their own words (not yes/no, not multiple choice)."""
+    missing = list(gaps)
+    if missing:
+        prompt += (
+            "\n\nThe learner chose to learn this before these prerequisite ideas and doesn't "
+            "know them yet. Don't assume them: explain just enough of each, in plain words, "
+            f"for this lesson to make sense:\n{_concept_lines(missing)}"
+        )
     questions = [q for q in parked_questions if q.strip()]
     if questions:
         asked = "\n".join(_learner_input(q) for q in questions)

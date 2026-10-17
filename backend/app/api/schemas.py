@@ -68,6 +68,7 @@ class ConceptOut(BaseModel):
 class CurriculumOut(CurriculumSummary):
     error: str | None
     branch_mode: BranchMode
+    focus_concept: str | None
     current_concept: str | None
     concepts: list[ConceptOut]
 
@@ -81,6 +82,7 @@ class CurriculumOut(CurriculumSummary):
             created_at=row.created_at,
             error=row.error,
             branch_mode=row.branch_mode,
+            focus_concept=row.focus_concept,
             current_concept=view.current_concept,
             concepts=[ConceptOut.of(c) for c in view.concepts],
         )
@@ -96,10 +98,11 @@ class LessonOut(BaseModel):
 
     id: uuid.UUID
     concept_key: str
-    reason: Literal["new", "continue", "review", "verify", "placement"]
+    reason: Literal["new", "continue", "review", "verify", "probe"]
     explanation: str | None
     example: str | None
     new_terms: list[str]
+    gaps: list[str]  # uncovered prerequisites the lesson bridges
     messages: list[Message]
     finished: bool
 
@@ -112,6 +115,7 @@ class LessonOut(BaseModel):
             explanation=row.explanation,
             example=row.example,
             new_terms=row.new_terms,
+            gaps=row.gaps,
             messages=[Message(**m) for m in row.messages],
             finished=row.finished_at is not None,
         )

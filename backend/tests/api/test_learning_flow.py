@@ -233,43 +233,70 @@ def test_clicking_a_passed_concept_starts_a_practice_check(client):
     assert step["lesson"]["explanation"] is None
 
 
-# --- start anywhere ---
+# --- learn anything: probe only what's needed, then teach the learner's pick ---
 
 
-def test_passing_a_start_check_skips_everything_before_it(client):
-    cid = start(client)
-    step = start_at(client, cid, "putting_it_together")
-    assert step["lesson"]["reason"] == "placement"
-
-    result = reply(client, step["lesson"]["id"], GOOD)
-    assert result["passed"]
-    assert statuses(client, cid) == {
-        "foundations": "skipped",
-        "key_terms": "skipped",
-        "growth_basics": "skipped",
-        "risk_basics": "skipped",
-        "growth_advanced": "skipped",
-        "risk_advanced": "skipped",
-        "putting_it_together": "passed",
-    }
-
-
-def test_failing_a_start_check_teaches_that_concept_anyway(client):
+def test_picking_an_advanced_concept_asks_about_the_nearest_gap_first(client):
     cid = start(client)
     step = start_at(client, cid, "risk_advanced")
-    result = reply(client, step["lesson"]["id"], WEAK)
-    assert result["status"] == "unproven"
-    assert statuses(client, cid)["risk_basics"] == "skipped"
+    probe = step["lesson"]
+    assert (probe["concept_key"], probe["reason"]) == ("risk_basics", "probe")
+    assert probe["explanation"] is None
 
-    current = lesson(client, cid)
-    assert (current["concept_key"], current["reason"]) == ("risk_advanced", "continue")
+    result = reply(client, probe["id"], GOOD)
+    assert result["passed"]
+    assert statuses(client, cid)["key_terms"] == "skipped"  # implied by knowing risk_basics
+
+    target = lesson(client, cid)  # nothing else needed: teach the pick
+    assert (target["concept_key"], target["reason"], target["gaps"]) == (
+        "risk_advanced",
+        "new",
+        [],
+    )
+
+
+def test_unknown_prerequisites_lead_deeper_then_become_gaps_the_lesson_bridges(client):
+    cid = start(client)
+    start_at(client, cid, "risk_advanced")
+    for expected in ("risk_basics", "key_terms", "foundations"):
+        probe = lesson(client, cid)
+        assert (probe["concept_key"], probe["reason"]) == (expected, "probe")
+        result = reply(client, probe["id"], WEAK)
+        assert result["done"] and not result["passed"] and not result["can_move_on"]
+
+    target = lesson(client, cid)
+    assert (target["concept_key"], target["reason"]) == ("risk_advanced", "new")
+    assert target["gaps"] == ["foundations", "key_terms", "risk_basics"]
+    assert statuses(client, cid)["foundations"] == "available"  # a gap, not "skipped"
+
+
+def test_no_questions_when_the_groundwork_is_done(client):
+    cid = start(client)
+    for key in ("foundations", "key_terms", "growth_basics"):
+        if next_step(client, cid)["kind"] == "choice":
+            client.post(f"/api/curricula/{cid}/choose", json={"concept_key": key})
+        pass_concept(client, cid, key)
+    step = start_at(client, cid, "growth_advanced")
+    assert (step["lesson"]["concept_key"], step["lesson"]["reason"]) == ("growth_advanced", "new")
+
+
+def test_probes_get_at_most_one_follow_up(client):
+    cid = start(client)
+    probe = start_at(client, cid, "risk_basics")["lesson"]
+    assert not reply(client, probe["id"], MEDIUM)["done"]
+    assert reply(client, probe["id"], WEAK)["done"]
 
 
 def test_skipped_concepts_are_verified_and_turn_passed(client):
     cid = start(client)
-    reply(client, start_at(client, cid, "putting_it_together")["lesson"]["id"], GOOD)
+    start_at(client, cid, "putting_it_together")
+    for _ in range(2):  # both branch tips are probed and known
+        probe = lesson(client, cid)
+        assert probe["reason"] == "probe"
+        assert reply(client, probe["id"], GOOD)["passed"]
+    pass_concept(client, cid, "putting_it_together")
 
-    check = lesson(client, cid)  # nothing else left, so verification comes up
+    check = lesson(client, cid)  # every 3rd lesson verifies something skipped
     assert (check["concept_key"], check["reason"]) == ("foundations", "verify")
     assert reply(client, check["id"], GOOD)["passed"]
     assert statuses(client, cid)["foundations"] == "passed"
@@ -321,3 +348,29 @@ def test_delete_and_unknown_ids(client):
     assert client.get(f"/api/curricula/{cid}").status_code == 404
     missing = "00000000-0000-0000-0000-000000000000"
     assert client.post(f"/api/lessons/{missing}/reply", json={"message": "x"}).status_code == 404
+
+
+def test_only_one_session_can_be_open_per_curriculum(client, session, clock):
+    """Guards against racing "next" requests (e.g. React StrictMode's double effects)."""
+    import uuid
+
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models import LessonRow
+
+    cid = uuid.UUID(start(client))
+    lesson(client, str(cid))
+    session.add(
+        LessonRow(
+            curriculum_id=cid,
+            concept_key="foundations",
+            reason="new",
+            new_terms=[],
+            gaps=[],
+            messages=[],
+            follow_ups=0,
+            created_at=clock(),
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.flush()

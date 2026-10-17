@@ -8,7 +8,16 @@ curriculum versions (TECH_SPEC D15).
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, ForeignKeyConstraint, String, Text
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -40,6 +49,8 @@ class CurriculumRow(Base):
     branch_mode: Mapped[str] = mapped_column(String(16), default="branch")  # engine.BranchMode
     focus_concept: Mapped[str | None] = mapped_column(String(100))
     focus_area: Mapped[str | None] = mapped_column(String(100))
+    # Prerequisites probed before teaching the focus concept: key -> known? (TECH_SPEC D19)
+    probe_results: Mapped[dict[str, bool]] = mapped_column(JSONB, default=dict)
 
     concepts: Mapped[list["ConceptRow"]] = relationship(
         order_by="ConceptRow.position", cascade="all, delete-orphan", passive_deletes=True
@@ -81,11 +92,20 @@ class LessonRow(Base):
     """One learning session on a concept: an optional lesson, then a check conversation.
 
     `reason` (engine.Reason) says why: new/continue lessons teach first; review, verify and
-    placement sessions are a check only (explanation/example empty).
+    probe sessions are a check only (explanation/example empty). At most one session per
+    curriculum is open at a time, enforced by a partial unique index.
     """
 
     __tablename__ = "lessons"
-    __table_args__ = (_concept_fk(),)
+    __table_args__ = (
+        _concept_fk(),
+        Index(
+            "one_open_lesson_per_curriculum",
+            "curriculum_id",
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     curriculum_id: Mapped[uuid.UUID]
@@ -94,6 +114,7 @@ class LessonRow(Base):
     explanation: Mapped[str | None] = mapped_column(Text)
     example: Mapped[str | None] = mapped_column(Text)
     new_terms: Mapped[list[str]] = mapped_column(JSONB)
+    gaps: Mapped[list[str]] = mapped_column(JSONB, default=list)  # uncovered prerequisites
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     # The check conversation: [{"role": "tutor" | "learner", "text": ...}], tutor first.

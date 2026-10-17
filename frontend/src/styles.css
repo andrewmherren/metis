@@ -456,3 +456,17 @@ textarea {
     position: static;
   }
 }
+
+.note {
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: var(--warn-soft);
+}
+
+button.link {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}

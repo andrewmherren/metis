@@ -32,6 +32,7 @@ export interface Concept {
 export interface Curriculum extends CurriculumSummary {
   error: string | null;
   branch_mode: BranchMode;
+  focus_concept: string | null;
   current_concept: string | null;
   concepts: Concept[];
 }
@@ -44,10 +45,11 @@ export interface Message {
 export interface Lesson {
   id: string;
   concept_key: string;
-  reason: "new" | "continue" | "review" | "verify" | "placement";
+  reason: "new" | "continue" | "review" | "verify" | "probe";
   explanation: string | null;
   example: string | null;
   new_terms: string[];
+  gaps: string[];
   messages: Message[];
   finished: boolean;
 }

@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, get_args
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.engine import (
@@ -27,11 +28,13 @@ from app.engine import (
     PickerState,
     Reason,
     Standing,
+    apply_probe,
     branch_policy,
     pick_next_concept,
-    start_at,
+    probe_strategy,
     verification_cadence,
 )
+from app.engine import gaps as uncovered_prerequisites
 from app.learning.mapping import (
     apply_state,
     concept_from_row,
@@ -50,7 +53,8 @@ ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", 
 
 MAX_TOPIC_LENGTH = 200
 MAX_TEXT_LENGTH = 4000
-CHECK_ONLY = {Reason.REVIEW, Reason.VERIFY, Reason.PLACEMENT}
+CHECK_ONLY = {Reason.REVIEW, Reason.VERIFY, Reason.PROBE}
+PROBE_FOLLOW_UPS = 1  # probes are quick: at most one follow-up question
 
 
 class NotFound(LookupError):
@@ -118,12 +122,14 @@ class LearningService:
         clock: Clock = lambda: datetime.now(UTC),
         verify_every_n_lessons: int = 3,
         max_follow_ups: int = 2,
+        max_probes: int = 4,
     ):
         self._session = session
         self._tutor = tutor
         self._clock = clock
         self._cadence = verification_cadence(verify_every_n_lessons)
         self._max_follow_ups = max_follow_ups
+        self._probes = probe_strategy(max_probes)
 
     # --- curricula ---
 
@@ -192,6 +198,7 @@ class LearningService:
             self._picker_state(curriculum),
             branch_policy(curriculum.branch_mode),
             self._cadence,
+            self._probes,
         )
         if step is None:
             return None
@@ -203,35 +210,26 @@ class LearningService:
     def choose(self, curriculum_id: uuid.UUID, concept_key: str) -> NextResult:
         """The learner picked a direction at a fork."""
         curriculum = self._active_curriculum(curriculum_id)
-        concept = _concept(curriculum, concept_key)
-        curriculum.focus_concept = concept.id
-        curriculum.focus_area = concept.area
+        _set_focus(curriculum, _concept(curriculum, concept_key))
         self._session.commit()
         return self.next(curriculum_id)
 
     def start_concept(self, curriculum_id: uuid.UUID, concept_key: str) -> NextResult:
-        """The learner clicked a concept on the map: learn it, practice it, or start there.
+        """The learner clicked a concept on the map because they want to learn it.
 
-        - Passed: a practice check.
-        - Unlocked: becomes the focus and is taught next.
-        - Locked: a placement check. Passing it skips ahead (TECH_SPEC D17).
+        Passed concepts get a practice check. Anything else becomes the focus: the picker
+        probes only the prerequisites needed to pitch it, then teaches it (TECH_SPEC D19).
         """
         curriculum = self._active_curriculum(curriculum_id)
         concept = _concept(curriculum, concept_key)
         self._abandon_pending(curriculum_id)
-        curriculum.focus_concept = concept.id
-        curriculum.focus_area = concept.area
-
-        graph = graph_from_rows(curriculum)
+        _set_focus(curriculum, concept)
         learner = self._learner(curriculum_id)
         if learner.standing(concept.id) is Standing.PASSED:
             step = NextStep(concept.id, Reason.REVIEW)
-        elif graph.is_unlocked(concept.id, learner.cleared()):
-            self._session.commit()
-            return self.next(curriculum_id)
-        else:
-            step = NextStep(concept.id, Reason.PLACEMENT)
-        return self._open_session(curriculum, graph, learner, step)
+            return self._open_session(curriculum, graph_from_rows(curriculum), learner, step)
+        self._session.commit()
+        return self.next(curriculum_id)
 
     def move_on(self, curriculum_id: uuid.UUID, concept_key: str) -> CurriculumView:
         """Advance past a concept that wasn't passed (shown as "keep practicing")."""
@@ -241,7 +239,7 @@ class LearningService:
         learner.move_on(concept_key)
         self._save_states(curriculum_id, learner)
         if curriculum.focus_concept == concept_key:
-            curriculum.focus_concept = None
+            _set_focus(curriculum, None)
         self._session.commit()
         return self.get_curriculum(curriculum_id)
 
@@ -259,7 +257,8 @@ class LearningService:
         graph = graph_from_rows(curriculum)
         transcript = [Turn(m["role"], m["text"]) for m in lesson.messages]
         transcript.append(Turn("learner", message))
-        must_finish = lesson.follow_ups >= self._max_follow_ups
+        is_probe = lesson.reason == Reason.PROBE.value
+        must_finish = lesson.follow_ups >= (PROBE_FOLLOW_UPS if is_probe else self._max_follow_ups)
         turn = self._tutor.continue_check(graph, lesson.concept_key, transcript, must_finish)
 
         lesson.messages = [*lesson.messages, _msg("learner", message), _msg("tutor", turn.reply)]
@@ -333,9 +332,11 @@ class LearningService:
             question = self._tutor.write_check_question(graph, key, learner.cleared())
         else:
             parked = self._parked_questions(curriculum.id, key)
+            missing = uncovered_prerequisites(graph, learner, key)
             content = self._tutor.write_lesson(
-                graph, key, learner.cleared(), [p.question for p in parked]
+                graph, key, learner.cleared(), [p.question for p in parked], missing
             )
+            lesson.gaps = missing
             for p in parked:
                 p.released_at = now
             lesson.explanation = content.explanation
@@ -344,7 +345,15 @@ class LearningService:
             question = content.check_question
         lesson.messages = [_msg("tutor", question)]
         self._session.add(lesson)
-        self._session.commit()
+        try:
+            self._session.commit()
+        except IntegrityError:
+            # A concurrent request opened a session first (one_open_lesson_per_curriculum).
+            self._session.rollback()
+            existing = self._pending_lesson(curriculum.id)
+            if existing is None:
+                raise
+            return existing
         return lesson
 
     def _apply_result(
@@ -358,15 +367,16 @@ class LearningService:
         now = self._clock()
         key = lesson.concept_key
         reason = Reason(lesson.reason)
-        if reason is Reason.PLACEMENT:
-            start_at(graph, learner, key, score, now)
+        if reason is Reason.PROBE:
+            known = apply_probe(graph, learner, key, score, now)
+            curriculum.probe_results = {**curriculum.probe_results, key: known}
         elif reason in CHECK_ONLY:
             learner.record_check(key, score, now)
         else:
             learner.record_lesson_answer(key, score, now)
         self._save_states(curriculum.id, learner)
         if curriculum.focus_concept == key and learner.standing(key) is Standing.PASSED:
-            curriculum.focus_concept = None
+            _set_focus(curriculum, None)
 
     def _picker_state(self, curriculum: CurriculumRow) -> PickerState:
         finished = select(LessonRow).where(
@@ -384,6 +394,7 @@ class LearningService:
         since = self._session.scalar(select(func.count()).select_from(finished.subquery()))
         return PickerState(
             focus_concept=curriculum.focus_concept,
+            probe_results=curriculum.probe_results,
             path=PathContext(
                 focus_area=curriculum.focus_area,
                 last_concept=last.concept_key if last else None,
@@ -444,21 +455,25 @@ class LearningService:
         )
 
     def _abandon_pending(self, curriculum_id: uuid.UUID) -> None:
-        """Drop an unfinished session when the learner changes direction."""
-        pending = self._pending_lesson(curriculum_id)
-        if pending is None:
-            return
-        # Questions released into this lesson go back to waiting for their concept.
-        self._session.execute(
-            update(ParkedQuestionRow)
-            .where(
-                ParkedQuestionRow.curriculum_id == curriculum_id,
-                ParkedQuestionRow.concept_key == pending.concept_key,
-                ParkedQuestionRow.released_at == pending.created_at,
+        """Drop unfinished sessions when the learner changes direction."""
+        open_lessons = self._session.scalars(
+            select(LessonRow).where(
+                LessonRow.curriculum_id == curriculum_id, LessonRow.finished_at.is_(None)
             )
-            .values(released_at=None)
         )
-        self._session.execute(delete(LessonRow).where(LessonRow.id == pending.id))
+        for pending in list(open_lessons):
+            # Questions released into this lesson go back to waiting for their concept.
+            self._session.execute(
+                update(ParkedQuestionRow)
+                .where(
+                    ParkedQuestionRow.curriculum_id == curriculum_id,
+                    ParkedQuestionRow.concept_key == pending.concept_key,
+                    ParkedQuestionRow.released_at == pending.created_at,
+                )
+                .values(released_at=None)
+            )
+            self._session.delete(pending)
+        self._session.flush()
 
     def _parked_questions(self, curriculum_id: uuid.UUID, key: str) -> list[ParkedQuestionRow]:
         query = select(ParkedQuestionRow).where(
@@ -516,6 +531,14 @@ def _status(graph: ConceptGraph, learner: LearnerModel, key: str) -> ConceptStat
     if standing is Standing.NEW:
         return "available" if graph.is_unlocked(key, learner.cleared()) else "locked"
     return standing.value  # type: ignore[return-value]
+
+
+def _set_focus(curriculum: CurriculumRow, concept: Concept | None) -> None:
+    """Point the learner at a concept (or clear the focus); probing starts afresh."""
+    curriculum.focus_concept = concept.id if concept else None
+    if concept is not None:
+        curriculum.focus_area = concept.area
+    curriculum.probe_results = {}
 
 
 def _concept(curriculum: CurriculumRow, key: str) -> Concept:

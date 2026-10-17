@@ -136,7 +136,7 @@ Shaped by Drew's answers to the step 7 design questions.
   - `skipped`, `unproven` and `passed` all **clear** a concept for prerequisite purposes.
   - "Current" is whatever is being taught right now.
   - The UI only uses positive wording: `unproven` displays as "Keep practicing" (yellow), never "failed".
-- **Start anywhere:** clicking a node runs a knowledge check on it.
+- **Start anywhere:** *Superseded by D19.* (Originally: clicking a node ran a knowledge check on it.)
   - Pass: the node becomes `passed`, and its uncleared ancestors become `skipped`.
   - Fail: the node is taught anyway and shows yellow (`unproven`) until passed; ancestors are still `skipped`.
 - **Single checks** (placement, review, verification) pass at score ≥ 0.7 and become `passed`; a fail becomes `unproven`. Lessons still use the moving-average mastery (D13) to reach `passed`. **Supersedes part of D13:** a failed spaced review no longer re-locks dependents. The concept becomes `unproven` and comes back through verification, which respects the learner's choice to move on.
@@ -158,6 +158,25 @@ Shaped by Drew's answers to the step 7 design questions.
 - **Conversational checks** replace single-shot grading. The tutor opens with a question. A partial answer gets a follow-up about the specific missing piece; at most 2 follow-ups (`MAX_CHECK_FOLLOW_UPS`), then it must finish. The score reflects the whole conversation, and something that only came out after a follow-up scores about 0.8. Conversations are stored on the lesson row as messages.
 - **Sessions:** a lesson (new/continue) teaches and then checks. Review, verification and placement sessions are a check only.
 - **Fallback verification:** when nothing else is left, skipped and unproven concepts are verified regardless of cadence, so a learner who skips to the end still gets their foundations confirmed.
+
+### D19. Learn anything: probe prerequisites, then teach the pick: **Decided** (2026-10-17)
+Supersedes D17's "start anywhere". Drew's feedback: a learner clicks a concept because they want to *learn* it, so testing them on it first is backwards. Prerequisite questions should be asked only where needed to pitch the explanation.
+- **Clicking a concept** that isn't passed makes it the focus (passed concepts still get a practice check).
+- **Probing:** before teaching the focus, the picker asks about its prerequisites using a `ProbeStrategy` protocol. The default `FrontierProbe` works like this:
+  - It asks about the nearest uncovered prerequisite first, the most advanced one first.
+  - It goes deeper only past prerequisites the learner doesn't know.
+  - It stops at 4 probes (`MAX_PROBES`).
+  - Learners who have done the groundwork get no questions at all.
+  - Alternatives for later: one diagnostic question covering several concepts, or inferring the level from history alone.
+- **Probe results:**
+  - Known: the concept becomes `passed` and its ancestors become `skipped` (verified later).
+  - Not known: the concept is simply a gap. It isn't marked failed or unproven, because it hasn't been taught.
+  - Probes get at most 1 follow-up.
+- **The focus is taught even if prerequisites remain uncovered.** The lesson receives the gaps (uncovered ancestors), bridges just enough of each, and the UI links them so the learner can study one first.
+- **Race fix found while testing this:** React StrictMode's double effect sent two concurrent "next" requests, which opened two sessions. Three defenses:
+  - A partial unique index allows only one open session per curriculum, and the losing request returns the existing session.
+  - Changing direction abandons all open sessions.
+  - The frontend loads once per curriculum.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

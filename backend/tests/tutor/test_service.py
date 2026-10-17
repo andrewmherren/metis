@@ -210,3 +210,14 @@ def test_routing_to_an_unknown_concept_is_rejected(graph):
     llm = FakeLLM([QuestionRouting(concept_id="crypto", short_answer="...")])
     with pytest.raises(LLMError, match="unknown concept"):
         make_tutor(llm).route_question(graph, "Should I buy bitcoin?")
+
+
+def test_gaps_are_bridged_in_the_lesson_not_forbidden(graph):
+    llm = FakeLLM([LESSON])
+    make_tutor(llm).write_lesson(graph, "options", known=set(), gaps=["shares", "markets"])
+
+    prompt = llm.calls[0].prompt
+    forbidden, rest = prompt.split("Rules:")
+    assert "Markets" not in forbidden.split("Do not teach or rely on")[1]
+    assert "doesn't know them yet" in rest
+    assert "- Markets: Where shares trade" in rest

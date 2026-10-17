@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   api,
@@ -25,7 +25,7 @@ const REASON_LABELS: Record<Lesson["reason"], string> = {
   continue: "Let's try that again",
   review: "Quick review",
   verify: "Quick check on something you skipped",
-  placement: "Show what you know",
+  probe: "A quick question first",
 };
 
 interface Props {
@@ -64,18 +64,17 @@ export default function LearnView({ curriculum, onProgress }: Props) {
     [run, curriculum.id],
   );
 
+  // Load once per curriculum; later steps are driven by the learner. The ref stops React
+  // StrictMode's double effect from requesting (and paying for) two lessons in development.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
+    if (loadedFor.current === curriculum.id) return;
+    loadedFor.current = curriculum.id;
     loadNext();
-    // Only on first load; later steps are driven by the learner.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [curriculum.id]);
+  }, [curriculum.id, loadNext]);
 
   function selectConcept(concept: Concept) {
-    const message =
-      concept.status === "locked"
-        ? `Let's see what you already know about “${concept.title}”…`
-        : `Getting “${concept.title}” ready…`;
-    run(message, () => api.startAt(curriculum.id, concept.key));
+    run(`Getting “${concept.title}” ready…`, () => api.startAt(curriculum.id, concept.key));
   }
 
   async function moveOn(key: string) {
@@ -151,6 +150,33 @@ export default function LearnView({ curriculum, onProgress }: Props) {
           <article className="card lesson">
             <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
             <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
+            {lessonPhase.lesson.reason === "probe" && curriculum.focus_concept && (
+              <p className="muted">
+                Before we teach “{titles.get(curriculum.focus_concept)}”, a quick question about
+                something it builds on, so we can explain it at the right level. Not sure? Just
+                say so.
+              </p>
+            )}
+            {lessonPhase.lesson.gaps.length > 0 && (
+              <p className="note small">
+                This builds on ideas you haven't covered yet:{" "}
+                {lessonPhase.lesson.gaps.map((key, i) => (
+                  <span key={key}>
+                    {i > 0 && ", "}
+                    <button
+                      className="link"
+                      onClick={() => {
+                        const concept = curriculum.concepts.find((c) => c.key === key);
+                        if (concept) selectConcept(concept);
+                      }}
+                    >
+                      {titles.get(key)}
+                    </button>
+                  </span>
+                ))}
+                . We'll explain what you need as we go, or you can learn one of them first.
+              </p>
+            )}
             {lessonPhase.lesson.explanation && (
               <>
                 <p className="explanation">{lessonPhase.lesson.explanation}</p>
@@ -175,6 +201,7 @@ export default function LearnView({ curriculum, onProgress }: Props) {
 
             {lessonPhase.result && (
               <Outcome
+                probe={lessonPhase.lesson.reason === "probe"}
                 result={lessonPhase.result}
                 onContinue={loadNext}
                 onMoveOn={() => moveOn(lessonPhase.lesson.concept_key)}
@@ -190,14 +217,28 @@ export default function LearnView({ curriculum, onProgress }: Props) {
 }
 
 function Outcome({
+  probe,
   result,
   onContinue,
   onMoveOn,
 }: {
+  probe: boolean;
   result: ReplyResult;
   onContinue: () => void;
   onMoveOn: () => void;
 }) {
+  if (probe) {
+    return (
+      <div className={`feedback ${result.passed ? "good" : ""}`}>
+        <p>
+          {result.passed
+            ? "You already know this. We'll build on it."
+            : "Thanks, that helps. We'll cover what you need along the way."}
+        </p>
+        <button onClick={onContinue}>Continue</button>
+      </div>
+    );
+  }
   if (result.passed) {
     return (
       <div className="feedback good">

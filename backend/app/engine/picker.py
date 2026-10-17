@@ -1,6 +1,7 @@
 """Next-concept picker: the deterministic replacement for "the LLM decides what's next"."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -14,6 +15,7 @@ from app.engine.policies import (
     PathContext,
     VerificationCadence,
 )
+from app.engine.probing import FrontierProbe, ProbeStrategy
 
 
 class _Always:
@@ -29,7 +31,7 @@ class Reason(StrEnum):
     CONTINUE = "continue"  # being learned, not passed yet
     REVIEW = "review"  # passed earlier, now due for spaced review
     VERIFY = "verify"  # skipped or unproven; check whether it's really known
-    PLACEMENT = "placement"  # the learner chose to start here; check before teaching
+    PROBE = "probe"  # a quick question on a prerequisite, before teaching the learner's pick
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +45,8 @@ class PickerState:
     """Everything about the learner's path that isn't per-concept state."""
 
     focus_concept: str | None = None  # clicked by the learner, or chosen at a fork
+    # Prerequisites already probed for the focus concept: concept -> known?
+    probe_results: Mapping[str, bool] = field(default_factory=dict)
     path: PathContext = PathContext()
     lessons_since_verification: int = 0
 
@@ -54,11 +58,13 @@ def pick_next_concept(
     state: PickerState | None = None,
     branch_policy: BranchPolicy | None = None,
     cadence: VerificationCadence | None = None,
+    probes: ProbeStrategy | None = None,
 ) -> NextStep | Choice | None:
     """Choose what to teach next, ask the learner to choose, or None when nothing is left.
 
     Priority:
-    1. The learner's focus concept, until it's passed: they asked for it.
+    1. The learner's focus concept, until it's passed: they asked for it. Taught even if
+       its prerequisites aren't covered, after probing only the ones needed to pitch it.
     2. A verification check, every Nth lesson: confirm skipped/unproven concepts,
        foundations first.
     3. Due spaced reviews, most overdue first: protect what's been learned.
@@ -70,7 +76,7 @@ def pick_next_concept(
     state = state or PickerState()
     picker = _Picker(graph, learner, now)
     return (
-        picker.focus(state.focus_concept)
+        picker.focus(state.focus_concept, probes or FrontierProbe(), state.probe_results)
         or picker.verification(cadence or EveryNthLesson(), state.lessons_since_verification)
         or picker.due_review()
         or picker.continue_learning()
@@ -92,11 +98,14 @@ class _Picker:
             and self.graph.is_unlocked(cid, self.cleared)
         ]
 
-    def focus(self, focus: str | None) -> NextStep | None:
+    def focus(
+        self, focus: str | None, probes: ProbeStrategy, results: Mapping[str, bool]
+    ) -> NextStep | None:
         if focus not in self.graph or self.learner.standing(focus) is Standing.PASSED:
             return None
-        if not self.graph.is_unlocked(focus, self.cleared):
-            return None
+        probe = probes.next_probe(self.graph, self.learner, focus, results)
+        if probe is not None:
+            return NextStep(probe, Reason.PROBE)
         reason = Reason.NEW if self.learner.state(focus).attempts == 0 else Reason.CONTINUE
         return NextStep(focus, reason)
 

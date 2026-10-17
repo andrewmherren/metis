@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # Learning path (TECH_SPEC D17)
     verify_every_n_lessons: int = 3  # VerificationCadence
     max_check_follow_ups: int = 2  # follow-up questions in a knowledge-check conversation
+    max_probes: int = 4  # prerequisite questions before teaching a learner-chosen concept
 
 
 @lru_cache

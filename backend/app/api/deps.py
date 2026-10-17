@@ -38,6 +38,7 @@ def get_service(
         clock,
         verify_every_n_lessons=settings.verify_every_n_lessons,
         max_follow_ups=settings.max_check_follow_ups,
+        max_probes=settings.max_probes,
     )
 
 

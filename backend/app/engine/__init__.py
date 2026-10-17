@@ -14,7 +14,6 @@ from app.engine.learner import (
     Standing,
 )
 from app.engine.picker import NextStep, PickerState, Reason, pick_next_concept
-from app.engine.placement import start_at
 from app.engine.policies import (
     BranchMode,
     BranchPolicy,
@@ -27,6 +26,7 @@ from app.engine.policies import (
     branch_policy,
     verification_cadence,
 )
+from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, probe_strategy
 
 __all__ = [
     "CLEARED",
@@ -39,6 +39,7 @@ __all__ = [
     "ConceptState",
     "EveryForkPolicy",
     "EveryNthLesson",
+    "FrontierProbe",
     "GraphError",
     "LearnerModel",
     "MasteryPolicy",
@@ -46,11 +47,14 @@ __all__ = [
     "NextStep",
     "PathContext",
     "PickerState",
+    "ProbeStrategy",
     "Reason",
     "Standing",
     "VerificationCadence",
     "branch_policy",
     "pick_next_concept",
-    "start_at",
+    "apply_probe",
+    "gaps",
+    "probe_strategy",
     "verification_cadence",
 ]
