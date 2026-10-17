@@ -13,7 +13,7 @@ from app.engine.learner import (
     MasteryPolicy,
     Standing,
 )
-from app.engine.picker import NextStep, PickerState, Reason, pick_next_concept
+from app.engine.picker import NextStep, PickerState, Reason, peek_after, pick_next_concept
 from app.engine.placement import place
 from app.engine.policies import (
     BranchMode,
@@ -27,7 +27,14 @@ from app.engine.policies import (
     branch_policy,
     verification_cadence,
 )
-from app.engine.priority import PriorityModel, Suggestion, WeightedPriority, priorities, suggest
+from app.engine.priority import (
+    PriorityModel,
+    Suggestion,
+    WeightedPriority,
+    lessons_to_goal,
+    priorities,
+    suggest,
+)
 from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, probe_strategy
 
 __all__ = [
@@ -57,6 +64,8 @@ __all__ = [
     "VerificationCadence",
     "WeightedPriority",
     "branch_policy",
+    "lessons_to_goal",
+    "peek_after",
     "pick_next_concept",
     "place",
     "apply_probe",

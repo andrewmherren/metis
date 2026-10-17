@@ -2,7 +2,15 @@
 
 import pytest
 
-from app.engine import Concept, ConceptGraph, LearnerModel, WeightedPriority, priorities, suggest
+from app.engine import (
+    Concept,
+    ConceptGraph,
+    LearnerModel,
+    WeightedPriority,
+    lessons_to_goal,
+    priorities,
+    suggest,
+)
 
 from .conftest import T0
 
@@ -62,3 +70,15 @@ def test_assessment_adjustments_change_the_suggestion(fork):
 def test_adjustments_must_be_sensible():
     with pytest.raises(ValueError):
         LearnerModel().adjust_priority("x", 0)
+
+
+def test_lessons_to_goal_counts_the_nearest_goal_idea_and_what_it_still_needs(fork):
+    learner = LearnerModel()
+    assert lessons_to_goal(fork, learner) == 3  # root, a, a_deep
+
+    learner.record_check("root", 1.0, T0)
+    assert lessons_to_goal(fork, learner) == 2
+
+    learner.skip("a")
+    learner.skip("a_deep")
+    assert lessons_to_goal(fork, learner) is None  # every goal idea is covered

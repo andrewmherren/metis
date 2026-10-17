@@ -84,6 +84,21 @@ def suggest(
     return Suggestion(best, reason, {opt: tuple(t) for opt, t in tags.items()})
 
 
+def lessons_to_goal(graph: ConceptGraph, learner: LearnerModel) -> int | None:
+    """Fewest lessons until the learner covers an idea that serves their goal.
+
+    That's the nearest goal-relevant concept not yet covered, plus whatever it still needs
+    first. None when every goal-relevant concept is already covered (or there are none).
+    """
+    cleared = learner.cleared()
+    costs = [
+        len((graph.ancestors_of(c.id) | {c.id}) - cleared)
+        for c in graph
+        if c.goal_relevance >= GOAL_RELEVANT and c.id not in cleared
+    ]
+    return min(costs) if costs else None
+
+
 def _downstream(graph: ConceptGraph, start: str, cleared) -> list[tuple[str, int]]:
     """`start` and everything that builds on it (not yet covered), with distance in steps."""
     seen, queue, found = {start}, deque([(start, 0)]), []

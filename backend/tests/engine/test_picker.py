@@ -11,6 +11,7 @@ from app.engine import (
     Reason,
     Standing,
     apply_probe,
+    peek_after,
     pick_next_concept,
 )
 
@@ -210,3 +211,37 @@ def test_named_branches_fall_back_to_forks_when_the_map_has_no_branches():
     learner = LearnerModel()
     learn(learner, "a")
     assert pick(flat, learner, path=PathContext(last_concept="a")) == Choice(("b", "c"))
+
+
+# --- previewing what comes next (dev note #203) ---
+
+
+def test_peek_shows_what_follows_a_lesson_without_changing_anything(investing):
+    learner = LearnerModel()
+    learner.record_lesson_answer("shares", 0.5, T0)  # still learning it
+
+    step = peek_after(investing, learner, T0, "shares", PickerState(), FORK)
+
+    assert step == Choice(("markets", "earnings"))  # as if they'd moved on from shares
+    assert learner.standing("shares") is Standing.LEARNING
+
+
+def test_peek_counts_the_lesson_being_left_toward_verification(investing):
+    learner = LearnerModel()
+    learner.skip("shares")
+    learn(learner, "markets")
+    state = PickerState(lessons_since_verification=2)
+
+    step = peek_after(investing, learner, T0, "markets", state, cadence=EveryNthLesson(3))
+
+    assert step == NextStep("shares", Reason.VERIFY)
+
+
+def test_peek_ends_the_focus_on_the_concept_being_left(investing):
+    learner = LearnerModel()
+    learn(learner, "shares", "markets", "price")
+    state = PickerState(focus_concept="diversification")
+
+    step = peek_after(investing, learner, T0, "diversification", state, FORK)
+
+    assert step == NextStep("earnings", Reason.NEW)

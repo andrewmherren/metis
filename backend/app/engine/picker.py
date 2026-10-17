@@ -1,7 +1,8 @@
 """Next-concept picker: the deterministic replacement for "the LLM decides what's next"."""
 
+import copy
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 
@@ -83,6 +84,36 @@ def pick_next_concept(
         or picker.new(branch_policy or NamedBranchPolicy(), state.path)
         or picker.verification(_ALWAYS, 0)
     )
+
+
+def peek_after(
+    graph: ConceptGraph,
+    learner: LearnerModel,
+    now: datetime,
+    concept_id: str,
+    state: PickerState | None = None,
+    branch_policy: BranchPolicy | None = None,
+    cadence: VerificationCadence | None = None,
+    probes: ProbeStrategy | None = None,
+) -> NextStep | Choice | None:
+    """What comes after the learner leaves the lesson on `concept_id`, changing nothing.
+
+    Leaving (advancing, or moving on) clears the concept, finishes a lesson and ends any
+    focus on it, so the preview is the pick from that state. A preview for "up next"
+    hints (dev note #203); the real pick still happens when the learner leaves.
+    """
+    state = state or PickerState()
+    after = copy.deepcopy(learner)
+    after.move_on(concept_id)  # no-op once passed; otherwise cleared as "unproven"
+    focus_ends = state.focus_concept == concept_id
+    state = replace(
+        state,
+        focus_concept=None if focus_ends else state.focus_concept,
+        probe_results={} if focus_ends else state.probe_results,
+        path=replace(state.path, last_concept=concept_id),
+        lessons_since_verification=state.lessons_since_verification + 1,
+    )
+    return pick_next_concept(graph, after, now, state, branch_policy, cadence, probes)
 
 
 class _Picker:
