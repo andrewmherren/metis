@@ -171,11 +171,20 @@ def discuss_prompt(
         ("tutor", "ask"): "TUTOR (reply)",
         ("learner", "ask"): "LEARNER (question)",
     }
+    # A check question the learner hasn't answered yet is set aside while they ask, so their
+    # questions follow on from the tutor's last reply (dev note #218).
+    answers = [turn for turn in history if turn.mode == "answer"]
+    waiting = answers[-1] if answers and answers[-1].role == "tutor" else None
     lines = []
-    for turn in history[-12:]:  # recent conversation only: enough context, bounded cost
+    for turn in [t for t in history if t is not waiting][-12:]:  # recent only: bounded cost
         text = _learner_input(turn.text) if turn.role == "learner" else turn.text
         lines.append(f"{labels[(turn.role, turn.mode)]}: {text}")
     recent = "\n\n".join(lines) or "(none)"
+    if waiting is not None:
+        recent += (
+            "\n\nWaiting until they're ready to answer (don't answer it for them or give it "
+            f"away):\nTUTOR (check): {waiting.text}"
+        )
     concepts = "\n".join(f"- {c.id}: {c.title}: {c.summary}" for c in catalog)
     return f"""\
 The learner is in a lesson on this concept (id: {concept.id}):

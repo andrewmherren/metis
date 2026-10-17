@@ -325,3 +325,22 @@ def test_assess_clamps_nudges_and_drops_unknown_concepts(graph):
     )
     turn = make_tutor(FakeLLM([reply])).assess(graph, "x", [], turns_left=0)
     assert [(n.concept_id, n.factor) for n in turn.nudges] == [("options", 2.0)]
+
+
+def test_discuss_sets_aside_the_check_question_the_learner_hasnt_answered(graph):
+    from app.tutor import Discussion
+
+    llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="markets")])
+    history = [
+        Turn("tutor", "What is a market?", "answer"),
+        Turn("learner", "Where buyers meet sellers", "answer"),
+        Turn("tutor", "Good. Now: who sets prices?", "answer"),
+        Turn("learner", "What's a seller?", "ask"),
+        Turn("tutor", "Someone with shares to sell.", "ask"),
+    ]
+    make_tutor(llm).discuss(graph, "markets", "And a buyer?", {"shares"}, history=history)
+
+    prompt = llm.calls[0].prompt
+    conversation, waiting = prompt.split("Waiting until they're ready to answer")
+    assert "who sets prices" not in conversation  # their questions follow the last reply
+    assert "TUTOR (check): Good. Now: who sets prices?" in waiting
