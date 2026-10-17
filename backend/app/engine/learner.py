@@ -122,6 +122,20 @@ class LearnerModel:
         state = replace(previous, mastery=mastery, attempts=previous.attempts + 1, last_seen=now)
         return self._set(concept_id, self._check_result(state, previous, score, now))
 
+    def record_retrieval(self, concept_id: str, score: float, now: datetime) -> ConceptState:
+        """A quick refresher on a passed concept, woven in before it's due (TECH_SPEC D26).
+
+        It never changes the standing: it often comes when the learner is tiring, and a tired
+        miss shouldn't undo what they learned. A miss brings the next review forward to now;
+        a pass leaves the schedule as it was.
+        """
+        _check_unit_interval("score", score)
+        previous = self.state(concept_id)
+        state = replace(previous, attempts=previous.attempts + 1, last_seen=now)
+        if score < self.policy.passing_score and previous.standing is Standing.PASSED:
+            state = replace(state, next_review=now)
+        return self._set(concept_id, state)
+
     def skip(self, concept_id: str) -> None:
         """Jumped over by passing something more advanced. Never downgrades a cleared concept."""
         if self.standing(concept_id) not in CLEARED:

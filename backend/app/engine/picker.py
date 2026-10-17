@@ -8,12 +8,15 @@ from enum import StrEnum
 
 from app.engine.graph import ConceptGraph
 from app.engine.learner import NEEDS_VERIFICATION, LearnerModel, Standing
+from app.engine.load import Zone
 from app.engine.policies import (
     BranchPolicy,
     Choice,
     EveryNthLesson,
+    EveryNthOrWhenTiring,
     NamedBranchPolicy,
     PathContext,
+    RetrievalPolicy,
     VerificationCadence,
 )
 from app.engine.probing import FrontierProbe, ProbeStrategy
@@ -33,6 +36,7 @@ class Reason(StrEnum):
     REVIEW = "review"  # passed earlier, now due for spaced review
     VERIFY = "verify"  # skipped or unproven; check whether it's really known
     PROBE = "probe"  # a quick question on a prerequisite, before teaching the learner's pick
+    RETRIEVAL = "retrieval"  # a quick refresher on something passed, before it's due (D26)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +54,8 @@ class PickerState:
     probe_results: Mapping[str, bool] = field(default_factory=dict)
     path: PathContext = PathContext()
     lessons_since_verification: int = 0
+    lessons_since_retrieval: int = 0
+    load_zone: Zone = Zone.GREEN  # from the learning gauge (TECH_SPEC D26)
 
 
 def pick_next_concept(
@@ -60,6 +66,7 @@ def pick_next_concept(
     branch_policy: BranchPolicy | None = None,
     cadence: VerificationCadence | None = None,
     probes: ProbeStrategy | None = None,
+    retrieval: RetrievalPolicy | None = None,
 ) -> NextStep | Choice | None:
     """Choose what to teach next, ask the learner to choose, or None when nothing is left.
 
@@ -68,6 +75,8 @@ def pick_next_concept(
        its prerequisites aren't covered, after probing only the ones needed to pitch it.
     2. A verification check, every Nth lesson: confirm skipped/unproven concepts,
        foundations first.
+    2b. A retrieval check every few lessons, sooner when the learning gauge leaves green:
+       a quick refresher on a passed concept, the one closest to its review first.
     3. Due spaced reviews, most overdue first: protect what's been learned.
     4. Concepts being learned, weakest first: close gaps before adding material.
     5. New concepts whose prerequisites are cleared, chosen by the branch policy.
@@ -79,6 +88,7 @@ def pick_next_concept(
     return (
         picker.focus(state.focus_concept, probes or FrontierProbe(), state.probe_results)
         or picker.verification(cadence or EveryNthLesson(), state.lessons_since_verification)
+        or picker.retrieval(retrieval or EveryNthOrWhenTiring(), state)
         or picker.due_review()
         or picker.continue_learning()
         or picker.new(branch_policy or NamedBranchPolicy(), state.path)
@@ -95,6 +105,7 @@ def peek_after(
     branch_policy: BranchPolicy | None = None,
     cadence: VerificationCadence | None = None,
     probes: ProbeStrategy | None = None,
+    retrieval: RetrievalPolicy | None = None,
 ) -> NextStep | Choice | None:
     """What comes after the learner leaves the lesson on `concept_id`, changing nothing.
 
@@ -112,8 +123,9 @@ def peek_after(
         probe_results={} if focus_ends else state.probe_results,
         path=replace(state.path, last_concept=concept_id),
         lessons_since_verification=state.lessons_since_verification + 1,
+        lessons_since_retrieval=state.lessons_since_retrieval + 1,
     )
-    return pick_next_concept(graph, after, now, state, branch_policy, cadence, probes)
+    return pick_next_concept(graph, after, now, state, branch_policy, cadence, probes, retrieval)
 
 
 class _Picker:
@@ -145,6 +157,24 @@ class _Picker:
             return None
         to_verify = self._unlocked(lambda s: s in NEEDS_VERIFICATION)
         return NextStep(to_verify[0], Reason.VERIFY) if to_verify else None
+
+    def retrieval(self, policy: RetrievalPolicy, state: PickerState) -> NextStep | None:
+        if not policy.is_due(state.lessons_since_retrieval, state.load_zone):
+            return None
+        learned = [
+            cid
+            for cid in self._unlocked(lambda s: s is Standing.PASSED)
+            if cid != state.path.last_concept  # not what they've only just learned
+        ]
+        if not learned:
+            return None
+        rank = self.graph.rank
+
+        def closest_to_review(cid: str):
+            due = self.learner.state(cid).next_review
+            return (due is None, due or self.now, rank(cid))
+
+        return NextStep(min(learned, key=closest_to_review), Reason.RETRIEVAL)
 
     def due_review(self) -> NextStep | None:
         due = [

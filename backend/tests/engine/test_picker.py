@@ -1,15 +1,19 @@
 from datetime import timedelta
 
+import pytest
+
 from app.engine import (
     Choice,
     EveryForkPolicy,
     EveryNthLesson,
+    EveryNthOrWhenTiring,
     LearnerModel,
     NextStep,
     PathContext,
     PickerState,
     Reason,
     Standing,
+    Zone,
     apply_probe,
     peek_after,
     pick_next_concept,
@@ -245,3 +249,44 @@ def test_peek_ends_the_focus_on_the_concept_being_left(investing):
     step = peek_after(investing, learner, T0, "diversification", state, FORK)
 
     assert step == NextStep("earnings", Reason.NEW)
+
+
+# --- retrieval checks (TECH_SPEC D26) ---
+
+
+def test_a_retrieval_check_is_woven_in_every_few_lessons(investing):
+    learner = LearnerModel()
+    learn(learner, "shares")
+    learn(learner, "markets", now=T0 + DAY / 2)  # shares' review is due first
+    state = dict(path=PathContext(last_concept="markets"), policy=FORK)
+
+    assert pick(investing, learner, lessons_since_retrieval=3, **state).reason is Reason.NEW
+    step = pick(investing, learner, lessons_since_retrieval=4, **state)
+    assert step == NextStep("shares", Reason.RETRIEVAL)  # closest to its review
+
+
+def test_a_tiring_learner_gets_a_retrieval_check_sooner_but_not_back_to_back(investing):
+    learner = LearnerModel()
+    learn(learner, "shares", "markets")
+    state = dict(path=PathContext(last_concept="markets"), policy=FORK, load_zone=Zone.YELLOW)
+
+    assert pick(investing, learner, lessons_since_retrieval=2, **state).reason is (Reason.RETRIEVAL)
+    assert pick(investing, learner, lessons_since_retrieval=1, **state).reason is Reason.NEW
+
+
+def test_never_a_retrieval_check_on_what_was_just_learned(investing):
+    learner = LearnerModel()
+    learn(learner, "shares")
+    step = pick(
+        investing,
+        learner,
+        lessons_since_retrieval=9,
+        path=PathContext(last_concept="shares"),
+        policy=FORK,
+    )
+    assert step == Choice(("markets", "earnings"))  # on to new material instead
+
+
+def test_retrieval_policy_validates():
+    with pytest.raises(ValueError):
+        EveryNthOrWhenTiring(n=0)

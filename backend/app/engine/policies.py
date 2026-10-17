@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from app.engine.graph import ConceptGraph
+from app.engine.load import Zone
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,3 +103,34 @@ class EveryNthLesson:
 
 def verification_cadence(every_n_lessons: int = 3) -> VerificationCadence:
     return EveryNthLesson(every_n_lessons)
+
+
+# --- retrieval checks (TECH_SPEC D26) ---
+
+
+class RetrievalPolicy(Protocol):
+    def is_due(self, lessons_since_last_retrieval: int, zone: Zone) -> bool:
+        """Whether to weave in a quick refresher on something already learned."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class EveryNthOrWhenTiring:
+    """Every `n` lessons; and as an attention reset when the learning gauge leaves green,
+    at most every `tiring_gap` lessons so a tired learner still makes progress."""
+
+    n: int = 4
+    tiring_gap: int = 2
+
+    def __post_init__(self) -> None:
+        if self.n < 1 or self.tiring_gap < 1:
+            raise ValueError("n and tiring_gap must be at least 1")
+
+    def is_due(self, lessons_since_last_retrieval: int, zone: Zone) -> bool:
+        if zone is not Zone.GREEN:
+            return lessons_since_last_retrieval >= self.tiring_gap
+        return lessons_since_last_retrieval >= self.n
+
+
+def retrieval_policy(every_n_lessons: int = 4) -> RetrievalPolicy:
+    return EveryNthOrWhenTiring(every_n_lessons)

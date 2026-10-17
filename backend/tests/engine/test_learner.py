@@ -168,3 +168,17 @@ def test_scores_outside_zero_to_one_are_rejected(score):
 def test_invalid_policies_are_rejected(kwargs):
     with pytest.raises(ValueError):
         MasteryPolicy(**kwargs)
+
+
+def test_a_missed_retrieval_check_brings_the_review_forward_without_undoing_the_pass():
+    learner = LearnerModel()
+    learner.record_check("shares", 1.0, T0)
+    scheduled = learner.state("shares").next_review
+
+    learner.record_retrieval("shares", 0.9, T0 + timedelta(hours=1))
+    assert learner.state("shares").next_review == scheduled  # a pass changes nothing
+
+    later = T0 + timedelta(hours=2)
+    learner.record_retrieval("shares", 0.2, later)
+    assert learner.standing("shares") is Standing.PASSED
+    assert learner.state("shares").next_review == later
