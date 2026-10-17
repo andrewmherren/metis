@@ -73,6 +73,12 @@ The original plan said SQLite for Stage 1. Since Docker makes Postgres free loca
 ### D7. LLM access behind a provider interface: **Decided** (2026-10-17)
 All model calls go through one internal interface (e.g. `generate_graph`, `generate_lesson`, `grade_answer`) so providers and models can be swapped per task. Claude is the default provider. The grader may use a cheaper model than the lesson generator.
 - Stage 1 billing: developer's own API key, via env var / `.env` (never committed; template is `env.example`).
+- **Implemented (2026-10-17):** two layers.
+  - `app/llm`: a one-method `StructuredLLM` protocol (system + prompt in, validated Pydantic object out), implemented by `AnthropicLLM` using the SDK's structured outputs (`messages.parse`).
+  - `app/tutor`: owns the prompts and the task methods `generate_concept_graph`, `write_lesson`, `grade_answer` and `route_question`. Model output is validated before it reaches the engine: graphs must be valid DAGs (one retry, with the error fed back), scores must be in 0–1, and routed concepts must exist.
+- **Models:** Claude Opus 5.5 for both tutor and grader by default, each overridable via env (`TUTOR_MODEL`, `GRADER_MODEL`). Effort varies by task: high for graphs, medium for lessons and grading, low for question routing.
+- **Refusals:** server-side fallbacks (`fallbacks: "default"`) re-run a safety-declined request on a fallback model. If the whole chain refuses, the client raises `LLMRefusalError`.
+- **Prompt injection:** learner text is wrapped in `<learner_input>` tags, and the system prompts say to treat it as data.
 
 ### D11. Agent guardrails for secrets and git: **Decided** (2026-10-17)
 AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.

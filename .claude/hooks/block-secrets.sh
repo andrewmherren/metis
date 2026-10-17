@@ -18,17 +18,19 @@ match() { printf '%s' "$input" | grep -Eiq -- "$1"; }
 # Start of a command: beginning of the command string, or after ; & | or a newline.
 # Used for tool names so prose (e.g. a commit message mentioning them) doesn't trigger.
 S='("command":"|[;&|]|\\n)[[:space:]]*'
+# Within one command: no quote, backslash (JSON-escaped newline), or separator.
+W='[^"\;&|]*'
 
 # Env dumps inside containers (container env holds ANTHROPIC_API_KEY etc.)
 match '(exec|run)[^"]*[[:space:]](env|printenv)([[:space:]]*"|[[:space:]]*[;&|])' && block "dumps container environment variables"
-match "${S}docker[^\"]*[[:space:]]inspect" && block "docker inspect shows container env vars"
-if match "${S}docker[^\"]*compose[^\"]*[[:space:]]config" && ! match 'no-interpolate'; then
+match "${S}docker${W}[[:space:]]inspect" && block "docker inspect shows container env vars"
+if match "${S}docker${W}compose${W}[[:space:]]config" && ! match 'no-interpolate'; then
   block "docker compose config interpolates secrets (use --no-interpolate)"
 fi
 
 # Terraform secrets: tfvars/tfstate files and output values
 match '\.(tfvars|tfstate)([^A-Za-z0-9_]|$)' && block "references a Terraform vars/state file (may contain secrets)"
-match "${S}terraform[^\"]*[[:space:]](output|show)" && block "terraform output/show can print sensitive values"
+match "${S}terraform${W}[[:space:]](output|show)" && block "terraform output/show can print sensitive values"
 
 # GitHub CLI tokens (Windows config path) and token-printing commands
 match 'GitHub CLI[/\\]+hosts\.yml' && block "references GitHub CLI tokens"
