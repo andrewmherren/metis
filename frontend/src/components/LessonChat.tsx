@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { api, type ChatMode, type Lesson, type ReplyResult } from "../api";
+import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
 
 interface LessonControls {
   onAdvance: () => void;
@@ -22,6 +22,29 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
   ask: "Ask the tutor anything about this lesson… (Enter to send)",
 };
 
+/**
+ * Order the conversation for display (dev note #218). A check question waits until the
+ * learner answers it: questions they ask meanwhile show before it, so the asking follows on
+ * from the tutor's last reply and the question comes back just as they return to answering.
+ */
+function arrange(messages: Message[]): { shown: Message[]; waiting: Message | null } {
+  const shown: Message[] = [];
+  let waiting: Message | null = null;
+  for (const m of messages) {
+    if (m.mode === "ask") {
+      shown.push(m);
+    } else if (m.role === "tutor") {
+      if (waiting) shown.push(waiting); // feedback on an answer, not a question
+      waiting = m;
+    } else {
+      if (waiting) shown.push(waiting);
+      shown.push(m);
+      waiting = null;
+    }
+  }
+  return { shown, waiting };
+}
+
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
 export default function LessonChat({ lesson, intro, controls, onReply }: Props) {
   const [mode, setMode] = useState<ChatMode>("answer");
@@ -30,6 +53,7 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const { shown, waiting } = arrange(messages);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Give focus back to the box once the tutor has replied, so the learner can keep typing.
@@ -42,7 +66,7 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, mode]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -67,13 +91,21 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
     <div className="chat">
       <div className="chat-log" ref={logRef} aria-live="polite">
         {intro && <div className="chat-intro">{intro}</div>}
-        {messages.map((m, i) => (
-          <p key={i} className={`bubble ${m.role} ${m.mode}`}>
-            {m.mode === "ask" && <span className="bubble-tag">{m.role === "learner" ? "Your question" : "Tutor"}</span>}
-            {m.text}
-          </p>
+        {shown.map((m, i) => (
+          <Bubble key={i} message={m} />
         ))}
+        {waiting && mode === "answer" && <Bubble message={waiting} className="returning" />}
         {busy && <p className="bubble tutor typing">…</p>}
+        {waiting && mode === "ask" && !busy && (
+          <button
+            type="button"
+            className="waiting-question"
+            onClick={() => setMode("answer")}
+            title={waiting.text}
+          >
+            💬 The tutor's question is waiting. Answer it when you're ready
+          </button>
+        )}
       </div>
 
       {!lesson.finished && (
@@ -103,6 +135,17 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
       )}
       {error && <p className="error">{error}</p>}
     </div>
+  );
+}
+
+function Bubble({ message: m, className = "" }: { message: Message; className?: string }) {
+  return (
+    <p className={`bubble ${m.role} ${m.mode} ${className}`}>
+      {m.mode === "ask" && (
+        <span className="bubble-tag">{m.role === "learner" ? "Your question" : "Tutor"}</span>
+      )}
+      {m.text}
+    </p>
   );
 }
 

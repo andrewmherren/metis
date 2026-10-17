@@ -866,3 +866,51 @@ button.attention {
   border-radius: 50%;
   vertical-align: -1px;
 }
+
+/* --- a check question set aside while the learner asks (dev note #218) --- */
+
+.waiting-question {
+  position: sticky;
+  bottom: 0;
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  animation: tuck-in 0.25s ease-out;
+}
+
+.waiting-question:hover {
+  color: var(--text);
+}
+
+.bubble.returning {
+  animation: unfold 0.3s ease-out;
+  transform-origin: bottom left;
+}
+
+@keyframes tuck-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(6px);
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting-question,
+  .bubble.returning {
+    animation: none;
+  }
+}
