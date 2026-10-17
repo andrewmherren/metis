@@ -16,6 +16,8 @@ def generated(cid: str, *prereqs: str, area: str = "Core") -> GeneratedConcept:
         summary=f"About {cid}",
         why_it_matters="It matters",
         prerequisites=list(prereqs),
+        importance=9 if cid == "pe_ratio" else 3,  # out of range on purpose: clamped to 5
+        goal_relevance=4,
     )
 
 
@@ -284,3 +286,21 @@ def test_discuss_sees_the_learners_check_answers_not_just_their_questions(graph)
     assert "LEARNER (answer): <learner_input>\nWhere buyers meet sellers" in prompt
     assert "LEARNER (question): <learner_input>\nWho sets prices?" in prompt
     assert "TUTOR (check): What is a market?" in prompt
+
+
+def test_generated_scores_are_kept_and_clamped():
+    graph = make_tutor(FakeLLM([VALID])).generate_concept_graph("stocks")
+    assert (graph["shares"].importance, graph["shares"].goal_relevance) == (3, 4)
+    assert graph["pe_ratio"].importance == 5
+
+
+def test_score_concepts_ignores_unknown_ids_and_clamps(graph):
+    from app.tutor.schemas import ConceptScore, ConceptScores
+
+    reply = ConceptScores(
+        scores=[
+            ConceptScore(id="shares", importance=7, goal_relevance=-2),
+            ConceptScore(id="crypto", importance=5, goal_relevance=5),
+        ]
+    )
+    assert make_tutor(FakeLLM([reply])).score_concepts(graph, "stocks") == {"shares": (5, 0)}

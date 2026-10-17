@@ -25,6 +25,8 @@ from app.tutor.schemas import (
     AssessmentTurn,
     CheckQuestion,
     CheckTurn,
+    ConceptScore,
+    ConceptScores,
     Discussion,
     GeneratedConcept,
     GeneratedCurriculum,
@@ -40,18 +42,21 @@ _CONCEPT_CHECKED = re.compile(
 _CURRENT_LESSON = re.compile(r"in a lesson on this concept \(id: ([a-z0-9_]+)\)")
 _CATALOG_ID = re.compile(r"^- ([a-z0-9_]+): ", re.MULTILINE)
 
+# (id, title, area, prerequisites, importance, goal relevance)
 _CURRICULUM = [
-    ("foundations", "What {topic} is", "Core", []),
-    ("key_terms", "Key terms in {topic}", "Core", ["foundations"]),
-    ("growth_basics", "How {topic} creates growth", "Growth", ["key_terms"]),
-    ("risk_basics", "The risks in {topic}", "Risk", ["key_terms"]),
-    ("growth_advanced", "Advanced growth ideas", "Growth", ["growth_basics"]),
-    ("risk_advanced", "Managing risk", "Risk", ["risk_basics"]),
+    ("foundations", "What {topic} is", "Core", [], 5, 3),
+    ("key_terms", "Key terms in {topic}", "Core", ["foundations"], 5, 3),
+    ("growth_basics", "How {topic} creates growth", "Growth", ["key_terms"], 4, 3),
+    ("risk_basics", "The risks in {topic}", "Risk", ["key_terms"], 3, 2),
+    ("growth_advanced", "Advanced growth ideas", "Growth", ["growth_basics"], 2, 2),
+    ("risk_advanced", "Managing risk", "Risk", ["risk_basics"], 4, 5),
     (
         "putting_it_together",
         "Putting {topic} together",
         "Core",
         ["growth_advanced", "risk_advanced"],
+        5,
+        4,
     ),
 ]
 
@@ -79,6 +84,13 @@ class FakeTutorLLM:
             return CheckQuestion(question=f"In your own words, what is {_checked_title(prompt)}?")
         if output_type is CheckTurn:
             return _check_turn(prompt, inputs)
+        if output_type is ConceptScores:
+            return ConceptScores(
+                scores=[
+                    ConceptScore(id=cid, importance=imp, goal_relevance=goal)
+                    for cid, *_rest, imp, goal in _CURRICULUM
+                ]
+            )
         if output_type is ResourceSuggestions:
             return ResourceSuggestions(
                 practice_ideas=["(Fake) Try spotting this idea in the news today."],
@@ -149,8 +161,10 @@ def _curriculum(topic: str) -> GeneratedCurriculum:
                 summary=f"(Fake) A one-sentence summary of {title.format(topic=topic).lower()}.",
                 why_it_matters="(Fake) This unlocks the next ideas on your map.",
                 prerequisites=prereqs,
+                importance=importance,
+                goal_relevance=goal,
             )
-            for cid, title, area, prereqs in _CURRICULUM
+            for cid, title, area, prereqs, importance, goal in _CURRICULUM
         ]
     )
 

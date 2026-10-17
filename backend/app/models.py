@@ -71,6 +71,10 @@ class ConceptRow(Base):
     position: Mapped[int]  # teaching order (stream order while generating)
     title: Mapped[str] = mapped_column(Text)
     area: Mapped[str] = mapped_column(String(100), default="Core")
+    # Map-level scores (TECH_SPEC D24); null for maps made before scores existed, until the
+    # one-time backfill fills them in.
+    importance: Mapped[int | None]
+    goal_relevance: Mapped[int | None]
     summary: Mapped[str] = mapped_column(Text)
     why_it_matters: Mapped[str] = mapped_column(Text)
     prerequisites: Mapped[list[str]] = mapped_column(JSONB)
@@ -90,6 +94,7 @@ class ConceptStateRow(Base):
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_interval_seconds: Mapped[float | None]
     next_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    priority_adjustment: Mapped[float] = mapped_column(Float, default=1.0)
 
 
 class LessonRow(Base):

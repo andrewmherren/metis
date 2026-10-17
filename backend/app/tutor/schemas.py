@@ -16,6 +16,12 @@ class GeneratedConcept(BaseModel):
     summary: str = Field(description="One sentence: what this concept is")
     why_it_matters: str = Field(description="One sentence: why a learner would want this")
     prerequisites: list[str] = Field(description="ids of concepts that must be learned first")
+    importance: int = Field(
+        description="1-5: 5 = essential for a well-rounded understanding, 1 = nice-to-know elective"
+    )
+    goal_relevance: int = Field(
+        description="0-5: how directly it serves what the learner asked to learn about"
+    )
 
 
 class GeneratedCurriculum(BaseModel):
@@ -76,3 +82,15 @@ class AssessmentTurn(BaseModel):
     known_concept_ids: list[str] = Field(
         description="If done: ids of concepts they clearly already understand; else empty"
     )
+
+
+class ConceptScore(BaseModel):
+    id: str
+    importance: int = Field(description="1-5: 5 = essential, 1 = nice-to-know elective")
+    goal_relevance: int = Field(description="0-5: how directly it serves the learner's topic")
+
+
+class ConceptScores(BaseModel):
+    """Scores for an existing map that was generated before scores existed."""
+
+    scores: list[ConceptScore]

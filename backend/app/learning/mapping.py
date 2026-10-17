@@ -13,6 +13,8 @@ def concept_from_row(row: ConceptRow) -> Concept:
         summary=row.summary,
         why_it_matters=row.why_it_matters,
         area=row.area,
+        importance=row.importance if row.importance is not None else 3,
+        goal_relevance=row.goal_relevance if row.goal_relevance is not None else 3,
         prerequisites=frozenset(row.prerequisites),
     )
 
@@ -27,6 +29,8 @@ def concept_row(concept: Concept, position: int) -> ConceptRow:
         position=position,
         title=concept.title,
         area=concept.area,
+        importance=concept.importance,
+        goal_relevance=concept.goal_relevance,
         summary=concept.summary,
         why_it_matters=concept.why_it_matters,
         prerequisites=sorted(concept.prerequisites),
@@ -50,6 +54,7 @@ def learner_from_rows(rows: list[ConceptStateRow]) -> LearnerModel:
                 last_seen=row.last_seen,
                 review_interval=timedelta(seconds=interval) if interval is not None else None,
                 next_review=row.next_review,
+                priority_adjustment=row.priority_adjustment,
             ),
         )
     return learner
@@ -64,3 +69,4 @@ def apply_state(row: ConceptStateRow, state: ConceptState) -> None:
         state.review_interval.total_seconds() if state.review_interval is not None else None
     )
     row.next_review = state.next_review
+    row.priority_adjustment = state.priority_adjustment

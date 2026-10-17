@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, status
 
-from app.api.deps import Generator, Service
+from app.api.deps import Generator, Scorer, Service
 from app.api.schemas import (
     ApproveRequest,
     AssessmentOut,
@@ -44,8 +44,13 @@ def create_curriculum(
 
 
 @router.get("/curricula/{curriculum_id}")
-def get_curriculum(curriculum_id: uuid.UUID, service: Service) -> CurriculumOut:
-    return CurriculumOut.of_view(service.get_curriculum(curriculum_id))
+def get_curriculum(
+    curriculum_id: uuid.UUID, service: Service, scorer: Scorer, background: BackgroundTasks
+) -> CurriculumOut:
+    view = service.get_curriculum(curriculum_id)
+    if scorer.needs_scoring(view.curriculum):  # maps made before scores existed
+        background.add_task(scorer.run, curriculum_id)
+    return CurriculumOut.of_view(view)
 
 
 @router.post("/curricula/{curriculum_id}/approve")

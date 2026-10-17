@@ -13,6 +13,7 @@ from app.tutor.schemas import (
     AssessmentTurn,
     CheckQuestion,
     CheckTurn,
+    ConceptScores,
     Discussion,
     GeneratedConcept,
     GeneratedCurriculum,
@@ -218,6 +219,21 @@ class Tutor:
             links=[strategy.to_link(s) for s in suggestions.links if s.title.strip()],
         )
 
+    def score_concepts(self, graph: ConceptGraph, topic: str) -> dict[str, tuple[int, int]]:
+        """Importance and goal relevance for a map made before scores existed."""
+        result = self._llm.generate(
+            system=prompts.TUTOR_SYSTEM,
+            prompt=prompts.scoring_prompt(topic, graph),
+            output_type=ConceptScores,
+            model=self._tutor_model,
+            effort="low",
+        )
+        return {
+            s.id: (_clamp(s.importance, 1, 5), _clamp(s.goal_relevance, 0, 5))
+            for s in result.scores
+            if s.id in graph
+        }
+
     def route_question(self, graph: ConceptGraph, question: str) -> QuestionRouting:
         """Find which concept answers an out-of-order question, plus a one-line answer for now."""
         routing = self._llm.generate(
@@ -273,6 +289,8 @@ def _to_concept(c: GeneratedConcept) -> Concept:
         summary=c.summary.strip(),
         why_it_matters=c.why_it_matters.strip(),
         area=c.area.strip() or "Core",
+        importance=_clamp(c.importance, 1, 5),
+        goal_relevance=_clamp(c.goal_relevance, 0, 5),
         prerequisites=frozenset(p.strip() for p in c.prerequisites),
     )
 
@@ -281,3 +299,7 @@ def _to_graph(curriculum: GeneratedCurriculum) -> ConceptGraph:
     if len(curriculum.concepts) < MIN_CONCEPTS:
         raise GraphError(f"Only {len(curriculum.concepts)} concepts; need at least {MIN_CONCEPTS}")
     return ConceptGraph(_to_concept(c) for c in curriculum.concepts)
+
+
+def _clamp(value: int, low: int, high: int) -> int:
+    return max(low, min(high, int(value)))

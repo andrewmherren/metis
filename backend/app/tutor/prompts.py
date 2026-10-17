@@ -49,7 +49,8 @@ Requirements:
 - Each concept is one teachable idea, small enough for a 150-word lesson.
 - prerequisites lists only the concepts a learner truly needs first (ids from this list). \
 No cycles. Foundations have no prerequisites.
-- List every concept after all of its prerequisites."""
+- List every concept after all of its prerequisites.
+{SCORE_RULES}"""
     if previous_error:
         prompt += f"\n\nYour previous attempt was invalid: {previous_error}\nFix this."
     return prompt
@@ -272,3 +273,23 @@ Give:
 - practice_ideas: 2-3 small, concrete things to try (e.g. look something up, a quick \
 calculation, notice it in daily life), suited to what they know.
 - links: 2-4 places to read or watch more, pitched at a beginner. {links}"""
+
+
+SCORE_RULES = """\
+- importance (1-5): how essential it is for a well-rounded understanding of the subject; \
+like required courses (5) versus electives (1).
+- goal_relevance (0-5): how directly it serves what the learner asked about, as worded in \
+the topic (5 = answers it directly, 0 = unrelated to their goal)."""
+
+
+def scoring_prompt(topic: str, concepts: Iterable[Concept]) -> str:
+    catalog = "\n".join(f"- {c.id} ({c.area}): {c.title}: {c.summary}" for c in concepts)
+    return f"""\
+A learner asked to learn about:
+{_learner_input(topic)}
+
+Score every concept in their curriculum (id (branch): title: summary):
+{catalog}
+
+For each concept id:
+{SCORE_RULES}"""

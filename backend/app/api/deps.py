@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import SessionLocal, get_session
-from app.learning import CurriculumGenerator, LearningService, SessionFactory
+from app.learning import CurriculumGenerator, CurriculumScorer, LearningService, SessionFactory
 from app.tutor import Tutor
 from app.tutor.factory import build_tutor
 
@@ -49,5 +49,13 @@ def get_generator(
     return CurriculumGenerator(session_factory, tutor)
 
 
+def get_scorer(
+    session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    tutor: Annotated[Tutor, Depends(get_tutor)],
+) -> CurriculumScorer:
+    return CurriculumScorer(session_factory, tutor)
+
+
 Service = Annotated[LearningService, Depends(get_service)]
+Scorer = Annotated[CurriculumScorer, Depends(get_scorer)]
 Generator = Annotated[CurriculumGenerator, Depends(get_generator)]

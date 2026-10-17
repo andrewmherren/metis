@@ -1035,3 +1035,44 @@ def _clean(text: str, field: str, max_length: int, allow_empty: bool = False) ->
     if len(text) > max_length:
         raise InvalidInput(f"{field} must be at most {max_length} characters")
     return text
+
+
+class CurriculumScorer:
+    """One-time scoring for maps made before importance/goal scores existed (TECH_SPEC D24).
+    Runs in the background; a map is scored at most once at a time."""
+
+    _running: set[uuid.UUID] = set()
+
+    def __init__(self, session_factory: SessionFactory, tutor: Tutor) -> None:
+        self._session_factory = session_factory
+        self._tutor = tutor
+
+    @staticmethod
+    def needs_scoring(curriculum: CurriculumRow) -> bool:
+        return curriculum.status in ("draft", "active") and any(
+            row.importance is None for row in curriculum.concepts
+        )
+
+    def run(self, curriculum_id: uuid.UUID) -> None:
+        if curriculum_id in self._running:
+            return
+        self._running.add(curriculum_id)
+        try:
+            with bind(curriculum_id=curriculum_id), self._session_factory() as session:
+                curriculum = session.get(CurriculumRow, curriculum_id)
+                if curriculum is None or not self.needs_scoring(curriculum):
+                    return
+                try:
+                    scores = self._tutor.score_concepts(
+                        graph_from_rows(curriculum), curriculum.topic
+                    )
+                except LLMError:
+                    return  # unscored maps still work; try again next time
+                for row in curriculum.concepts:
+                    row.importance, row.goal_relevance = scores.get(row.key, (3, 3))
+                session.commit()
+                audit.record(
+                    audit.Kind.GENERATION, f"Scored {len(scores)} concepts on an older map"
+                )
+        finally:
+            self._running.discard(curriculum_id)

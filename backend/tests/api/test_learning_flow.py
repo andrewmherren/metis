@@ -538,3 +538,24 @@ def test_lesson_resources_are_generated_once_and_follow_the_link_setting(client,
         "kind": "direct",
     }
     assert curriculum(client, cid)["resource_links"] == "model"
+
+
+# --- concept scores (TECH_SPEC D24) ---
+
+
+def test_older_maps_are_scored_once_in_the_background(client, session):
+    import uuid
+
+    from app.models import ConceptRow
+
+    cid = start(client)
+    rows = session.query(ConceptRow).filter_by(curriculum_id=uuid.UUID(cid)).all()
+    assert {r.key: r.importance for r in rows}["foundations"] == 5  # from generation
+    for row in rows:  # pretend it predates scores
+        row.importance = row.goal_relevance = None
+    session.flush()
+
+    curriculum(client, cid)  # opening the map triggers the one-time scoring
+    session.expire_all()
+    rescored = session.query(ConceptRow).filter_by(curriculum_id=uuid.UUID(cid)).all()
+    assert {r.key: (r.importance, r.goal_relevance) for r in rescored}["risk_advanced"] == (4, 5)
