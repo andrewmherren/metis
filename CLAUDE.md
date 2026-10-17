@@ -25,7 +25,7 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 
 ## Working style (required for any agent that talks with Drew)
 
-Follow [WORKING_STYLE.md](WORKING_STYLE.md): short replies, the `NextSteps/` task files, and `NextSteps/project_view.md`. Subagents that never talk with Drew can skip it.
+Follow [WORKING_STYLE.md](WORKING_STYLE.md): short Done/Next replies in bullets, the `NextSteps/` task files, and `NextSteps/project_view.md`. Subagents that never talk with Drew can skip it.
 
 ## Development rules
 

@@ -6,7 +6,10 @@ How I (Drew) want to be worked with. This file is project-agnostic and reused ac
 
 ## Communication
 
-- Chat replies: **one short paragraph max.** I'll ask for more when I need it.
+- Chat replies are short and easy to scan, never one dense paragraph. Use this format:
+  - **Done:** bullet points of the main things done, high level, with links to the files involved.
+  - **Next:** 1–3 sentences or bullets.
+- I'll ask for more detail when I need it.
 - Don't repeat instructions in chat. Put them in a NextSteps file and link to it.
 - Be concise in files too: bullets or numbered steps, not essays.
 
@@ -21,5 +24,5 @@ How I (Drew) want to be worked with. This file is project-agnostic and reused ac
 ## Project view
 
 - Maintain `NextSteps/project_view.md`: a high-level list of the whole project's steps in order, one line each.
-- Tag the finished steps `(complete)` and the current step `(in progress)`. Leave future steps untagged.
+- Put the tag at the **start** of the line: `(complete)` on finished steps, `(in progress)` on the current step. Leave future steps untagged.
 - Update it whenever a step starts or finishes, or when the plan changes. Never delete this file; it's the only one I don't remove.

@@ -1,0 +1,55 @@
+# Local development stack. All tooling runs in these containers; nothing is installed on the host.
+# Usage: docker compose up -d   → frontend http://localhost:5173, API http://localhost:8000/api/health
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      # Local-only dev credentials; not used in any deployed environment.
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_NAME: ${APP_NAME:?Set APP_NAME in .env}
+      DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+      WATCHFILES_FORCE_POLLING: "true" # file events don't cross Windows bind mounts
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    command: npm run dev -- --host 0.0.0.0
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+      VITE_APP_NAME: ${APP_NAME:?Set APP_NAME in .env} # Vite only exposes VITE_* vars to the browser
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules # keep the image's node_modules, not the host's (empty) folder
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

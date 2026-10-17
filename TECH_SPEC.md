@@ -61,9 +61,12 @@ Infrastructure as code with Terraform in a top-level `terraform/` directory. **N
 
 ### D5. Local development runs entirely in Docker: **Decided** (2026-10-17)
 Nothing gets installed on the host except Docker. All commands (run, test, lint, migrations, package installs) run through `docker compose`.
-- **Proposed layout:** `docker-compose.yml` with `backend` (FastAPI with hot reload), `frontend` (Vite dev server), `db` (Postgres) services, and source mounted as volumes.
+- **Implemented (2026-10-17):** `docker-compose.yml` has three services: `db` (postgres:17), `backend` (uv on Python 3.12, uvicorn with reload) and `frontend` (node:22, Vite dev server that proxies `/api` to the backend). Source is bind-mounted.
+- The Python venv lives at `/opt/venv` and `node_modules` stays in the image, so the source mounts don't hide them.
+- Hot reload uses file polling, because file-change events don't cross Windows bind mounts.
+- Lockfiles (`uv.lock`, `package-lock.json`) are generated inside the containers and committed.
 
-### D6. Database: Postgres from Stage 1: **Proposed** (2026-10-17)
+### D6. Database: Postgres from Stage 1: **Decided** (2026-10-17)
 The original plan said SQLite for Stage 1. Since Docker makes Postgres free locally, start with it to avoid a migration before Stage 2 and to match production.
 - **Proposed tooling:** SQLAlchemy 2.x + Alembic migrations.
 
