@@ -17,6 +17,11 @@ How I (Drew) want software built. This file is project-agnostic and reused acros
 - **Dev notes.** In development, include a way to flag odd behavior the moment it happens: a button that captures a short note with a snapshot of the current state and a timestamp.
 - **Detail levels and retention are configuration.** Record everything in development. Default to a reduced level that keeps decisions but not user-entered text or other sensitive content, so production is safe by default. Expire old records after a configurable retention period. Recording must never break the feature it observes.
 - Each project's CLAUDE.md says which variant it uses and how an agent reads it.
+- **Acting on dev notes:** if a note is ambiguous (unclear intent, or several reasonable ways to address it), don't act on it yet. Ask the user the clarifying questions first, with options and a recommendation, and act only on the notes that are clear.
+
+## Version control
+
+- **Small, reviewable commits.** Organize work into small commits that each make one specific change and that a human can review and understand on their own. Don't bundle unrelated fixes or refactors together. Each commit message says what changed and why.
 
 ## Environment
 
