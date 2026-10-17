@@ -246,6 +246,13 @@ From dev notes #66 and #68 and Drew's answers.
   - Map nodes are sized by personal priority.
 - **Proposed next (awaiting Drew's OK):** continuous reassessment after each lesson, so placement and nudges adapt even without the initial assessment.
 
+### D25. "Up next" previews and a waiting check question: **Decided** (2026-10-17)
+From dev notes #203, #212 and #218.
+- **Up next is a preview, not a decision.** The engine's `peek_after` runs the picker as if the learner had just left the lesson: the concept cleared, any focus on it ended, and the lesson counted toward verification. It changes nothing. The real pick still happens when the learner leaves, so a preview can't lock in a stale choice. The map rings the previewed idea, and hovering "Next lesson" points at it.
+- **Shortest path to your goal** (`lessons_to_goal`): the nearest goal-relevant concept (goal relevance ≥ 4) not yet covered, plus its uncovered prerequisites. This is the same definition of "goal" as the route tag.
+- **The waiting question:** while the learner asks questions, an unanswered check question is set aside. In the UI it becomes a pill in the corner; in the tutor's prompt it moves after the conversation, with "don't answer it for them". The questions they ask then follow on from the tutor's last reply. Display order is derived from the stored messages, so nothing is reordered in the database.
+- **Theme:** Match my device / Light / Dark is a per-browser preference in `localStorage`, applied as `<html data-theme>`.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
