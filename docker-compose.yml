@@ -27,6 +27,8 @@ services:
         required: false
     environment:
       APP_NAME: ${APP_NAME:?Set APP_NAME in .env}
+      # A shell variable wins over .env, e.g. `LLM_PROVIDER=fake docker compose up -d backend`
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
       WATCHFILES_FORCE_POLLING: "true" # file events don't cross Windows bind mounts
     ports:

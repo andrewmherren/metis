@@ -114,6 +114,19 @@ LLM knowledge goes stale, which matters most for fast-moving topics, so curricul
   - Sources are stored alongside concepts.
 - **Provider note:** research needs a web-search-capable model or a separate search API. The `StructuredLLM` interface may gain a research method, or research may be its own interface. To be decided when it's built.
 
+### D16. Stage 1 app architecture: **Decided** (2026-10-17)
+- **Layers:** routes (`app/api`) → `LearningService` (`app/learning`) → engine (pure logic) and tutor (LLM tasks) → SQLAlchemy models. The service rebuilds engine objects from rows on each request, so the engine never sees the database.
+- **Persistence:**
+  - Tables: curricula (draft → active after map approval), concepts keyed by a stable `key` (ready for D15 versioning), per-concept learner state, lessons (with answer and grade) and parked questions.
+  - Alembic migrations run on backend start.
+  - Single-user: learner state hangs off the curriculum. Stage 2 adds a user id.
+- **Lessons are persisted and resumable:** a page reload returns the same unanswered lesson instead of paying for a new one.
+- **Parked questions:** stored as rows and released into the lesson for their concept. This replaces the in-memory `ParkingLot` engine class, because parking is storage, not curriculum logic.
+- **`LLM_PROVIDER=fake`:** canned, deterministic tutor responses (built in `app/tutor`, since it knows the tutor's schemas). Used for UI development, the API flow tests, and future e2e tests, with no model or cost.
+- **API errors:** domain errors map to 404/409/422. LLM failures map to 502 with a friendly message, and the detail is logged server-side. Config errors map to 503 with the setting to fix.
+- **Frontend:** React Router, a typed fetch client, and plain CSS with light and dark themes. The concept map is shown as an ordered list for now (sidebar during lessons); a visual graph (React Flow) is deferred.
+- **Not in Stage 1 yet:** the placement diagnostic, map editing (only approve or discard), and streaming lesson text.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

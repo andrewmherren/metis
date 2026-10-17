@@ -1,28 +1,23 @@
-import { useEffect, useState } from "react";
+import { Link, Route, Routes } from "react-router";
 
-type Health = { status: string; database: string };
+import CurriculumPage from "./pages/CurriculumPage";
+import HomePage from "./pages/HomePage";
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => res.json() as Promise<Health>)
-      .then(setHealth)
-      .catch((err: Error) => setError(err.message));
-  }, []);
-
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
-      <h1>{import.meta.env.VITE_APP_NAME}</h1>
-      {error && <p>API unreachable: {error}</p>}
-      {!error && !health && <p>Checking API…</p>}
-      {health && (
-        <p>
-          API: {health.status} · Database: {health.database}
-        </p>
-      )}
-    </main>
+    <div className="app">
+      <header className="app-header">
+        <Link to="/" className="brand">
+          {import.meta.env.VITE_APP_NAME}
+        </Link>
+      </header>
+      <main className="app-main">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/learn/:id" element={<CurriculumPage />} />
+          <Route path="*" element={<p>Page not found.</p>} />
+        </Routes>
+      </main>
+    </div>
   );
 }
