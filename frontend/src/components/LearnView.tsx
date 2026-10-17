@@ -232,18 +232,17 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
               </>
             )}
 
-            {!QUICK_CHECKS.includes(lessonPhase.lesson.reason) && (
-              <Confidence
-                lesson={lessonPhase.lesson}
-                onAdvance={() => advance(lessonPhase.lesson.id)}
-                onMoveOn={() => moveOn(lessonPhase.lesson.concept_key)}
-              />
-            )}
-
             <LessonChat
               key={lessonPhase.lesson.id}
               lesson={lessonPhase.lesson}
-              allowAsk={!QUICK_CHECKS.includes(lessonPhase.lesson.reason)}
+              controls={
+                QUICK_CHECKS.includes(lessonPhase.lesson.reason)
+                  ? undefined
+                  : {
+                      onAdvance: () => advance(lessonPhase.lesson.id),
+                      onMoveOn: () => moveOn(lessonPhase.lesson.concept_key),
+                    }
+              }
               onReply={(result) => {
                 setPhase({ ...lessonPhase, lesson: result.lesson, result });
                 if (result.round_done) onProgress();
@@ -264,47 +263,6 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           <AskQuestion curriculumId={curriculum.id} />
         )}
       </div>
-    </div>
-  );
-}
-
-/** The tutor's confidence in this lesson, and the way forward once it's high enough. */
-function Confidence({
-  lesson,
-  onAdvance,
-  onMoveOn,
-}: {
-  lesson: Lesson;
-  onAdvance: () => void;
-  onMoveOn: () => void;
-}) {
-  const percent = Math.round(lesson.confidence * 100);
-  const answered = lesson.messages.some((m) => m.role === "learner" && m.mode === "answer");
-  return (
-    <div className="confidence">
-      <div className="confidence-row">
-        <span className="small">
-          Tutor's confidence: <strong>{percent}%</strong>
-        </span>
-        <span className="meter wide" aria-label={`Confidence ${percent}%`}>
-          <span style={{ width: `${percent}%` }} />
-        </span>
-      </div>
-      <div className="actions">
-        <button onClick={onAdvance} disabled={!lesson.can_advance}>
-          Next lesson →
-        </button>
-        {!lesson.can_advance && answered && (
-          <button className="link" onClick={onMoveOn}>
-            Move on anyway
-          </button>
-        )}
-      </div>
-      <p className="muted small">
-        {lesson.can_advance
-          ? "You've got this one. Move on whenever you're ready, or keep practicing and asking."
-          : "Answer the tutor's questions until it's confident you've got it. Ask anything along the way."}
-      </p>
     </div>
   );
 }

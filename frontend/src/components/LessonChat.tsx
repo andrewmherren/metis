@@ -2,9 +2,15 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { api, type ChatMode, type Lesson, type ReplyResult } from "../api";
 
+interface LessonControls {
+  onAdvance: () => void;
+  onMoveOn: () => void;
+}
+
 interface Props {
   lesson: Lesson;
-  allowAsk: boolean; // lessons allow questions; quick checks are answer-only
+  // Lessons get the Answer/Ask switch and the progress controls; quick checks are answer-only.
+  controls?: LessonControls;
   onReply: (result: ReplyResult) => void;
 }
 
@@ -14,7 +20,7 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
 };
 
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
-export default function LessonChat({ lesson, allowAsk, onReply }: Props) {
+export default function LessonChat({ lesson, controls, onReply }: Props) {
   const [mode, setMode] = useState<ChatMode>("answer");
   const [messages, setMessages] = useState(lesson.messages);
   const [draft, setDraft] = useState("");
@@ -68,27 +74,8 @@ export default function LessonChat({ lesson, allowAsk, onReply }: Props) {
 
       {!lesson.finished && (
         <form onSubmit={send} className="chat-form">
-          {allowAsk && (
-            <div className="mode-switch" role="tablist" aria-label="Chat mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "answer"}
-                className={mode === "answer" ? "active" : ""}
-                onClick={() => setMode("answer")}
-              >
-                Answer
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "ask"}
-                className={mode === "ask" ? "active" : ""}
-                onClick={() => setMode("ask")}
-              >
-                Ask a question
-              </button>
-            </div>
+          {controls && (
+            <LessonBar lesson={lesson} mode={mode} onMode={setMode} controls={controls} />
           )}
           <textarea
             ref={inputRef}
@@ -111,6 +98,75 @@ export default function LessonChat({ lesson, allowAsk, onReply }: Props) {
         </form>
       )}
       {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** One outlined bar: understanding progress on top; mode switch and the way forward below. */
+function LessonBar({
+  lesson,
+  mode,
+  onMode,
+  controls,
+}: {
+  lesson: Lesson;
+  mode: ChatMode;
+  onMode: (mode: ChatMode) => void;
+  controls: LessonControls;
+}) {
+  const percent = Math.round(lesson.confidence * 100);
+  const answered = lesson.messages.some((m) => m.role === "learner" && m.mode === "answer");
+  return (
+    <div className="lesson-bar">
+      <div className="confidence-row">
+        <span className="small">
+          Tutor's confidence: <strong>{percent}%</strong>
+        </span>
+        <span className="meter wide" aria-label={`Confidence ${percent}%`}>
+          <span style={{ width: `${percent}%` }} />
+        </span>
+      </div>
+      <div className="lesson-bar-row">
+        <div className="mode-switch" role="tablist" aria-label="Chat mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "answer"}
+            className={mode === "answer" ? "active" : ""}
+            onClick={() => onMode("answer")}
+          >
+            Answer
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "ask"}
+            className={mode === "ask" ? "active" : ""}
+            onClick={() => onMode("ask")}
+          >
+            Ask a question
+          </button>
+        </div>
+        <span className="lesson-bar-spacer" />
+        {!lesson.can_advance && answered && (
+          <button type="button" className="link small" onClick={controls.onMoveOn}>
+            Move on anyway
+          </button>
+        )}
+        <button
+          type="button"
+          className="advance"
+          onClick={controls.onAdvance}
+          disabled={!lesson.can_advance}
+          // Shades from grey to the accent color as confidence grows.
+          style={{
+            background: `color-mix(in srgb, var(--accent) ${percent}%, var(--node-locked))`,
+          }}
+          title={lesson.can_advance ? "On to the next lesson" : "Unlocks at 100%"}
+        >
+          Next lesson →
+        </button>
+      </div>
     </div>
   );
 }

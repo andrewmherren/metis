@@ -601,3 +601,34 @@ button.link {
 .why {
   margin-top: -0.25rem;
 }
+
+.lesson-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.lesson-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.lesson-bar-spacer {
+  flex: 1;
+}
+
+button.advance {
+  color: #fff;
+  transition: background 0.4s ease;
+}
+
+button.advance:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
