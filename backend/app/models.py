@@ -201,3 +201,29 @@ class AssessmentRow(Base):
     level: Mapped[str | None] = mapped_column(Text)  # e.g. "Comfortable with the basics"
     summary: Mapped[str | None] = mapped_column(Text)  # where they'll start, and why
     placed: Mapped[list[str]] = mapped_column(JSONB, default=list)  # concepts judged known
+
+
+class StudyEventRow(Base):
+    """One learner message in a session, for the learning gauge (TECH_SPEC D26).
+
+    Kept apart from the audit trail: the gauge is a product feature and needs history that
+    outlives audit retention. The reading at the time is stored so zones can later be
+    checked against retention (`python -m app.learning.load_report`).
+    """
+
+    __tablename__ = "study_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    curriculum_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("curricula.id", ondelete="CASCADE"), index=True
+    )
+    lesson_id: Mapped[uuid.UUID | None]
+    concept_key: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(16))  # "answer" or "ask"
+    reason: Mapped[str] = mapped_column(String(16))  # the session's engine.Reason
+    mastered_before: Mapped[bool]  # the concept was already passed
+    score: Mapped[float | None]  # set when a check round was graded
+    latency_ms: Mapped[int | None]  # question shown → first keystroke (visible time)
+    load: Mapped[float | None]  # the gauge just before this message
+    zone: Mapped[str | None] = mapped_column(String(8))

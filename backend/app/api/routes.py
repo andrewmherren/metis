@@ -13,6 +13,7 @@ from app.api.schemas import (
     CreateCurriculumRequest,
     CurriculumOut,
     CurriculumSummary,
+    LoadOut,
     NextOut,
     QuestionOut,
     QuestionRequest,
@@ -96,7 +97,13 @@ def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service)
 
 @router.post("/lessons/{lesson_id}/reply")
 def reply(lesson_id: uuid.UUID, body: ReplyRequest, service: Service) -> ReplyOut:
-    return ReplyOut.of(service.reply(lesson_id, body.message, body.mode))
+    return ReplyOut.of(service.reply(lesson_id, body.message, body.mode, body.latency_ms))
+
+
+@router.get("/load")
+def load(service: Service) -> LoadOut:
+    """The learning gauge, across all maps: how close the learner is to diminishing returns."""
+    return LoadOut.of(service.load_reading())
 
 
 @router.get("/lessons/{lesson_id}/resources")

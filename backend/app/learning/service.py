@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal, get_args
 
 from sqlalchemy import func, select, update
@@ -25,20 +25,26 @@ from app.engine import (
     ConceptGraph,
     GraphError,
     LearnerModel,
+    LoadGauge,
+    LoadReading,
     NextStep,
     PathContext,
     PickerState,
     Reason,
     Standing,
+    StudyEvent,
+    Zone,
     apply_probe,
     branch_policy,
     lessons_to_goal,
+    load_gauge,
     peek_after,
     pick_next_concept,
     place,
     priorities,
     probe_strategy,
     recommended_lessons_to_goal,
+    retrieval_policy,
     suggest,
     verification_cadence,
 )
@@ -58,6 +64,7 @@ from app.models import (
     CurriculumRow,
     LessonRow,
     ParkedQuestionRow,
+    StudyEventRow,
 )
 from app.tutor import Turn, Tutor
 from app.tutor.resources import LessonResources, LinkSource
@@ -68,7 +75,8 @@ ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", 
 
 MAX_TOPIC_LENGTH = 200
 MAX_TEXT_LENGTH = 4000
-CHECK_ONLY = {Reason.REVIEW, Reason.VERIFY, Reason.PROBE}
+CHECK_ONLY = {Reason.REVIEW, Reason.VERIFY, Reason.PROBE, Reason.RETRIEVAL}
+GAUGE_HISTORY = timedelta(days=30)  # enough sessions for the learner's own baseline
 MAX_ASSESSMENT_QUESTIONS = 5  # a brief placement conversation (TECH_SPEC D22)
 PROBE_FOLLOW_UPS = 1  # probes are quick: at most one follow-up question
 
@@ -167,6 +175,8 @@ class LearningService:
         verify_every_n_lessons: int = 3,
         max_follow_ups: int = 2,
         max_probes: int = 4,
+        retrieve_every_n_lessons: int = 4,
+        gauge: LoadGauge | None = None,
     ):
         self._session = session
         self._tutor = tutor
@@ -174,6 +184,8 @@ class LearningService:
         self._cadence = verification_cadence(verify_every_n_lessons)
         self._max_follow_ups = max_follow_ups
         self._probes = probe_strategy(max_probes)
+        self._retrieval = retrieval_policy(retrieve_every_n_lessons)
+        self._gauge = gauge or load_gauge()
 
     # --- curricula ---
 
@@ -257,6 +269,7 @@ class LearningService:
             branch_policy(curriculum.branch_mode),
             self._cadence,
             self._probes,
+            self._retrieval,
         )
         if step is None:
             _audit_decision("Nothing left to teach", curriculum, state, learner)
@@ -276,7 +289,9 @@ class LearningService:
                 suggested=suggestion.concept_id,
                 reason=suggestion.reason,
             )
-        lesson = self._open_session(curriculum, graph, learner, step, _why(step, curriculum, graph))
+        lesson = self._open_session(
+            curriculum, graph, learner, step, _why(step, curriculum, graph, state.load_zone)
+        )
         _audit_decision(
             f"Next: {step.concept_id} ({step.reason.value})",
             curriculum,
@@ -347,9 +362,29 @@ class LearningService:
         self._session.commit()
         return self.get_curriculum(curriculum_id)
 
+    # --- the learning gauge (TECH_SPEC D26) ---
+
+    def load_reading(self) -> LoadReading:
+        """How close the learner is to diminishing returns, across all their maps."""
+        now = self._clock()
+        rows = self._session.scalars(
+            select(StudyEventRow).where(StudyEventRow.occurred_at > now - GAUGE_HISTORY)
+        )
+        events = [
+            StudyEvent(r.occurred_at, r.kind, r.mastered_before, r.score, r.latency_ms)
+            for r in rows
+        ]
+        return self._gauge.read(events, now)
+
     # --- the lesson conversation ---
 
-    def reply(self, lesson_id: uuid.UUID, message: str, mode: str = "answer") -> ReplyResult:
+    def reply(
+        self,
+        lesson_id: uuid.UUID,
+        message: str,
+        mode: str = "answer",
+        latency_ms: int | None = None,
+    ) -> ReplyResult:
         """The learner's message in a session: an answer to the check, or their own question.
 
         Lessons (new/continue) are ongoing: each answered round updates the tutor's confidence
@@ -368,12 +403,29 @@ class LearningService:
         curriculum = self._curriculum(lesson.curriculum_id)
         graph = graph_from_rows(curriculum)
         learner = self._learner(curriculum.id)
+        event = StudyEventRow(
+            curriculum_id=curriculum.id,
+            lesson_id=lesson.id,
+            concept_key=lesson.concept_key,
+            kind=mode,
+            reason=lesson.reason,
+            mastered_before=learner.standing(lesson.concept_key) is Standing.PASSED,
+            latency_ms=latency_ms if mode == "answer" else None,
+        )
+        reading = self.load_reading()  # before this message, for the validation report
+        event.load, event.zone = reading.load, reading.zone.value
         if mode == "ask":
             question = _clean(message, "Question", MAX_TEXT_LENGTH)
             self._discuss(curriculum, graph, learner, lesson, question)
-            return self._reply_result(lesson, learner, graph, round_done=False)
-        answer = _clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
-        return self._answer(curriculum, graph, learner, lesson, answer)
+            result = self._reply_result(lesson, learner, graph, round_done=False)
+        else:
+            answer = _clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
+            result = self._answer(curriculum, graph, learner, lesson, answer)
+        event.occurred_at = self._clock()
+        event.score = lesson.score if result.round_done else None
+        self._session.add(event)
+        self._session.commit()
+        return result
 
     def advance(self, lesson_id: uuid.UUID) -> NextResult:
         """Leave a lesson the tutor is confident about, and go on to what's next."""
@@ -551,6 +603,7 @@ class LearningService:
             branch_policy(curriculum.branch_mode),
             self._cadence,
             self._probes,
+            self._retrieval,
         )
         if step is None:
             return UpNext("done")
@@ -795,6 +848,8 @@ class LearningService:
         if reason is Reason.PROBE:
             known = apply_probe(graph, learner, key, score, now)
             curriculum.probe_results = {**curriculum.probe_results, key: known}
+        elif reason is Reason.RETRIEVAL:
+            learner.record_retrieval(key, score, now)
         elif reason in CHECK_ONLY:
             learner.record_check(key, score, now)
         else:
@@ -808,15 +863,18 @@ class LearningService:
             LessonRow.curriculum_id == curriculum.id, LessonRow.finished_at.is_not(None)
         )
         last = self._session.scalar(finished.order_by(LessonRow.finished_at.desc()).limit(1))
-        last_verify = self._session.scalar(
-            select(func.max(LessonRow.finished_at)).where(
-                LessonRow.curriculum_id == curriculum.id,
-                LessonRow.reason == Reason.VERIFY.value,
+
+        def finished_since_last(reason: Reason) -> int:
+            last_of_kind = self._session.scalar(
+                select(func.max(LessonRow.finished_at)).where(
+                    LessonRow.curriculum_id == curriculum.id, LessonRow.reason == reason.value
+                )
             )
-        )
-        if last_verify is not None:
-            finished = finished.where(LessonRow.finished_at > last_verify)
-        since = self._session.scalar(select(func.count()).select_from(finished.subquery()))
+            since = finished
+            if last_of_kind is not None:
+                since = since.where(LessonRow.finished_at > last_of_kind)
+            return self._session.scalar(select(func.count()).select_from(since.subquery())) or 0
+
         return PickerState(
             focus_concept=curriculum.focus_concept,
             probe_results=curriculum.probe_results,
@@ -824,7 +882,9 @@ class LearningService:
                 focus_area=curriculum.focus_area,
                 last_concept=last.concept_key if last else None,
             ),
-            lessons_since_verification=since or 0,
+            lessons_since_verification=finished_since_last(Reason.VERIFY),
+            lessons_since_retrieval=finished_since_last(Reason.RETRIEVAL),
+            load_zone=self.load_reading().zone,
         )
 
     def _concept_views(self, graph: ConceptGraph, learner: LearnerModel) -> list[ConceptView]:
@@ -1005,6 +1065,8 @@ def _audit_decision(
             "last_concept": state.path.last_concept,
             "probe_results": dict(state.probe_results),
             "lessons_since_verification": state.lessons_since_verification,
+            "lessons_since_retrieval": state.lessons_since_retrieval,
+            "load_zone": state.load_zone.value,
             "standings": {k: sorted(v) for k, v in standings.items()},
         },
     )
@@ -1072,7 +1134,9 @@ def _msg(role: str, text: str, mode: str = "answer") -> dict[str, str]:
     return {"role": role, "text": text, "mode": mode}
 
 
-def _why(step: NextStep, curriculum: CurriculumRow, graph: ConceptGraph) -> str:
+def _why(
+    step: NextStep, curriculum: CurriculumRow, graph: ConceptGraph, zone: Zone = Zone.GREEN
+) -> str:
     """Why this session, in the learner's words (shown above the lesson)."""
     concept = graph[step.concept_id]
     match step.reason:
@@ -1088,6 +1152,12 @@ def _why(step: NextStep, curriculum: CurriculumRow, graph: ConceptGraph) -> str:
             return "You skipped past this earlier: a quick check that it's solid."
         case Reason.PROBE:
             return "Checking what you already know, so the lesson starts at the right level."
+        case Reason.RETRIEVAL if zone is not Zone.GREEN:
+            return "A quick refresher on something you know, to reset your focus."
+        case Reason.RETRIEVAL:
+            return (
+                "A quick refresher on something you learned earlier: recalling it helps it stick."
+            )
     return ""
 
 

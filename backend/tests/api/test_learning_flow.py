@@ -608,3 +608,49 @@ def test_branch_choices_come_with_tags_and_a_suggested_path(client):
     assert step["suggested"] == "growth_basics"
     assert "most important idea still ahead" in step["suggestion_reason"]
     assert all(0 <= o["priority"] <= 100 for o in step["options"])
+
+
+# --- the learning gauge and retrieval checks (TECH_SPEC D26) ---
+
+
+def test_answers_are_recorded_for_the_learning_gauge(client, session):
+    from app.models import StudyEventRow
+
+    assert client.get("/api/load").json() == {
+        "load": 0.0,
+        "zone": "green",
+        "reason": "Fresh and ready",
+        "session_minutes": 0.0,
+        "today_minutes": 0.0,
+        "daily_low": False,
+    }
+    cid = start(client)
+    current = lesson(client, cid)
+    client.post(f"/api/lessons/{current['id']}/reply", json={"message": GOOD, "latency_ms": 4200})
+    reply(client, current["id"], "What's a share?", mode="ask")
+
+    events = session.query(StudyEventRow).order_by(StudyEventRow.id).all()
+    assert [(e.kind, e.score, e.latency_ms, e.zone) for e in events] == [
+        ("answer", 0.9, 4200, "green"),
+        ("ask", None, None, "green"),
+    ]
+    assert client.get("/api/load").json()["session_minutes"] > 0
+
+    client.delete(f"/api/curricula/{cid}")
+    assert session.query(StudyEventRow).count() == 0  # the learner's data goes with the map
+
+
+def test_a_retrieval_check_is_woven_in_after_a_few_lessons(client):
+    cid = start(client)
+    pass_concept(client, cid, "foundations")
+    pass_concept(client, cid, "key_terms")
+    client.post(f"/api/curricula/{cid}/choose", json={"concept_key": "growth_basics"})
+    pass_concept(client, cid, "growth_basics")
+    pass_concept(client, cid, "growth_advanced")
+
+    check = lesson(client, cid)
+    assert (check["concept_key"], check["reason"]) == ("foundations", "retrieval")
+    assert check["up_next"] is None  # a quick check, not a lesson
+    result = reply(client, check["id"], WEAK)
+    assert result["lesson"]["finished"]
+    assert statuses(client, cid)["foundations"] == "passed"  # a miss never undoes a pass

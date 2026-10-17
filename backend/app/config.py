@@ -5,6 +5,7 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 
 from app.audit.redaction import AuditLevel
+from app.engine.load import GaugeName
 
 # "fake" returns canned responses with no model (UI development and e2e tests).
 LLMProvider = Literal["anthropic", "openai", "ollama", "fake"]
@@ -41,6 +42,11 @@ class Settings(BaseSettings):
     verify_every_n_lessons: int = 3  # VerificationCadence
     max_check_follow_ups: int = 2  # follow-up questions in a knowledge-check conversation
     max_probes: int = 4  # prerequisite questions before teaching a learner-chosen concept
+
+    # Learning gauge and retrieval checks (TECH_SPEC D26)
+    load_gauge: GaugeName = "signals"  # LoadGauge implementation
+    daily_study_minutes: int = 180  # prior for a day's high-effort study (2-4 hours)
+    retrieve_every_n_lessons: int = 4  # RetrievalPolicy, when the gauge is green
 
     # Audit trail (TECH_SPEC D20). Safe defaults here; local dev turns detail up via compose.
     audit_level: AuditLevel = AuditLevel.STANDARD  # full | standard | off

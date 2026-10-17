@@ -1,11 +1,13 @@
 """API request/response shapes (the contract the React app codes against)."""
 
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.engine import LoadReading
 from app.learning import (
     ChoiceView,
     ConceptView,
@@ -20,6 +22,7 @@ from app.models import AssessmentRow, CurriculumRow
 ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", "unproven"]
 CurriculumStatus = Literal["generating", "draft", "active", "failed"]
 BranchMode = Literal["branch", "fork"]
+SessionReason = Literal["new", "continue", "review", "verify", "probe", "retrieval"]
 
 
 class CreateCurriculumRequest(BaseModel):
@@ -42,6 +45,8 @@ class ConceptKeyRequest(BaseModel):
 class ReplyRequest(BaseModel):
     message: str
     mode: Literal["answer", "ask"] = "answer"  # answer the check, or ask the tutor
+    # Question shown → first keystroke, counting only time the page was visible (D26)
+    latency_ms: int | None = Field(default=None, ge=0, le=3_600_000)
 
 
 class QuestionRequest(BaseModel):
@@ -119,7 +124,7 @@ class UpNextOut(BaseModel):
 
     kind: Literal["lesson", "choice", "done"]
     concept_key: str | None
-    reason: Literal["new", "continue", "review", "verify", "probe"] | None
+    reason: SessionReason | None
     options: list[str]
 
 
@@ -129,7 +134,7 @@ class LessonOut(BaseModel):
 
     id: uuid.UUID
     concept_key: str
-    reason: Literal["new", "continue", "review", "verify", "probe"]
+    reason: SessionReason
     why: str  # learner-facing reason this session was picked
     explanation: str | None
     example: str | None
@@ -237,3 +242,18 @@ class AssessmentOut(BaseModel):
             summary=row.summary,
             placed=row.placed,
         )
+
+
+class LoadOut(BaseModel):
+    """The learning gauge (TECH_SPEC D26): advisory, never blocks anything."""
+
+    load: float  # 0-100
+    zone: Literal["green", "yellow", "red"]
+    reason: str
+    session_minutes: float
+    today_minutes: float
+    daily_low: bool  # the day's reserve is nearly spent
+
+    @classmethod
+    def of(cls, reading: LoadReading) -> "LoadOut":
+        return cls(**{**asdict(reading), "zone": reading.zone.value})

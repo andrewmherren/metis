@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import SessionLocal, get_session
+from app.engine import load_gauge
 from app.learning import CurriculumGenerator, CurriculumScorer, LearningService, SessionFactory
 from app.tutor import Tutor
 from app.tutor.factory import build_tutor
@@ -39,6 +40,8 @@ def get_service(
         verify_every_n_lessons=settings.verify_every_n_lessons,
         max_follow_ups=settings.max_check_follow_ups,
         max_probes=settings.max_probes,
+        retrieve_every_n_lessons=settings.retrieve_every_n_lessons,
+        gauge=load_gauge(settings.load_gauge, settings.daily_study_minutes),
     )
 
 
