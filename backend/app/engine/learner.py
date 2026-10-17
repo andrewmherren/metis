@@ -19,7 +19,9 @@ from datetime import datetime, timedelta
 @dataclass(frozen=True, slots=True)
 class MasteryPolicy:
     learning_rate: float = 0.6  # weight of the newest score in the moving average
-    mastery_threshold: float = 0.8  # mastery at or above this counts as "mastered"
+    # Two strong answers (~0.9 each, typical of a real grader) reach 0.756; two "mostly right"
+    # answers (0.7) reach only 0.588, so they need more practice.
+    mastery_threshold: float = 0.75  # mastery at or above this counts as "mastered"
     passing_score: float = 0.7  # a review scoring at least this counts as passed
     first_review_interval: timedelta = timedelta(days=1)
     max_review_interval: timedelta = timedelta(days=60)
@@ -49,6 +51,14 @@ class LearnerModel:
 
     def state(self, concept_id: str) -> ConceptState:
         return self._states.get(concept_id, ConceptState())
+
+    def states(self) -> dict[str, ConceptState]:
+        """Every concept with recorded state (a snapshot, for persistence)."""
+        return dict(self._states)
+
+    def restore(self, concept_id: str, state: ConceptState) -> None:
+        """Load previously persisted state as-is (no rescheduling)."""
+        self._states[concept_id] = state
 
     def is_mastered(self, concept_id: str) -> bool:
         return self.state(concept_id).mastery >= self.policy.mastery_threshold

@@ -1,0 +1,106 @@
+"""Database tables. Rows are mapped to engine domain objects in app/learning/mapping.py.
+
+Stage 1 is single-user, so learner state hangs off the curriculum. Stage 2 adds a user id.
+Concepts are keyed by a stable `key` within a curriculum so learner state can survive
+curriculum versions (TECH_SPEC D15).
+"""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, Float, ForeignKey, ForeignKeyConstraint, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _concept_fk() -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["curriculum_id", "concept_key"],
+        ["concepts.curriculum_id", "concepts.key"],
+        ondelete="CASCADE",
+    )
+
+
+class CurriculumRow(Base):
+    __tablename__ = "curricula"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    topic: Mapped[str] = mapped_column(String(200))
+    version: Mapped[int] = mapped_column(default=1)
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft | active
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    concepts: Mapped[list["ConceptRow"]] = relationship(
+        order_by="ConceptRow.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class ConceptRow(Base):
+    __tablename__ = "concepts"
+
+    curriculum_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("curricula.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    position: Mapped[int]  # teaching order
+    title: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    why_it_matters: Mapped[str] = mapped_column(Text)
+    prerequisites: Mapped[list[str]] = mapped_column(JSONB)
+
+
+class ConceptStateRow(Base):
+    """Persisted engine.ConceptState for one concept."""
+
+    __tablename__ = "concept_states"
+    __table_args__ = (_concept_fk(),)
+
+    curriculum_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    concept_key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    mastery: Mapped[float] = mapped_column(Float)
+    attempts: Mapped[int]
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_interval_seconds: Mapped[float | None]
+    next_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LessonRow(Base):
+    """One lesson as taught, plus the learner's answer and grade once submitted."""
+
+    __tablename__ = "lessons"
+    __table_args__ = (_concept_fk(),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    curriculum_id: Mapped[uuid.UUID]
+    concept_key: Mapped[str] = mapped_column(String(100))
+    reason: Mapped[str] = mapped_column(String(16))  # engine.Reason
+    explanation: Mapped[str] = mapped_column(Text)
+    example: Mapped[str] = mapped_column(Text)
+    check_question: Mapped[str] = mapped_column(Text)
+    new_terms: Mapped[list[str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    answer: Mapped[str | None] = mapped_column(Text)
+    score: Mapped[float | None]
+    feedback: Mapped[str | None] = mapped_column(Text)
+    misconceptions: Mapped[list[str] | None] = mapped_column(JSONB)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ParkedQuestionRow(Base):
+    """A question that jumped ahead; released into the lesson for its concept."""
+
+    __tablename__ = "parked_questions"
+    __table_args__ = (_concept_fk(),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    curriculum_id: Mapped[uuid.UUID]
+    concept_key: Mapped[str] = mapped_column(String(100))
+    question: Mapped[str] = mapped_column(Text)
+    short_answer: Mapped[str] = mapped_column(Text)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

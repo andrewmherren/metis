@@ -1,0 +1,78 @@
+"""API tests run against a real Postgres test database, each test inside a rolled-back
+transaction, with the fake tutor LLM and a controllable clock."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_clock, get_tutor
+from app.config import get_settings
+from app.db import get_session
+from app.main import app
+from app.models import Base
+from app.tutor import Tutor
+from app.tutor.fake_llm import FakeTutorLLM
+
+TEST_DB = "app_test"
+
+
+@pytest.fixture(scope="session")
+def engine():
+    url = make_url(get_settings().database_url)
+    admin = create_engine(url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": TEST_DB})
+        if not exists:
+            conn.execute(text(f'CREATE DATABASE "{TEST_DB}"'))
+    admin.dispose()
+
+    engine = create_engine(url.set(database=TEST_DB))
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def session(engine):
+    connection = engine.connect()
+    transaction = connection.begin()
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    yield session
+    session.close()
+    transaction.rollback()
+    connection.close()
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **kwargs) -> None:
+        self.now += timedelta(**kwargs)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def llm() -> FakeTutorLLM:
+    return FakeTutorLLM()
+
+
+@pytest.fixture
+def client(session, clock, llm):
+    app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_clock] = lambda: clock
+    app.dependency_overrides[get_tutor] = lambda: Tutor(llm, tutor_model="t", grader_model="g")
+    yield TestClient(app)
+    app.dependency_overrides.clear()

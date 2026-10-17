@@ -32,6 +32,8 @@ def build_llm(settings: Settings) -> StructuredLLM:
                 base_url=settings.ollama_base_url,
                 send_reasoning_effort=settings.openai_reasoning_effort,
             )
+        case "fake":
+            raise ConfigError("The fake provider is built by app.tutor.factory.build_tutor")
 
 
 def resolve_models(settings: Settings) -> tuple[str, str]:

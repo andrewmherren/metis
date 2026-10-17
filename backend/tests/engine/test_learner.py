@@ -116,3 +116,27 @@ def test_scores_outside_zero_to_one_are_rejected(score):
 def test_invalid_policies_are_rejected(kwargs):
     with pytest.raises(ValueError):
         MasteryPolicy(**kwargs)
+
+
+def test_states_can_be_snapshotted_and_restored():
+    original = LearnerModel()
+    master(original, "shares")
+    original.record_answer("markets", 0.5, T0)
+
+    restored = LearnerModel()
+    for cid, state in original.states().items():
+        restored.restore(cid, state)
+
+    assert restored.states() == original.states()
+    assert restored.mastered() == {"shares"}
+    assert restored.is_due_for_review("shares", T0 + DAY)
+
+
+def test_two_realistic_strong_answers_master_but_two_mostly_right_ones_do_not():
+    learner = LearnerModel()
+    learner.record_answer("strong", 0.9, T0)
+    learner.record_answer("strong", 0.9, T0)
+    learner.record_answer("ok", 0.7, T0)
+    learner.record_answer("ok", 0.7, T0)
+    assert learner.is_mastered("strong")
+    assert not learner.is_mastered("ok")

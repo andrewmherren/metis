@@ -4,7 +4,8 @@ from typing import Literal
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 
-LLMProvider = Literal["anthropic", "openai", "ollama"]
+# "fake" returns canned responses with no model (UI development and e2e tests).
+LLMProvider = Literal["anthropic", "openai", "ollama", "fake"]
 
 
 class ConfigError(ValueError):

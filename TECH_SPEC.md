@@ -95,7 +95,7 @@ Playwright MCP was rejected as too token-heavy (it streams page snapshots and sc
 ### D13. Engine design (Stage 1): **Decided** (2026-10-17)
 Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no LLM calls, and callers pass `now` instead of the engine reading the clock.
 - **Graph:** an immutable DAG. Duplicate ids, self-loops, unknown prerequisites and cycles are rejected on construction, because LLM output can't be trusted. Teaching order is a topological sort that breaks ties by the author's listed order.
-- **Mastery:** an exponential moving average of graded scores (learning rate 0.6, mastered at ≥ 0.8), so two strong answers in a row are needed to master a concept. Chosen over Bayesian Knowledge Tracing for Stage 1 because it's simple to explain and tune.
+- **Mastery:** an exponential moving average of graded scores (learning rate 0.6, mastered at ≥ 0.75), so two strong answers in a row are needed to master a concept. *Revised 2026-10-17 from 0.8: the step 6 end-to-end tests showed that realistic strong grades (~0.9, not 1.0) needed three answers at 0.8.* Chosen over Bayesian Knowledge Tracing for Stage 1 because it's simple to explain and tune.
 - **Reviews:** a doubling interval (1 day, capped at 60). A failed review can drop a concept back to "learning."
 - **Picker priority:** due reviews (most overdue first), then unfinished concepts (weakest first), then new concepts (teaching order). Every pick requires mastered prerequisites, so a slipped foundation is relearned before anything built on it.
 - **Swappable:** all tuning lives in `MasteryPolicy`, and the picker only uses the learner model's public queries, so BKT or FSRS can replace the mastery model later.
