@@ -16,6 +16,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import audit
+from app.audit.context import bind, set_ids
 from app.engine import (
     BranchMode,
     Choice,
@@ -191,27 +193,50 @@ class LearningService:
 
         graph = graph_from_rows(curriculum)
         learner = self._learner(curriculum_id)
+        state = self._picker_state(curriculum)
         step = pick_next_concept(
             graph,
             learner,
             self._clock(),
-            self._picker_state(curriculum),
+            state,
             branch_policy(curriculum.branch_mode),
             self._cadence,
             self._probes,
         )
         if step is None:
+            _audit_decision("Nothing left to teach", curriculum, state, learner)
             return None
         if isinstance(step, Choice):
+            _audit_decision(
+                f"Asked the learner to choose: {', '.join(step.options)}",
+                curriculum,
+                state,
+                learner,
+                options=list(step.options),
+            )
             views = {v.key: v for v in self._concept_views(graph, learner)}
             return ChoiceView([views[key] for key in step.options])
-        return self._open_session(curriculum, graph, learner, step)
+        lesson = self._open_session(curriculum, graph, learner, step)
+        _audit_decision(
+            f"Next: {step.concept_id} ({step.reason.value})",
+            curriculum,
+            state,
+            learner,
+            lesson_id=lesson.id,
+            concept=step.concept_id,
+            reason=step.reason.value,
+            gaps=lesson.gaps,
+        )
+        return lesson
 
     def choose(self, curriculum_id: uuid.UUID, concept_key: str) -> NextResult:
         """The learner picked a direction at a fork."""
         curriculum = self._active_curriculum(curriculum_id)
         _set_focus(curriculum, _concept(curriculum, concept_key))
         self._session.commit()
+        audit.record(
+            audit.Kind.ACTION, f"Chose branch: {concept_key}", data={"concept": concept_key}
+        )
         return self.next(curriculum_id)
 
     def start_concept(self, curriculum_id: uuid.UUID, concept_key: str) -> NextResult:
@@ -225,6 +250,11 @@ class LearningService:
         self._abandon_pending(curriculum_id)
         _set_focus(curriculum, concept)
         learner = self._learner(curriculum_id)
+        audit.record(
+            audit.Kind.ACTION,
+            f"Clicked {concept.id} ({learner.standing(concept.id).value})",
+            data={"concept": concept.id, "standing": learner.standing(concept.id).value},
+        )
         if learner.standing(concept.id) is Standing.PASSED:
             step = NextStep(concept.id, Reason.REVIEW)
             return self._open_session(curriculum, graph_from_rows(curriculum), learner, step)
@@ -236,8 +266,14 @@ class LearningService:
         curriculum = self._active_curriculum(curriculum_id)
         _concept(curriculum, concept_key)
         learner = self._learner(curriculum_id)
+        before = learner.standing(concept_key)
         learner.move_on(concept_key)
         self._save_states(curriculum_id, learner)
+        audit.record(
+            audit.Kind.ACTION,
+            f"Moved on from {concept_key}",
+            data={"concept": concept_key, "before": before, "after": learner.standing(concept_key)},
+        )
         if curriculum.focus_concept == concept_key:
             _set_focus(curriculum, None)
         self._session.commit()
@@ -252,6 +288,7 @@ class LearningService:
         if lesson.finished_at is not None:
             raise Conflict("This check is already finished")
         message = _clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
+        set_ids(lesson_id=lesson.id)
 
         curriculum = self._curriculum(lesson.curriculum_id)
         graph = graph_from_rows(curriculum)
@@ -263,19 +300,52 @@ class LearningService:
 
         lesson.messages = [*lesson.messages, _msg("learner", message), _msg("tutor", turn.reply)]
         learner = self._learner(curriculum.id)
+        key = lesson.concept_key
         if not turn.done:
             lesson.follow_ups += 1
             self._session.commit()
-            status = _status(graph, learner, lesson.concept_key)
+            audit.record(
+                audit.Kind.RESULT,
+                f"Follow-up asked on {key} (score so far {turn.score:.2f})",
+                data={
+                    "concept": key,
+                    "reason": lesson.reason,
+                    "done": False,
+                    "score": turn.score,
+                    "follow_ups": lesson.follow_ups,
+                },
+                sensitive={"answer": message, "follow_up": turn.reply},
+            )
+            status = _status(graph, learner, key)
             return ReplyResult(lesson, False, None, status, False)
 
+        before = {k: s.standing.value for k, s in learner.states().items()}
         self._apply_result(curriculum, graph, learner, lesson, turn.score)
-        standing = learner.standing(lesson.concept_key)
+        standing = learner.standing(key)
         lesson.score = turn.score
         lesson.misconceptions = turn.misconceptions
         lesson.passed = standing is Standing.PASSED
         lesson.finished_at = self._clock()
         self._session.commit()
+        changed = {
+            k: f"{before.get(k, 'new')} → {s.standing.value}"
+            for k, s in learner.states().items()
+            if before.get(k, "new") != s.standing.value
+        }
+        audit.record(
+            audit.Kind.RESULT,
+            f"{lesson.reason} check on {key}: score {turn.score:.2f} → {standing.value}",
+            data={
+                "concept": key,
+                "reason": lesson.reason,
+                "done": True,
+                "score": turn.score,
+                "follow_ups": lesson.follow_ups,
+                "standing_changes": changed,
+                "focus_after": curriculum.focus_concept,
+            },
+            sensitive={"conversation": lesson.messages, "misconceptions": turn.misconceptions},
+        )
         return ReplyResult(
             lesson,
             True,
@@ -295,6 +365,12 @@ class LearningService:
 
         learner = self._learner(curriculum_id)
         already_learned = learner.standing(routing.concept_id) is Standing.PASSED
+        audit.record(
+            audit.Kind.ACTION,
+            f"Tangent question routed to {routing.concept_id}",
+            data={"concept": routing.concept_id, "parked": not already_learned},
+            sensitive={"question": question, "short_answer": routing.short_answer},
+        )
         if not already_learned:
             self._session.add(
                 ParkedQuestionRow(
@@ -312,6 +388,34 @@ class LearningService:
             short_answer=routing.short_answer,
             parked=not already_learned,
         )
+
+    # --- debugging ---
+
+    def snapshot(self, curriculum_id: uuid.UUID) -> dict:
+        """The learner's situation right now, saved with a dev note (TECH_SPEC D20)."""
+        curriculum = self._curriculum(curriculum_id)
+        snapshot: dict = {
+            "topic": curriculum.topic,
+            "status": curriculum.status,
+            "branch_mode": curriculum.branch_mode,
+            "focus": curriculum.focus_concept,
+            "focus_area": curriculum.focus_area,
+            "probe_results": curriculum.probe_results,
+        }
+        pending = self._pending_lesson(curriculum_id)
+        if pending is not None:
+            snapshot["open_session"] = {
+                "lesson_id": str(pending.id),
+                "concept": pending.concept_key,
+                "reason": pending.reason,
+                "gaps": pending.gaps,
+                "follow_ups": pending.follow_ups,
+                "messages": pending.messages,
+            }
+        if curriculum.status in ("draft", "active"):
+            views = self._concept_views(graph_from_rows(curriculum), self._learner(curriculum_id))
+            snapshot["concepts"] = {v.key: v.status for v in views}
+        return snapshot
 
     # --- helpers ---
 
@@ -424,6 +528,7 @@ class LearningService:
         curriculum = self._session.get(CurriculumRow, curriculum_id)
         if curriculum is None:
             raise NotFound("Curriculum not found")
+        set_ids(curriculum_id=curriculum.id)
         return curriculum
 
     def _active_curriculum(self, curriculum_id: uuid.UUID) -> CurriculumRow:
@@ -493,7 +598,7 @@ class CurriculumGenerator:
         self._tutor = tutor
 
     def run(self, curriculum_id: uuid.UUID) -> None:
-        with self._session_factory() as session:
+        with bind(curriculum_id=curriculum_id), self._session_factory() as session:
             curriculum = session.get(CurriculumRow, curriculum_id)
             if curriculum is None:
                 return
@@ -506,17 +611,28 @@ class CurriculumGenerator:
                 curriculum.concepts.append(concept_row(concept, len(streamed)))
                 session.commit()
 
-            def on_restart(_: str) -> None:
+            def on_restart(error: str) -> None:
+                audit.record(
+                    audit.Kind.GENERATION,
+                    f"Map invalid after {len(streamed)} concepts; regenerating",
+                    data={"error": error, "concepts_discarded": sorted(streamed)},
+                )
                 streamed.clear()
                 curriculum.concepts.clear()
                 session.commit()
 
+            audit.record(
+                audit.Kind.GENERATION, "Map generation started", data={"topic": curriculum.topic}
+            )
             try:
                 graph = self._tutor.generate_concept_graph(curriculum.topic, on_concept, on_restart)
             except (LLMError, GraphError) as exc:
                 curriculum.status = "failed"
                 curriculum.error = str(exc)
                 session.commit()
+                audit.record(
+                    audit.Kind.GENERATION, "Map generation failed", data={"error": str(exc)}
+                )
                 return
             # Replace streamed rows with the validated graph (final teaching order).
             curriculum.concepts.clear()
@@ -524,6 +640,45 @@ class CurriculumGenerator:
             curriculum.concepts = concept_rows(graph)
             curriculum.status = "draft"
             session.commit()
+            audit.record(
+                audit.Kind.GENERATION,
+                f"Map ready: {len(graph)} concepts",
+                data={
+                    "concepts": [
+                        {"key": c.id, "area": c.area, "prerequisites": sorted(c.prerequisites)}
+                        for c in graph
+                    ]
+                },
+            )
+
+
+def _audit_decision(
+    summary: str,
+    curriculum: CurriculumRow,
+    state: PickerState,
+    learner: LearnerModel,
+    lesson_id: uuid.UUID | None = None,
+    **details,
+) -> None:
+    """Record what the engine picked and everything it picked from."""
+    standings: dict[str, list[str]] = {}
+    for key, concept_state in learner.states().items():
+        standings.setdefault(concept_state.standing.value, []).append(key)
+    audit.record(
+        audit.Kind.DECISION,
+        summary,
+        lesson_id=lesson_id,
+        data={
+            **details,
+            "branch_mode": curriculum.branch_mode,
+            "focus": state.focus_concept,
+            "focus_area": state.path.focus_area,
+            "last_concept": state.path.last_concept,
+            "probe_results": dict(state.probe_results),
+            "lessons_since_verification": state.lessons_since_verification,
+            "standings": {k: sorted(v) for k, v in standings.items()},
+        },
+    )
 
 
 def _status(graph: ConceptGraph, learner: LearnerModel, key: str) -> ConceptStatus:

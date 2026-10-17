@@ -27,7 +27,7 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 
 Two project-agnostic guides in [CLAUDE/](CLAUDE/), reused across Drew's projects:
 - [CLAUDE/WORKING_STYLE.md](CLAUDE/WORKING_STYLE.md): how to interact with Drew (short Done/Next replies in bullets, the `NextSteps/` task files, `NextSteps/project_view.md`). Required for any agent that talks with Drew; subagents that never do can skip it.
-- [CLAUDE/ARCHITECTURE_STYLE.md](CLAUDE/ARCHITECTURE_STYLE.md): how to build software (design for alternatives, pure core logic, Docker-only development). Required for every agent that writes code.
+- [CLAUDE/ARCHITECTURE_STYLE.md](CLAUDE/ARCHITECTURE_STYLE.md): how to build software (design for alternatives, pure core logic, debuggability and dev notes, Docker-only development). Required for every agent that writes code.
 
 Rules below are specific to this project and take precedence where they're more specific.
 
@@ -36,6 +36,14 @@ Rules below are specific to this project and take precedence where they're more 
 - The "core logic" ARCHITECTURE_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
 - Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch and verification policies (`app/engine/policies.py`).
 - Host shell is Windows (PowerShell / Git Bash).
+
+## Investigating odd behavior
+
+When Drew reports odd behavior or asks you to "check the dev notes", use the audit trail (TECH_SPEC D20) before guessing:
+- `docker compose exec backend python -m app.audit.review notes` lists open dev notes.
+- `... review note <id>` shows a note with its snapshot and the timeline leading up to it (add `--full` for complete prompts and output).
+- `... review recent --minutes 30` shows what just happened when there's no note.
+- Explain what happened and why, propose a fix if one is needed, and mark notes resolved (`... review resolve <id>`) once they've been dealt with.
 
 ## Git: local only
 

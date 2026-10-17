@@ -1,18 +1,79 @@
+import asyncio
 import logging
+import time
+import traceback
+import uuid
+from contextlib import asynccontextmanager, suppress
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from app import audit
+from app.api import dev
 from app.api.routes import router
+from app.audit.context import bind
+from app.audit.retention import purge_expired
 from app.config import ConfigError, get_settings
-from app.db import database_is_reachable
+from app.db import SessionLocal, database_is_reachable
 from app.learning import Conflict, InvalidInput, NotFound
 from app.llm import LLMError, LLMRefusalError
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title=f"{get_settings().app_name} API")
+PURGE_EVERY_SECONDS = 6 * 60 * 60
+
+
+def _purge() -> None:
+    with SessionLocal() as session:
+        removed = purge_expired(session, get_settings().audit_retention_days, datetime.now(UTC))
+    if removed:
+        logger.info("Purged %d expired audit events", removed)
+
+
+async def _purge_periodically() -> None:
+    while True:
+        with suppress(Exception):
+            await run_in_threadpool(_purge)
+        await asyncio.sleep(PURGE_EVERY_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    settings = get_settings()
+    audit.configure(audit.DatabaseSink(SessionLocal), settings.audit_level)
+    purger = asyncio.create_task(_purge_periodically())
+    yield
+    purger.cancel()
+
+
+app = FastAPI(title=f"{get_settings().app_name} API", lifespan=lifespan)
 app.include_router(router)
+app.include_router(dev.router)
+
+
+@app.middleware("http")
+async def audit_requests(request: Request, call_next):
+    """Tag everything a request does with one id; record state-changing calls."""
+    request_id = str(uuid.uuid4())
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    with bind(request_id=request_id):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/") and request.method != "GET":
+            audit.record(
+                audit.Kind.REQUEST,
+                f"{request.method} {request.url.path} → {response.status_code}",
+                data={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                },
+                duration_ms=round((time.perf_counter() - started) * 1000),
+            )
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 
 @app.get("/api/health")
@@ -25,6 +86,16 @@ def health() -> dict[str, str]:
 
 def _error(status_code: int, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": detail})
+
+
+def _audit_error(request: Request, exc: Exception, code: int) -> None:
+    with bind(request_id=getattr(request.state, "request_id", None)):
+        audit.record(
+            audit.Kind.ERROR,
+            f"{type(exc).__name__} on {request.method} {request.url.path} → {code}",
+            data={"error": type(exc).__name__, "status": code},
+            sensitive={"message": str(exc), "traceback": traceback.format_exc()},
+        )
 
 
 # Domain and LLM errors become clear HTTP responses; messages are written for the UI to show.
@@ -42,6 +113,14 @@ for _exc_type, _code, _message in _ERRORS:
     def _handler(request: Request, exc: Exception, code=_code, message=_message) -> JSONResponse:
         if code >= 500:
             logger.warning("%s on %s: %s", type(exc).__name__, request.url.path, exc)
+            _audit_error(request, exc, code)
         return _error(code, message or str(exc))
 
     app.add_exception_handler(_exc_type, _handler)
+
+
+@app.exception_handler(Exception)
+def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled error on %s", request.url.path)
+    _audit_error(request, exc, status.HTTP_500_INTERNAL_SERVER_ERROR)
+    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "Something went wrong on our side.")

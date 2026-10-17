@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     DateTime,
     Float,
     ForeignKey,
@@ -139,3 +140,24 @@ class ParkedQuestionRow(Base):
     short_answer: Mapped[str] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuditEventRow(Base):
+    """What the app did and why, for debugging odd behavior (TECH_SPEC D20).
+
+    Not linked by foreign keys: events outlive deleted curricula and lessons. Purged after
+    AUDIT_RETENTION_DAYS, except dev notes that haven't been resolved.
+    """
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)  # see app.audit.Kind
+    summary: Mapped[str] = mapped_column(Text)
+    request_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    curriculum_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    lesson_id: Mapped[uuid.UUID | None]
+    duration_ms: Mapped[int | None]
+    data: Mapped[dict] = mapped_column(JSONB, default=dict)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

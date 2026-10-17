@@ -178,6 +178,29 @@ Supersedes D17's "start anywhere". Drew's feedback: a learner clicks a concept b
   - Changing direction abandons all open sessions.
   - The frontend loads once per curriculum.
 
+### D20. Audit trail and dev notes: **Decided** (2026-10-17)
+Goal: when the app does something odd, the reason can be reconstructed and discussed.
+- **What's recorded** (table `audit_events`, linked by request id, curriculum id and lesson id):
+  - Every LLM call: task, provider, model, effort, timing, and at full detail the prompt and output. Captured by an `AuditedLLM` decorator around the provider.
+  - Engine decisions: the pick, plus the focus, probe results, branch mode, verification counter and standings it was picked from.
+  - Check results: score and standing changes. Learner actions: clicks, branch choices, moving on, tangent questions.
+  - Map generation events, state-changing API requests, and 5xx errors with tracebacks.
+- **Detail level** (`AUDIT_LEVEL`):
+  - `full`: development, verbatim text.
+  - `standard`: the code default, safe for production. Learner text, prompts and model output are replaced with a length marker.
+  - `off`: nothing recorded.
+  Docker Compose defaults local development to `full`.
+- **Retention** (`AUDIT_RETENTION_DAYS`, default 14): purged at startup and every 6 hours. Open dev notes are never purged, so nothing awaiting review disappears.
+- **Dev notes** (`DEV_NOTES_ENABLED`; code default off, on in Compose):
+  - A 🐞 button in the UI records a note together with what the UI was showing and a server-side snapshot: focus, probes, the open conversation and every concept's status.
+  - Recorded even when `AUDIT_LEVEL` is off.
+- **Review:** `python -m app.audit.review` with `notes`, `note <id>`, `recent` and `resolve`. A note is shown with the timeline of events leading up to it; long fields are truncated unless `--full` is given.
+- **Design:**
+  - `AuditSink` protocol: database, memory (tests) or null. Each event is written in its own transaction, so events survive request rollbacks.
+  - Audit failures never break a request.
+  - Context variables carry the ids into deep code without threading them through every call.
+  - Alternatives for later: shipping events to an external log or observability backend (OpenTelemetry) through another sink.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

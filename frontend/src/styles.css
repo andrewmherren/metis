@@ -470,3 +470,40 @@ button.link {
   font-weight: 600;
   text-decoration: underline;
 }
+
+/* --- dev notes (development only) --- */
+
+.dev-note {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.dev-note-toggle {
+  background: var(--warn);
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+}
+
+.dev-note-panel {
+  width: min(360px, 90vw);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+
+.dev-note-status {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+}

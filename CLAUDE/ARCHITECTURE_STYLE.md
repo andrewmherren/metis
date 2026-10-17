@@ -9,6 +9,15 @@ How I (Drew) want software built. This file is project-agnostic and reused acros
 - **Design for alternatives.** When a behavior could reasonably be implemented more than one way (a scheduling rule, a branching strategy, an LLM provider, a layout), put it behind an interface (e.g. a Python `Protocol`) and select the implementation through a factory or config. That way alternatives can be tried later and eventually offered to users as options. Name the alternatives considered when recording the decision.
 - **Keep core logic pure and deterministic.** Domain logic does no I/O and doesn't read the clock or other hidden state (callers pass `now`). Give it thorough unit tests.
 
+## Debuggability
+
+- **Make behavior explainable after the fact.** Build in a way to reconstruct why the app did something, so odd behavior seen while using it can be handed to a coding agent with context instead of from memory. Scale it to the project:
+  - **Minimal:** a dev-only "copy debug info" button that puts a JSON snapshot of the relevant state (page, inputs, recent actions, recent responses) on the clipboard, ready to paste into the agent chat.
+  - **Full:** a persisted audit trail of decisions, external calls (e.g. LLM prompts and output) and errors, linked by request or session id, plus a review command the agent can run.
+- **Dev notes.** In development, include a way to flag odd behavior the moment it happens: a button that captures a short note with a snapshot of the current state and a timestamp.
+- **Detail levels and retention are configuration.** Record everything in development. Default to a reduced level that keeps decisions but not user-entered text or other sensitive content, so production is safe by default. Expire old records after a configurable retention period. Recording must never break the feature it observes.
+- Each project's CLAUDE.md says which variant it uses and how an agent reads it.
+
 ## Environment
 
 - **Everything runs in Docker.** Don't install packages, runtimes or tools on the host. Run, test, lint, migrate and add dependencies through `docker compose` (e.g. `docker compose run --rm backend pytest`). If a task seems to need a host install, stop and ask.

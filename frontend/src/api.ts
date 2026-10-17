@@ -74,6 +74,14 @@ export interface QuestionResult {
   parked: boolean;
 }
 
+export interface DevNote {
+  text: string;
+  page: string;
+  curriculum_id: string | null;
+  lesson_id: string | null;
+  client: Record<string, unknown>;
+}
+
 export class ApiError extends Error {}
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -109,6 +117,8 @@ export const api = {
     request<Curriculum>("POST", `/curricula/${id}/move-on`, { concept_key: conceptKey }),
   reply: (lessonId: string, message: string) =>
     request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, { message }),
+  config: () => request<{ dev_notes_enabled: boolean }>("GET", "/config"),
+  addDevNote: (note: DevNote) => request<{ recorded: boolean }>("POST", "/dev-notes", note),
   ask: (id: string, question: string) =>
     request<QuestionResult>("POST", `/curricula/${id}/questions`, { question }),
 };

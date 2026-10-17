@@ -1,5 +1,6 @@
 import { Link, Route, Routes } from "react-router";
 
+import DevNoteButton from "./components/DevNoteButton";
 import CurriculumPage from "./pages/CurriculumPage";
 import HomePage from "./pages/HomePage";
 
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
+      <DevNoteButton />
     </div>
   );
 }

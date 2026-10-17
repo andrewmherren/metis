@@ -8,6 +8,7 @@ import {
   type NextStep,
   type ReplyResult,
 } from "../api";
+import { setDevContext } from "../devContext";
 import AskQuestion from "./AskQuestion";
 import CheckChat from "./CheckChat";
 import ConceptGraph from "./ConceptGraph";
@@ -74,6 +75,7 @@ export default function LearnView({ curriculum, onProgress }: Props) {
   }, [curriculum.id, loadNext]);
 
   function selectConcept(concept: Concept) {
+    setDevContext({ lastAction: `clicked ${concept.key} (${concept.status})` });
     run(`Getting “${concept.title}” ready…`, () => api.startAt(curriculum.id, concept.key));
   }
 
@@ -83,6 +85,13 @@ export default function LearnView({ curriculum, onProgress }: Props) {
   }
 
   const lessonPhase = phase.kind === "lesson" ? phase : null;
+  useEffect(() => {
+    setDevContext({
+      curriculumId: curriculum.id,
+      lessonId: phase.kind === "lesson" ? phase.lesson.id : undefined,
+      phase: phase.kind === "lesson" && phase.result ? "lesson (finished)" : phase.kind,
+    });
+  }, [curriculum.id, phase]);
   const currentKey = lessonPhase?.lesson.concept_key ?? curriculum.current_concept;
 
   return (
