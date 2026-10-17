@@ -619,6 +619,7 @@ button.link {
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
+  background: var(--surface); /* stands out from the lesson bar (dev note #199) */
 }
 
 .mode-switch button {
