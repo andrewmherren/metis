@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type ChatMode, type Lesson, type ReplyResult } from "../api";
 
@@ -9,6 +9,7 @@ interface LessonControls {
 
 interface Props {
   lesson: Lesson;
+  intro?: ReactNode; // lesson text shown above the messages, scrolling with them
   // Lessons get the Answer/Ask switch and the progress controls; quick checks are answer-only.
   controls?: LessonControls;
   onReply: (result: ReplyResult) => void;
@@ -20,7 +21,7 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
 };
 
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
-export default function LessonChat({ lesson, controls, onReply }: Props) {
+export default function LessonChat({ lesson, intro, controls, onReply }: Props) {
   const [mode, setMode] = useState<ChatMode>("answer");
   const [messages, setMessages] = useState(lesson.messages);
   const [draft, setDraft] = useState("");
@@ -63,6 +64,7 @@ export default function LessonChat({ lesson, controls, onReply }: Props) {
   return (
     <div className="chat">
       <div className="chat-log" ref={logRef} aria-live="polite">
+        {intro && <div className="chat-intro">{intro}</div>}
         {messages.map((m, i) => (
           <p key={i} className={`bubble ${m.role} ${m.mode}`}>
             {m.mode === "ask" && <span className="bubble-tag">{m.role === "learner" ? "Your question" : "Tutor"}</span>}

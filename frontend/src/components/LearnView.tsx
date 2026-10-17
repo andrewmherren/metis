@@ -41,6 +41,13 @@ interface Props {
 
 export default function LearnView({ curriculum, onProgress, startWithAssessment }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading", message: "Getting ready…" });
+  // Two layouts (dev note #74): the conversation in focus while learning, the map in focus
+  // when choosing where to go. Switches automatically; the learner can flip it any time.
+  const [layout, setLayout] = useState<"chat" | "map">("chat");
+  useEffect(() => {
+    if (phase.kind === "lesson" || phase.kind === "assessment") setLayout("chat");
+    else if (phase.kind === "choice" || phase.kind === "done") setLayout("map");
+  }, [phase.kind]);
   const titles = new Map(curriculum.concepts.map((c) => [c.key, c.title]));
 
   const show = useCallback(
@@ -106,11 +113,19 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   const currentKey = lessonPhase?.lesson.concept_key ?? curriculum.current_concept;
 
   return (
-    <div className="learn">
+    <div className={`learn layout-${layout}`}>
       <section className="card map-panel">
         <div className="map-header">
           <h2>{curriculum.topic}</h2>
           <div className="actions">
+            <button
+              className="secondary icon"
+              onClick={() => setLayout(layout === "chat" ? "map" : "chat")}
+              title={layout === "chat" ? "Make the map bigger" : "Make the conversation bigger"}
+              aria-label={layout === "chat" ? "Expand map" : "Shrink map"}
+            >
+              {layout === "chat" ? "⤢" : "⤡"}
+            </button>
             <button
               className="secondary"
               onClick={() => setPhase({ kind: "assessment" })}
@@ -126,7 +141,6 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           concepts={curriculum.concepts}
           currentKey={currentKey}
           onSelect={selectConcept}
-          height={420}
         />
         <p className="muted small">Click any idea to learn it, practice it, or start there.</p>
       </section>
@@ -199,42 +213,45 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                 say so.
               </p>
             )}
-            {lessonPhase.lesson.gaps.length > 0 && (
-              <p className="note small">
-                This builds on ideas you haven't covered yet:{" "}
-                {lessonPhase.lesson.gaps.map((key, i) => (
-                  <span key={key}>
-                    {i > 0 && ", "}
-                    <button
-                      className="link"
-                      onClick={() => {
-                        const concept = curriculum.concepts.find((c) => c.key === key);
-                        if (concept) selectConcept(concept);
-                      }}
-                    >
-                      {titles.get(key)}
-                    </button>
-                  </span>
-                ))}
-                . We'll explain what you need as we go, or you can learn one of them first.
-              </p>
-            )}
-            {lessonPhase.lesson.explanation && (
-              <>
-                <p className="explanation">{lessonPhase.lesson.explanation}</p>
-                <p className="example">
-                  <strong>Example: </strong>
-                  {lessonPhase.lesson.example}
-                </p>
-                {lessonPhase.lesson.new_terms.length > 0 && (
-                  <p className="muted small">New terms: {lessonPhase.lesson.new_terms.join(", ")}</p>
-                )}
-              </>
-            )}
-
             <LessonChat
               key={lessonPhase.lesson.id}
               lesson={lessonPhase.lesson}
+              intro={
+                <>
+                {lessonPhase.lesson.gaps.length > 0 && (
+                  <p className="note small">
+                    This builds on ideas you haven't covered yet:{" "}
+                    {lessonPhase.lesson.gaps.map((key, i) => (
+                      <span key={key}>
+                        {i > 0 && ", "}
+                        <button
+                          className="link"
+                          onClick={() => {
+                            const concept = curriculum.concepts.find((c) => c.key === key);
+                            if (concept) selectConcept(concept);
+                          }}
+                        >
+                          {titles.get(key)}
+                        </button>
+                      </span>
+                    ))}
+                    . We'll explain what you need as we go, or you can learn one of them first.
+                  </p>
+                )}
+                {lessonPhase.lesson.explanation && (
+                  <>
+                    <p className="explanation">{lessonPhase.lesson.explanation}</p>
+                    <p className="example">
+                      <strong>Example: </strong>
+                      {lessonPhase.lesson.example}
+                    </p>
+                    {lessonPhase.lesson.new_terms.length > 0 && (
+                      <p className="muted small">New terms: {lessonPhase.lesson.new_terms.join(", ")}</p>
+                    )}
+                  </>
+                )}
+                </>
+              }
               controls={
                 QUICK_CHECKS.includes(lessonPhase.lesson.reason)
                   ? undefined

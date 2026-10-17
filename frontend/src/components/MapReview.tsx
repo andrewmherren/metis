@@ -35,7 +35,7 @@ export default function MapReview({ curriculum, onApproved }: Props) {
         The foundations are at the bottom; ideas build upward into branches. Hover over any idea
         to see what it's about. Once you start, you can click any idea to begin there.
       </p>
-      <ConceptGraph concepts={curriculum.concepts} />
+      <ConceptGraph concepts={curriculum.concepts} height={460} />
 
       <h2>How should we choose your path?</h2>
       <BranchModePicker value={mode} onChange={setMode} />

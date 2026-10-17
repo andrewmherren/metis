@@ -263,23 +263,83 @@ textarea {
 
 /* --- learning layout --- */
 
+/* The learn view fills the window below the header; only panels scroll (dev note #74). */
+.app:has(.learn) {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app:has(.learn) .app-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1500px;
+  padding: 1rem;
+}
+
 .learn {
+  height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  transition: grid-template-columns 0.35s ease;
+}
+
+.learn.layout-chat {
+  grid-template-columns: minmax(260px, 0.42fr) minmax(0, 1fr);
+}
+
+.learn.layout-map {
+  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
 }
 
 .map-panel {
-  position: sticky;
-  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.learn-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow-y: auto; /* only matters for short content like the choice list */
+}
+
+.learn-main > .card {
+  margin: 0;
+}
+
+.learn-main > .lesson {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+button.icon {
+  padding: 0.4rem 0.7rem;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 .map-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.map-header h2 {
+  margin: 0;
+}
+
+.map-header .actions {
+  margin: 0;
+  flex-wrap: wrap;
 }
 
 /* --- concept graph --- */
@@ -448,12 +508,24 @@ textarea {
 }
 
 @media (max-width: 900px) {
-  .learn {
+  /* Small screens: stack the panels and let the page scroll normally. */
+  .app:has(.learn) {
+    height: auto;
+  }
+
+  .learn,
+  .learn.layout-chat,
+  .learn.layout-map {
+    height: auto;
     grid-template-columns: 1fr;
   }
 
-  .map-panel {
-    position: static;
+  .graph.fill .graph-canvas {
+    height: 320px;
+  }
+
+  .learn-main > .lesson .chat-log {
+    max-height: 70vh;
   }
 }
 
@@ -516,6 +588,7 @@ button.link {
   gap: 0.5rem;
   max-height: 420px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.75rem;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -631,4 +704,39 @@ button.advance {
 button.advance:disabled {
   opacity: 1;
   cursor: not-allowed;
+}
+
+/* --- full-height panels in the learn view --- */
+
+.graph.fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.graph.fill .graph-canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+.learn-main > .lesson .chat {
+  flex: 1;
+  min-height: 0;
+}
+
+.learn-main > .lesson .chat-log {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.chat-intro {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.25rem;
+}
+
+.chat-intro > :first-child {
+  margin-top: 0;
 }

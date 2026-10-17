@@ -19,7 +19,7 @@ interface Props {
   concepts: Concept[];
   currentKey?: string | null;
   onSelect?: (concept: Concept) => void;
-  height?: number;
+  height?: number; // fixed height; omit to fill the parent's height
 }
 
 /**
@@ -27,19 +27,25 @@ interface Props {
  * at the bottom, branches growing upward. New concepts glide in as they arrive, and existing
  * nodes keep their positions because node objects are reused across updates.
  */
-export default function ConceptGraph({ concepts, currentKey, onSelect, height = 460 }: Props) {
+export default function ConceptGraph({ concepts, currentKey, onSelect, height }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods<NodeObject<GraphNode>> | undefined>(undefined);
   const nodesRef = useRef(new Map<string, NodeObject<GraphNode>>());
   const [width, setWidth] = useState(600);
+  const [fillHeight, setFillHeight] = useState(400);
 
   useEffect(() => {
-    const element = containerRef.current;
+    const element = canvasRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry.contentRect.width);
+      setFillHeight(entry.contentRect.height);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const graphHeight = height ?? Math.max(fillHeight, 160);
 
   const data = useMemo(() => {
     const keys = new Set(concepts.map((c) => c.key));
@@ -71,17 +77,18 @@ export default function ConceptGraph({ concepts, currentKey, onSelect, height = 
 
   // Keep the whole map in view as it grows.
   useEffect(() => {
-    const timer = setTimeout(() => graphRef.current?.zoomToFit(400, 40), 600);
+    const timer = setTimeout(() => graphRef.current?.zoomToFit(400, 70) /* room for labels */, 600);
     return () => clearTimeout(timer);
-  }, [concepts.length, width]);
+  }, [concepts.length, width, graphHeight]);
 
   return (
-    <div className="graph" ref={containerRef}>
+    <div className={`graph ${height === undefined ? "fill" : ""}`} ref={containerRef}>
+      <div className="graph-canvas" ref={canvasRef} style={height ? { height } : undefined}>
       <ForceGraph2D<GraphNode, GraphLink>
         ref={graphRef}
         graphData={data}
         width={width}
-        height={height}
+        height={graphHeight}
         dagMode="bu"
         dagLevelDistance={70}
         onDagError={() => undefined}
@@ -128,6 +135,7 @@ export default function ConceptGraph({ concepts, currentKey, onSelect, height = 
           ctx.fill();
         }}
       />
+      </div>
       <ul className="legend">
         {LEGEND.map((status) => (
           <li key={status}>

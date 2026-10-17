@@ -61,7 +61,7 @@ export default function CurriculumPage() {
             </button>
           </>
         )}
-        <ConceptGraph concepts={curriculum.concepts} />
+        <ConceptGraph concepts={curriculum.concepts} height={460} />
       </div>
     );
   }
