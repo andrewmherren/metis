@@ -781,3 +781,29 @@ button.attention {
     box-shadow: 0 0 0 6px var(--warn-soft);
   }
 }
+
+/* --- path suggestions (dev notes #66, #68) --- */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tag.muted-tag {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.choice.suggested {
+  border: 2px solid var(--warn);
+}

@@ -8,7 +8,7 @@ from the curriculum's settings, so the flow is testable end to end with a fake L
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal, get_args
 
@@ -34,7 +34,9 @@ from app.engine import (
     branch_policy,
     pick_next_concept,
     place,
+    priorities,
     probe_strategy,
+    suggest,
     verification_cadence,
 )
 from app.engine import gaps as uncovered_prerequisites
@@ -91,6 +93,9 @@ class ConceptView:
     status: ConceptStatus
     mastery: float
     review_due: bool
+    importance: int
+    priority: float  # 0-100, personal (TECH_SPEC D24)
+    tags: tuple[str, ...] = ()  # only on branch options, e.g. "Most important next"
 
 
 @dataclass(frozen=True)
@@ -103,6 +108,8 @@ class CurriculumView:
 @dataclass(frozen=True)
 class ChoiceView:
     options: list[ConceptView]
+    suggested: str  # the option "Suggest a path" recommends
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -243,7 +250,12 @@ class LearningService:
                 options=list(step.options),
             )
             views = {v.key: v for v in self._concept_views(graph, learner)}
-            return ChoiceView([views[key] for key in step.options])
+            suggestion = suggest(graph, learner, step.options, priorities(graph, learner))
+            return ChoiceView(
+                [replace(views[key], tags=suggestion.tags[key]) for key in step.options],
+                suggested=suggestion.concept_id,
+                reason=suggestion.reason,
+            )
         lesson = self._open_session(curriculum, graph, learner, step, _why(step, curriculum, graph))
         _audit_decision(
             f"Next: {step.concept_id} ({step.reason.value})",
@@ -776,6 +788,7 @@ class LearningService:
 
     def _concept_views(self, graph: ConceptGraph, learner: LearnerModel) -> list[ConceptView]:
         now = self._clock()
+        scores = priorities(graph, learner)
         return [
             ConceptView(
                 key=c.id,
@@ -788,6 +801,8 @@ class LearningService:
                 mastery=learner.state(c.id).mastery,
                 review_due=learner.standing(c.id) is Standing.PASSED
                 and learner.is_due_for_review(c.id, now),
+                importance=c.importance,
+                priority=scores[c.id],
             )
             for c in graph
         ]
@@ -988,6 +1003,8 @@ def _raw_view(curriculum: CurriculumRow) -> CurriculumView:
             status="locked" if row.prerequisites else "available",
             mastery=0.0,
             review_due=False,
+            importance=row.importance or 3,
+            priority=0.0,
         )
         for row in curriculum.concepts
     ]

@@ -139,7 +139,8 @@ export default function ConceptGraph({
         }
         onNodeClick={(node) => onSelect?.(node.concept)}
         nodeCanvasObject={(node, ctx, scale) => {
-          const radius = 7;
+          // Bigger nodes matter more to this learner (TECH_SPEC D24).
+          const radius = 5 + (node.concept.priority / 100) * 6;
           const x = node.x ?? 0;
           const y = node.y ?? 0;
           ctx.globalAlpha = highlighted && !highlighted.has(String(node.id)) ? 0.25 : 1;

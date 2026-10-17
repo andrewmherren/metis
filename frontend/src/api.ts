@@ -28,6 +28,9 @@ export interface Concept {
   status: ConceptStatus;
   mastery: number;
   review_due: boolean;
+  importance: number; // 1 (elective) .. 5 (essential)
+  priority: number; // 0-100, personal
+  tags: string[]; // on branch options
 }
 
 export interface Curriculum extends CurriculumSummary {
@@ -62,10 +65,15 @@ export interface Lesson {
   can_advance: boolean;
 }
 
+interface Suggestion {
+  suggested: string | null;
+  suggestion_reason: string | null;
+}
+
 export type NextStep =
-  | { kind: "lesson"; lesson: Lesson; options: Concept[] }
-  | { kind: "choice"; lesson: null; options: Concept[] }
-  | { kind: "done"; lesson: null; options: Concept[] };
+  | ({ kind: "lesson"; lesson: Lesson; options: Concept[] } & Suggestion)
+  | ({ kind: "choice"; lesson: null; options: Concept[] } & Suggestion)
+  | ({ kind: "done"; lesson: null; options: Concept[] } & Suggestion);
 
 export interface ReplyResult {
   lesson: Lesson;

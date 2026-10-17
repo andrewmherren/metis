@@ -572,3 +572,21 @@ def test_assessment_nudges_priorities_for_this_learner(client, session):
     assessment_reply(client, aid, "risk is what worries me")
     state = session.get(ConceptStateRow, (uuid.UUID(cid), "putting_it_together"))
     assert state.priority_adjustment == 1.8
+
+
+def test_branch_choices_come_with_tags_and_a_suggested_path(client):
+    cid = start(client)
+    pass_concept(client, cid, "foundations")
+    pass_concept(client, cid, "key_terms")
+
+    step = next_step(client, cid)
+    assert step["kind"] == "choice"
+    tags = {o["key"]: o["tags"] for o in step["options"]}
+    # Both lead to the essential "putting it together"; risk reaches the goal concept sooner.
+    assert tags == {
+        "growth_basics": ["Most important next"],
+        "risk_basics": ["Shortest path to your goal"],
+    }
+    assert step["suggested"] == "growth_basics"
+    assert "most important idea still ahead" in step["suggestion_reason"]
+    assert all(0 <= o["priority"] <= 100 for o in step["options"])

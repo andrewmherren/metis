@@ -69,10 +69,13 @@ class ConceptOut(BaseModel):
     status: ConceptStatus
     mastery: float
     review_due: bool
+    importance: int  # 1 (elective) .. 5 (essential)
+    priority: float  # 0-100, personal
+    tags: list[str]  # on branch options: "Most important next", "Elective", ...
 
     @classmethod
     def of(cls, view: ConceptView) -> "ConceptOut":
-        return cls(**vars(view))
+        return cls(**{**vars(view), "tags": list(view.tags)})
 
 
 class CurriculumOut(CurriculumSummary):
@@ -148,13 +151,20 @@ class NextOut(BaseModel):
     kind: Literal["lesson", "choice", "done"]
     lesson: LessonOut | None = None
     options: list[ConceptOut] = []
+    suggested: str | None = None  # at a choice: the recommended option ("Suggest a path")
+    suggestion_reason: str | None = None
 
     @classmethod
     def of(cls, result: SessionView | ChoiceView | None) -> "NextOut":
         if result is None:
             return cls(kind="done")
         if isinstance(result, ChoiceView):
-            return cls(kind="choice", options=[ConceptOut.of(o) for o in result.options])
+            return cls(
+                kind="choice",
+                options=[ConceptOut.of(o) for o in result.options],
+                suggested=result.suggested,
+                suggestion_reason=result.reason,
+            )
         return cls(kind="lesson", lesson=LessonOut.of(result))
 
 

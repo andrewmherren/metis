@@ -19,7 +19,7 @@ import SettingsFlyout from "./SettingsFlyout";
 type Phase =
   | { kind: "loading"; message: string }
   | { kind: "lesson"; lesson: Lesson; result: ReplyResult | null }
-  | { kind: "choice"; options: Concept[] }
+  | { kind: "choice"; options: Concept[]; suggested: string | null; reason: string | null }
   | { kind: "assessment" }
   | { kind: "done" }
   | { kind: "error"; message: string };
@@ -46,6 +46,8 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   // when choosing where to go. Switches automatically; the learner can flip it any time.
   const [layout, setLayout] = useState<"chat" | "map">("chat");
   const [hoveredOption, setHoveredOption] = useState<string | null>(null); // dev note #68
+  const [showSuggestion, setShowSuggestion] = useState(false); // dev note #66
+  useEffect(() => setShowSuggestion(false), [phase]);
   useEffect(() => {
     if (phase.kind === "lesson" || phase.kind === "assessment") setLayout("chat");
     else if (phase.kind === "choice" || phase.kind === "done") setLayout("map");
@@ -55,7 +57,13 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   const show = useCallback(
     (step: NextStep) => {
       if (step.kind === "lesson") setPhase({ kind: "lesson", lesson: step.lesson, result: null });
-      else if (step.kind === "choice") setPhase({ kind: "choice", options: step.options });
+      else if (step.kind === "choice")
+        setPhase({
+          kind: "choice",
+          options: step.options,
+          suggested: step.suggested,
+          reason: step.suggestion_reason,
+        });
       else setPhase({ kind: "done" });
       onProgress();
     },
@@ -143,7 +151,11 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           concepts={curriculum.concepts}
           currentKey={currentKey}
           onSelect={selectConcept}
-          highlightKey={phase.kind === "choice" ? hoveredOption : null}
+          highlightKey={
+            phase.kind === "choice"
+              ? (hoveredOption ?? (showSuggestion ? phase.suggested : null))
+              : null
+          }
         />
         <p className="muted small">Click any idea to learn it, practice it, or start there.</p>
       </section>
@@ -182,13 +194,26 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
 
         {phase.kind === "choice" && (
           <div className="card">
-            <h1>Which way next?</h1>
+            <div className="lesson-header">
+              <h1>Which way next?</h1>
+              {phase.suggested && (
+                <button className="secondary" onClick={() => setShowSuggestion(true)}>
+                  ✨ Suggest a path
+                </button>
+              )}
+            </div>
             <p className="muted">A few directions open up from here. Pick the one that interests you most.</p>
+            {showSuggestion && phase.reason && (
+              <p className="note small">
+                <strong>Suggested: </strong>
+                {titles.get(phase.suggested ?? "")}. {phase.reason}
+              </p>
+            )}
             <div className="choices">
               {phase.options.map((option) => (
                 <button
                   key={option.key}
-                  className="choice"
+                  className={`choice ${showSuggestion && option.key === phase.suggested ? "suggested" : ""}`}
                   onMouseEnter={() => setHoveredOption(option.key)}
                   onMouseLeave={() => setHoveredOption(null)}
                   onFocus={() => setHoveredOption(option.key)}
@@ -201,6 +226,15 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                 >
                   <span className="eyebrow">{option.area}</span>
                   <strong>{option.title}</strong>
+                  {option.tags.length > 0 && (
+                    <span className="tags">
+                      {option.tags.map((tag) => (
+                        <span key={tag} className={`tag ${tag === "Elective" ? "muted-tag" : ""}`}>
+                          {tag}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                   <span className="muted small">{option.why_it_matters}</span>
                 </button>
               ))}

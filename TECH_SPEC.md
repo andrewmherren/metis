@@ -232,6 +232,20 @@ From dev note #74. A 📚 Resources flyout on lessons holds 2–3 practice ideas
   - `model` (`ModelLinks`): the model gives specific URLs. Only plain http(s) URLs are used; anything else falls back to a search link. Shown with an "occasionally out of date" note.
   - Drew: this app is an LLM wrapper, not a curated catalog, so there will never be a vetted link list. The choice is between these two trade-offs.
 
+### D24. Personal priority, route tags and "Suggest a path": **Decided** (2026-10-17)
+From dev notes #66 and #68 and Drew's answers.
+- **Map-level scores, from generation:**
+  - `importance` (1–5): core versus elective, for a well-rounded understanding.
+  - `goal_relevance` (0–5): how directly it serves the topic the learner typed.
+  - Older maps are scored once in the background the first time they're opened (`CurriculumScorer`).
+- **Personal adjustment:** a per-learner multiplier on `concept_states` (0.2–2, default 1), set by the placement assessment's "nudges": up for interest or low confidence; down, sometimes sharply, where the learner already has much of a concept's value.
+- **Priority:** the `PriorityModel` protocol. The default `WeightedPriority` is 60% importance + 40% goal relevance, times the adjustment, giving 0–100.
+- **Suggestions only:** the engine's ordering is unchanged. At a branch choice:
+  - Options are tagged "Most important next" (leads to the highest-priority uncovered concept), "Shortest path to your goal" (fewest steps to a goal-relevant concept) and "Elective" (priority under 40).
+  - "✨ Suggest a path" recommends one option with a one-line reason and highlights it on the map.
+  - Map nodes are sized by personal priority.
+- **Proposed next (awaiting Drew's OK):** continuous reassessment after each lesson, so placement and nudges adapt even without the initial assessment.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
