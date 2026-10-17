@@ -266,3 +266,21 @@ def test_assess_keeps_only_real_concepts_and_must_place_when_out_of_questions(gr
     last = tutor.assess(graph, "investing", [Turn("tutor", "Q?"), Turn("learner", "A")], 0)
     assert (last.done, last.known_concept_ids) == (True, ["shares"])
     assert "place the learner now" in llm.calls[1].prompt
+
+
+def test_discuss_sees_the_learners_check_answers_not_just_their_questions(graph):
+    from app.tutor import Discussion
+
+    llm = FakeLLM([Discussion(answer="Right.", about_concept_id="markets")])
+    history = [
+        Turn("tutor", "What is a market?", "answer"),
+        Turn("learner", "Where buyers meet sellers", "answer"),
+        Turn("learner", "Who sets prices?", "ask"),
+        Turn("tutor", "Buyers and sellers together.", "ask"),
+    ]
+    make_tutor(llm).discuss(graph, "markets", "And then?", {"shares"}, history=history)
+
+    prompt = llm.calls[0].prompt
+    assert "LEARNER (answer): <learner_input>\nWhere buyers meet sellers" in prompt
+    assert "LEARNER (question): <learner_input>\nWho sets prices?" in prompt
+    assert "TUTOR (check): What is a market?" in prompt

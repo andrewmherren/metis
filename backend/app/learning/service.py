@@ -440,7 +440,9 @@ class LearningService:
         question: str,
     ) -> None:
         key = lesson.concept_key
-        history = [Turn(m["role"], m["text"]) for m in lesson.messages if m.get("mode") == "ask"]
+        # The whole lesson conversation: the learner's check answers show what they already
+        # understand, which the answer should build on (dev note #94).
+        history = [Turn(m["role"], m["text"], m.get("mode", "answer")) for m in lesson.messages]
         reply = self._tutor.discuss(
             graph, key, question, learner.cleared(), lesson.explanation, history
         )

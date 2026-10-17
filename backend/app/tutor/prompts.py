@@ -164,10 +164,16 @@ def discuss_prompt(
     history: Sequence[Turn],
     question: str,
 ) -> str:
+    labels = {
+        ("tutor", "answer"): "TUTOR (check)",
+        ("learner", "answer"): "LEARNER (answer)",
+        ("tutor", "ask"): "TUTOR (reply)",
+        ("learner", "ask"): "LEARNER (question)",
+    }
     lines = []
-    for turn in history[-6:]:  # recent Q&A only: enough context, bounded cost
+    for turn in history[-12:]:  # recent conversation only: enough context, bounded cost
         text = _learner_input(turn.text) if turn.role == "learner" else turn.text
-        lines.append(f"{turn.role.upper()}: {text}")
+        lines.append(f"{labels[(turn.role, turn.mode)]}: {text}")
     recent = "\n\n".join(lines) or "(none)"
     concepts = "\n".join(f"- {c.id}: {c.title}: {c.summary}" for c in catalog)
     return f"""\
@@ -183,7 +189,8 @@ The learner already understands:
 All concepts in the curriculum (id: title: summary):
 {concepts}
 
-Earlier questions in this lesson:
+The lesson conversation so far (the tutor's check questions, the learner's answers, and \
+any questions they asked); use what the learner has already said:
 {recent}
 
 The learner now asks:
