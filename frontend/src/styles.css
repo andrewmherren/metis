@@ -740,3 +740,44 @@ button.advance:disabled {
 .chat-intro > :first-child {
   margin-top: 0;
 }
+
+/* --- lesson resources (dev note #74) --- */
+
+.lesson-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.resources {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.resources-panel {
+  width: min(420px, 85vw);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.resources-panel ul {
+  padding-left: 1.2rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.resource-links li {
+  margin-bottom: 0.5rem;
+}
+
+button.attention {
+  border-color: var(--warn);
+  color: var(--warn);
+  animation: pulse 1.6s ease-in-out 3;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 6px var(--warn-soft);
+  }
+}

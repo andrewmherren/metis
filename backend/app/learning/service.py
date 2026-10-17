@@ -55,6 +55,7 @@ from app.models import (
     ParkedQuestionRow,
 )
 from app.tutor import Turn, Tutor
+from app.tutor.resources import LessonResources, LinkSource
 
 Clock = Callable[[], datetime]
 SessionFactory = Callable[[], AbstractContextManager[Session]]
@@ -185,9 +186,19 @@ class LearningService:
         self._session.commit()
         return self.get_curriculum(curriculum_id)
 
-    def update_settings(self, curriculum_id: uuid.UUID, branch_mode: str) -> CurriculumView:
+    def update_settings(
+        self,
+        curriculum_id: uuid.UUID,
+        branch_mode: str | None = None,
+        resource_links: str | None = None,
+    ) -> CurriculumView:
         curriculum = self._curriculum(curriculum_id)
-        curriculum.branch_mode = _branch_mode(branch_mode)
+        if branch_mode is not None:
+            curriculum.branch_mode = _branch_mode(branch_mode)
+        if resource_links is not None:
+            if resource_links not in get_args(LinkSource):
+                raise InvalidInput(f"Unknown resource link source {resource_links!r}")
+            curriculum.resource_links = resource_links
         self._session.commit()
         return self.get_curriculum(curriculum_id)
 
@@ -500,6 +511,26 @@ class LearningService:
         if learner.standing(key) is Standing.PASSED:
             return 1.0
         return min(1.0, learner.state(key).mastery / learner.policy.mastery_threshold)
+
+    def lesson_resources(self, lesson_id: uuid.UUID) -> LessonResources:
+        """Practice ideas and links for a lesson, generated once per link source and cached."""
+        lesson = self._session.get(LessonRow, lesson_id)
+        if lesson is None:
+            raise NotFound("Lesson not found")
+        curriculum = self._curriculum(lesson.curriculum_id)
+        cached = LessonResources.model_validate(lesson.resources) if lesson.resources else None
+        if cached is not None and cached.source == curriculum.resource_links:
+            return cached
+        set_ids(lesson_id=lesson.id)
+        resources = self._tutor.suggest_resources(
+            graph_from_rows(curriculum),
+            lesson.concept_key,
+            self._learner(curriculum.id).cleared(),
+            curriculum.resource_links,
+        )
+        lesson.resources = resources.model_dump()
+        self._session.commit()
+        return resources
 
     # --- tangent questions ---
 

@@ -9,6 +9,7 @@ export type ConceptStatus =
   | "unproven";
 export type CurriculumStatus = "generating" | "draft" | "active" | "failed";
 export type BranchMode = "branch" | "fork";
+export type LinkSource = "search" | "model";
 
 export interface CurriculumSummary {
   id: string;
@@ -32,6 +33,7 @@ export interface Concept {
 export interface Curriculum extends CurriculumSummary {
   error: string | null;
   branch_mode: BranchMode;
+  resource_links: LinkSource;
   focus_concept: string | null;
   current_concept: string | null;
   concepts: Concept[];
@@ -80,6 +82,12 @@ export interface QuestionResult {
   parked: boolean;
 }
 
+export interface LessonResources {
+  source: LinkSource;
+  practice_ideas: string[];
+  links: { title: string; why: string; url: string; kind: "search" | "direct" }[];
+}
+
 export interface Assessment {
   id: string;
   messages: Message[];
@@ -121,8 +129,12 @@ export const api = {
   getCurriculum: (id: string) => request<Curriculum>("GET", `/curricula/${id}`),
   approve: (id: string, branchMode: BranchMode) =>
     request<Curriculum>("POST", `/curricula/${id}/approve`, { branch_mode: branchMode }),
-  updateSettings: (id: string, branchMode: BranchMode) =>
-    request<Curriculum>("PUT", `/curricula/${id}/settings`, { branch_mode: branchMode }),
+  updateSettings: (
+    id: string,
+    settings: { branch_mode?: BranchMode; resource_links?: LinkSource },
+  ) => request<Curriculum>("PUT", `/curricula/${id}/settings`, settings),
+  lessonResources: (lessonId: string) =>
+    request<LessonResources>("GET", `/lessons/${lessonId}/resources`),
   deleteCurriculum: (id: string) => request<void>("DELETE", `/curricula/${id}`),
   next: (id: string) => request<NextStep>("POST", `/curricula/${id}/next`),
   choose: (id: string, conceptKey: string) =>

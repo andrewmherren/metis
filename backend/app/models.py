@@ -48,6 +48,9 @@ class CurriculumRow(Base):
 
     # Learning path (TECH_SPEC D17)
     branch_mode: Mapped[str] = mapped_column(String(16), default="branch")  # engine.BranchMode
+    # Where lesson resource links come from: "search" (built search links) or "model"
+    # (specific URLs the model suggests). TECH_SPEC D23.
+    resource_links: Mapped[str] = mapped_column(String(16), default="search")
     focus_concept: Mapped[str | None] = mapped_column(String(100))
     focus_area: Mapped[str | None] = mapped_column(String(100))
     # Prerequisites probed before teaching the focus concept: key -> known? (TECH_SPEC D19)
@@ -125,6 +128,8 @@ class LessonRow(Base):
     follow_ups: Mapped[int] = mapped_column(default=0)  # in the current round
     round_start: Mapped[int] = mapped_column(default=0)  # index of the round's first message
     why: Mapped[str] = mapped_column(Text, default="")  # learner-facing reason for this session
+    # Practice ideas and links for further reading, generated on first request (TECH_SPEC D23)
+    resources: Mapped[dict | None] = mapped_column(JSONB)
     score: Mapped[float | None]
     misconceptions: Mapped[list[str] | None] = mapped_column(JSONB)
     passed: Mapped[bool | None]

@@ -20,6 +20,7 @@ from app.api.schemas import (
     ReplyRequest,
     SettingsRequest,
 )
+from app.tutor.resources import LessonResources
 
 router = APIRouter(prefix="/api")
 
@@ -58,7 +59,9 @@ def approve_curriculum(
 def update_settings(
     curriculum_id: uuid.UUID, body: SettingsRequest, service: Service
 ) -> CurriculumOut:
-    return CurriculumOut.of_view(service.update_settings(curriculum_id, body.branch_mode))
+    return CurriculumOut.of_view(
+        service.update_settings(curriculum_id, body.branch_mode, body.resource_links)
+    )
 
 
 @router.delete("/curricula/{curriculum_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -89,6 +92,12 @@ def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service)
 @router.post("/lessons/{lesson_id}/reply")
 def reply(lesson_id: uuid.UUID, body: ReplyRequest, service: Service) -> ReplyOut:
     return ReplyOut.of(service.reply(lesson_id, body.message, body.mode))
+
+
+@router.get("/lessons/{lesson_id}/resources")
+def lesson_resources(lesson_id: uuid.UUID, service: Service) -> LessonResources:
+    """Practice ideas and further-reading links for a lesson (generated on first request)."""
+    return service.lesson_resources(lesson_id)
 
 
 @router.post("/lessons/{lesson_id}/advance")

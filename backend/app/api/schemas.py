@@ -31,7 +31,8 @@ class ApproveRequest(BaseModel):
 
 
 class SettingsRequest(BaseModel):
-    branch_mode: BranchMode
+    branch_mode: BranchMode | None = None
+    resource_links: Literal["search", "model"] | None = None
 
 
 class ConceptKeyRequest(BaseModel):
@@ -77,6 +78,7 @@ class ConceptOut(BaseModel):
 class CurriculumOut(CurriculumSummary):
     error: str | None
     branch_mode: BranchMode
+    resource_links: Literal["search", "model"]
     focus_concept: str | None
     current_concept: str | None
     concepts: list[ConceptOut]
@@ -91,6 +93,7 @@ class CurriculumOut(CurriculumSummary):
             created_at=row.created_at,
             error=row.error,
             branch_mode=row.branch_mode,
+            resource_links=row.resource_links,
             focus_concept=row.focus_concept,
             current_concept=view.current_concept,
             concepts=[ConceptOut.of(c) for c in view.concepts],

@@ -13,6 +13,7 @@ import AskQuestion from "./AskQuestion";
 import AssessmentPanel from "./AssessmentPanel";
 import ConceptGraph from "./ConceptGraph";
 import LessonChat from "./LessonChat";
+import ResourcesButton from "./ResourcesButton";
 import SettingsFlyout from "./SettingsFlyout";
 
 type Phase =
@@ -209,8 +210,18 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
 
         {lessonPhase && (
           <article className="card lesson">
-            <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
-            <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
+            <div className="lesson-header">
+              <div>
+                <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
+                <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
+              </div>
+              {!QUICK_CHECKS.includes(lessonPhase.lesson.reason) && (
+                <ResourcesButton
+                  lessonId={lessonPhase.lesson.id}
+                  source={curriculum.resource_links}
+                />
+              )}
+            </div>
             {lessonPhase.lesson.why && <p className="muted small why">{lessonPhase.lesson.why}</p>}
             {lessonPhase.lesson.reason === "probe" && curriculum.focus_concept && (
               <p className="muted">

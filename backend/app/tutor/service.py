@@ -8,6 +8,7 @@ from app.engine import Concept, ConceptGraph, GraphError
 from app.llm import LLMError, StructuredLLM
 from app.tutor import prompts
 from app.tutor.conversation import Turn
+from app.tutor.resources import LessonResources, LinkSource, ResourceSuggestions, link_strategy
 from app.tutor.schemas import (
     AssessmentTurn,
     CheckQuestion,
@@ -195,6 +196,27 @@ class Tutor:
             turn = turn.model_copy(update={"done": True})
         known = [cid for cid in turn.known_concept_ids if cid in graph]
         return turn.model_copy(update={"known_concept_ids": known if turn.done else []})
+
+    def suggest_resources(
+        self, graph: ConceptGraph, concept_id: str, known: Iterable[str], source: LinkSource
+    ) -> LessonResources:
+        """Practice ideas and further-reading links for a lesson (TECH_SPEC D23)."""
+        strategy = link_strategy(source)
+        known_ids = set(known)
+        suggestions = self._llm.generate(
+            system=prompts.TUTOR_SYSTEM,
+            prompt=prompts.resources_prompt(
+                graph[concept_id], [c for c in graph if c.id in known_ids], strategy.asks_for_urls
+            ),
+            output_type=ResourceSuggestions,
+            model=self._tutor_model,
+            effort="low",
+        )
+        return LessonResources(
+            source=source,
+            practice_ideas=[idea for idea in suggestions.practice_ideas if idea.strip()],
+            links=[strategy.to_link(s) for s in suggestions.links if s.title.strip()],
+        )
 
     def route_question(self, graph: ConceptGraph, question: str) -> QuestionRouting:
         """Find which concept answers an out-of-order question, plus a one-line answer for now."""

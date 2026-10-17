@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from app.llm import Effort
 from app.llm.client import PartialCallback, T
 from app.llm.streaming import consume_json_stream
+from app.tutor.resources import ResourceSuggestions, SuggestedLink
 from app.tutor.schemas import (
     AssessmentTurn,
     CheckQuestion,
@@ -78,6 +79,18 @@ class FakeTutorLLM:
             return CheckQuestion(question=f"In your own words, what is {_checked_title(prompt)}?")
         if output_type is CheckTurn:
             return _check_turn(prompt, inputs)
+        if output_type is ResourceSuggestions:
+            return ResourceSuggestions(
+                practice_ideas=["(Fake) Try spotting this idea in the news today."],
+                links=[
+                    SuggestedLink(
+                        title="(Fake) Beginner guide",
+                        why="A gentle overview.",
+                        search_query="beginner guide",
+                        url="https://example.com/guide",
+                    )
+                ],
+            )
         if output_type is AssessmentTurn:
             return _assessment(prompt, inputs)
         if output_type is Discussion:

@@ -251,3 +251,24 @@ understand. Be conservative; anything you skip will be double-checked later. If 
 know an advanced concept, its foundations can be included too.
 - level: a few plain words, e.g. "New to this" or "Solid on the basics".
 - reply: a warm summary of what you noticed and where they'll start."""
+
+
+def resources_prompt(concept: Concept, known: Iterable[Concept], want_urls: bool) -> str:
+    links = (
+        "For each link give a specific URL from a well-known, reputable site you are confident "
+        "exists, plus a search_query that would find it."
+        if want_urls
+        else "For each link give a search_query that finds good material (you may use "
+        "site:, e.g. site:investopedia.com); leave url empty."
+    )
+    return f"""\
+Suggest ways for a beginner to go further with this concept:
+- {concept.title}: {concept.summary}
+
+They already understand:
+{_concept_lines(known)}
+
+Give:
+- practice_ideas: 2-3 small, concrete things to try (e.g. look something up, a quick \
+calculation, notice it in daily life), suited to what they know.
+- links: 2-4 places to read or watch more, pitched at a beginner. {links}"""

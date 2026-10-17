@@ -224,6 +224,14 @@ An advisor-style conversation that places the learner on the map, available at m
 - **Storage:** `assessments` table, with at most one open assessment per curriculum (partial unique index).
 - **Alternatives for later:** marking judged-known concepts as `passed`; placement as a starting focus rather than skips.
 
+### D23. Lesson resources (practice ideas and links): **Decided** (2026-10-17)
+From dev note #74. A 📚 Resources flyout on lessons holds 2–3 practice ideas and 2–4 places to read or watch more.
+- **Fetched in the background:** resources load when a lesson opens (`GET /lessons/{id}/resources`), and the button pulses once they're ready. Results are cached on the lesson per link source.
+- **Link source is a per-curriculum setting, behind a `LinkStrategy` protocol:**
+  - `search` (default, `SearchLinks`): the model gives search terms and the app builds search links, so links can never be broken or invented.
+  - `model` (`ModelLinks`): the model gives specific URLs. Only plain http(s) URLs are used; anything else falls back to a search link. Shown with an "occasionally out of date" note.
+  - Drew: this app is an LLM wrapper, not a curated catalog, so there will never be a vetted link list. The choice is between these two trade-offs.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

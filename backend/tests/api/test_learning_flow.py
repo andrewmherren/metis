@@ -507,3 +507,34 @@ def test_assessment_restarts_the_path_from_the_new_placement(client):
     assessment_reply(client, aid, LONG)
     response = client.post(f"/api/lessons/{abandoned['id']}/reply", json={"message": GOOD})
     assert response.status_code == 404  # replaced by the new placement
+
+
+# --- resources ---
+
+
+def test_lesson_resources_are_generated_once_and_follow_the_link_setting(client, llm, monkeypatch):
+    cid = start(client)
+    current = lesson(client, cid)
+
+    first = client.get(f"/api/lessons/{current['id']}/resources").json()
+    assert first["source"] == "search"
+    assert first["practice_ideas"]
+    assert first["links"][0]["kind"] == "search"
+    assert first["links"][0]["url"].startswith("https://duckduckgo.com/?q=")
+
+    calls = []
+    original = llm.generate
+    monkeypatch.setattr(llm, "generate", lambda **kw: calls.append(1) or original(**kw))
+    assert client.get(f"/api/lessons/{current['id']}/resources").json() == first  # cached
+    assert calls == []
+
+    client.put(f"/api/curricula/{cid}/settings", json={"resource_links": "model"})
+    switched = client.get(f"/api/lessons/{current['id']}/resources").json()
+    assert switched["source"] == "model"
+    assert switched["links"][0] == {
+        "title": "(Fake) Beginner guide",
+        "why": "A gentle overview.",
+        "url": "https://example.com/guide",
+        "kind": "direct",
+    }
+    assert curriculum(client, cid)["resource_links"] == "model"
