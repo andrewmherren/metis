@@ -4,23 +4,23 @@ version = "0.1.0"
 description = "AI tutor API: concept graph, learner model, and LLM-backed teaching."
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.32",
-    "pydantic-settings>=2.6",
-    "sqlalchemy>=2.0",
-    "psycopg[binary]>=3.2",
-    "alembic>=1.14",
-    "anthropic>=1.15.0",
-    "openai>=3.33.0",
+    "fastapi==0.143.3",
+    "uvicorn[standard]==0.54.0",
+    "pydantic-settings==2.16.0",
+    "sqlalchemy==2.1.5",
+    "psycopg[binary]==3.3.6",
+    "alembic==1.20.0",
+    "anthropic==1.15.0",
+    "openai==3.33.0",
     "pyjwt[crypto]==2.15.1",
     "limits==5.8.0",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
-    "httpx>=0.28",
-    "ruff>=0.8",
+    "pytest==9.1.1",
+    "httpx==0.28.1",
+    "ruff==0.17.1",
     "pyright==1.1.414",
 ]
 

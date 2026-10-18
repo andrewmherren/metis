@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: app
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # this machine only, not the LAN (review S13)
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -38,7 +38,7 @@ services:
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
       WATCHFILES_FORCE_POLLING: "true" # file events don't cross Windows bind mounts
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000" # this machine only, not the LAN (review S13)
     extra_hosts:
       - "host.docker.internal:host-gateway" # reach Ollama on the host (automatic on Docker Desktop)
     volumes:
@@ -54,7 +54,7 @@ services:
       API_PROXY_TARGET: http://backend:8000
       VITE_APP_NAME: ${APP_NAME:?Set APP_NAME in .env} # Vite only exposes VITE_* vars to the browser
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173" # this machine only, not the LAN (review S13)
     volumes:
       - ./frontend:/app
       - /app/node_modules # keep the image's node_modules, not the host's (empty) folder
@@ -79,7 +79,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080" # this machine only, not the LAN (review S13)
     volumes:
       - ./keycloak/realm-teacher.json:/opt/keycloak/data/import/realm-teacher.json:ro
       - keycloak:/opt/keycloak/data # owned by the keycloak user in the image

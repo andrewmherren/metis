@@ -519,6 +519,22 @@ export interface components {
             auth: components["schemas"]["AuthConfigOut"] | null;
         };
         /**
+         * ClientContext
+         * @description What the UI was showing when the note was sent (frontend src/devContext.ts).
+         */
+        ClientContext: {
+            /** Curriculumid */
+            curriculumId?: string | null;
+            /** Lessonid */
+            lessonId?: string | null;
+            /** Phase */
+            phase?: string | null;
+            /** Lastaction */
+            lastAction?: string | null;
+            /** Viewport */
+            viewport?: string | null;
+        };
+        /**
          * Complexity
          * @description How demanding lessons are, per map (TECH_SPEC D28). Easy was the original level.
          * @enum {string}
@@ -649,13 +665,8 @@ export interface components {
             curriculum_id?: string | null;
             /** Lesson Id */
             lesson_id?: string | null;
-            /**
-             * Client
-             * @default {}
-             */
-            client: {
-                [key: string]: unknown;
-            };
+            /** @default {} */
+            client: components["schemas"]["ClientContext"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {

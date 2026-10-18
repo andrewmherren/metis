@@ -2,8 +2,9 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN npm install
+COPY package.json package-lock.json ./
+# npm ci: exactly the lockfile, or fail (review S14).
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 

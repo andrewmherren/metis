@@ -12,8 +12,9 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-install-project
+COPY pyproject.toml uv.lock ./
+# --locked: install exactly what uv.lock says, and fail if it is out of date (review S14).
+RUN uv sync --locked --no-install-project
 
 COPY . .
 
