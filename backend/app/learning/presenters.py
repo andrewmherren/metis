@@ -26,6 +26,7 @@ from app.learning.views import (
     WhyCode,
 )
 from app.models import AssessmentRow, CurriculumRow, LessonRow
+from app.urls import safe_url
 
 MAX_ASSESSMENT_QUESTIONS = 5  # a brief placement conversation (TECH_SPEC D22)
 
@@ -146,7 +147,8 @@ def session_view(
         new_terms=list(lesson.new_terms),
         gaps=list(lesson.gaps),
         sources=[
-            CitedSource(n, source["url"], source["title"])
+            # Checked again on the way out, whatever stored them (review S15).
+            CitedSource(n, safe_url(source["url"]) or "", source["title"])
             for n, source in enumerate(lesson.sources, 1)
         ],
         messages=messages(lesson.messages),

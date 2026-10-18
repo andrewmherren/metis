@@ -12,6 +12,7 @@ import anthropic
 from app.llm.anthropic_client import DEFAULT_RETRIES, usage_of
 from app.llm.client import LLMError, LLMRefusalError, Usage, UsageCallback
 from app.llm.research import Source
+from app.urls import safe_url
 
 _MAX_TOKENS = 4000
 _MAX_CONTINUATIONS = 2  # a long search can pause the turn; carry on at most this often
@@ -76,7 +77,9 @@ def sources_from(blocks: list[Any]) -> list[Source]:
         for citation in getattr(block, "citations", None) or ():
             if getattr(citation, "type", None) != "web_search_result_location":
                 continue
-            url = citation.url
+            url = safe_url(citation.url or "")
+            if url is None:  # not a plain web page: never shown as a link (review S15)
+                continue
             title, excerpts = found.setdefault(url, (citation.title or url, []))
             quoted = (citation.cited_text or "").strip()
             if quoted and quoted not in excerpts:

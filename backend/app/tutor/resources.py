@@ -8,11 +8,12 @@ Where links come from is a per-curriculum choice, behind `LinkStrategy`:
 """
 
 from typing import Literal, Protocol
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus
 
 from pydantic import BaseModel, Field
 
 from app.domain import LinkSource
+from app.urls import safe_url
 
 __all__ = ["LinkSource"]  # re-exported for callers of this module
 
@@ -72,11 +73,9 @@ class ModelLinks:
     asks_for_urls = True
 
     def to_link(self, suggestion: SuggestedLink) -> Link:
-        parsed = urlparse(suggestion.url.strip())
-        if parsed.scheme in ("http", "https") and parsed.netloc:
-            return Link(
-                title=suggestion.title, why=suggestion.why, url=parsed.geturl(), kind="direct"
-            )
+        url = safe_url(suggestion.url)
+        if url is not None:
+            return Link(title=suggestion.title, why=suggestion.why, url=url, kind="direct")
         return _search(suggestion)
 
 

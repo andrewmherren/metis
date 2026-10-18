@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { api, type LessonResources, type LinkSource } from "../api";
+import { safeHref } from "../lib/links";
 
 /**
  * Practice ideas and links for going further (dev note #74, TECH_SPEC D23). Fetched in the
@@ -62,7 +63,7 @@ export default function ResourcesButton({
               <ul className="resource-links">
                 {resources.links.map((link) => (
                   <li key={link.url}>
-                    <a href={link.url} target="_blank" rel="noopener noreferrer">
+                    <a href={safeHref(link.url)} target="_blank" rel="noopener noreferrer">
                       {link.title}
                     </a>
                     {link.kind === "search" && <span className="muted small"> (search)</span>}

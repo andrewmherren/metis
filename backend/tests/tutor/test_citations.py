@@ -65,3 +65,17 @@ def test_sources_come_only_from_passages_claude_cited():
         Source("https://b.example", "B", ("one", "three")),  # most cited first
         Source("https://a.example", "A", ("two",)),
     ]
+
+
+def test_only_plain_web_addresses_become_sources():
+    blocks = [
+        SimpleNamespace(
+            type="text",
+            citations=[
+                citation("javascript:alert(1)", "Evil", "x"),
+                citation("https://user@host.example/", "Credentials", "x"),
+                citation("https://ok.example/page", "OK", "fine"),
+            ],
+        )
+    ]
+    assert [s.url for s in sources_from(blocks)] == ["https://ok.example/page"]

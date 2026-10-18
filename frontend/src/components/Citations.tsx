@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Lesson } from "../api";
+import { safeHref } from "../lib/links";
 
 type Source = Lesson["sources"][number];
 
@@ -18,11 +19,12 @@ export function CitedText({ text, sources }: { text: string; sources: Source[] }
   let last = 0;
   for (const match of text.matchAll(MARKER)) {
     const source = byNumber.get(Number(match[1]));
-    if (!source) continue;
+    const href = source && safeHref(source.url);
+    if (!source || !href) continue;
     parts.push(text.slice(last, match.index));
     parts.push(
       <sup key={match.index} className="cite">
-        <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.title}>
+        <a href={href} target="_blank" rel="noopener noreferrer" title={source.title}>
           {source.number}
         </a>
       </sup>,
@@ -54,9 +56,13 @@ export function SourcesButton({ sources }: { sources: Source[] }) {
           <ol className="source-list">
             {sources.map((source) => (
               <li key={source.number} value={source.number}>
-                <a href={source.url} target="_blank" rel="noopener noreferrer">
-                  {source.title}
-                </a>
+                {safeHref(source.url) ? (
+                  <a href={safeHref(source.url)} target="_blank" rel="noopener noreferrer">
+                    {source.title}
+                  </a>
+                ) : (
+                  source.title
+                )}
                 <div className="muted small">{hostname(source.url)}</div>
               </li>
             ))}
