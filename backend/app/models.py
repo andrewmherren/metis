@@ -8,6 +8,7 @@ curriculum versions (TECH_SPEC D15).
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -64,6 +65,17 @@ class LearnerRow(Base):
     model_profile: Mapped[str | None] = mapped_column(String(32))
     # An anonymous learner who later signed in: their maps moved to this account.
     merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
+
+
+class AppSettingRow(Base):
+    """A setting the admin changed from its .env value (app/runtime.py, TECH_SPEC D38)."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[uuid.UUID | None]  # the admin; no foreign key: the log outlives them
 
 
 class ModelUsageRow(Base):

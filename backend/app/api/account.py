@@ -7,9 +7,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.accounts import COOKIE, Principal
-from app.api.deps import LearnersDep, PrincipalDep
+from app.api.deps import CurrentSettings, LearnersDep, PrincipalDep
 from app.api.schemas import Out
-from app.config import get_settings
+from app.config import Settings
 from app.db import get_session
 from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.learning.repository import Repository
@@ -32,8 +32,7 @@ class MeOut(Out):
     max_maps: int  # their plan's limit
 
     @classmethod
-    def of(cls, principal: Principal, maps: int) -> "MeOut":
-        settings = get_settings()
+    def of(cls, principal: Principal, maps: int, settings: Settings) -> "MeOut":
         account = principal.kind is LearnerKind.ACCOUNT
         return cls(
             kind=principal.kind,
@@ -65,8 +64,8 @@ def _maps(session: Session, principal: Principal) -> int:
 
 
 @router.get("/me")
-def me(principal: PrincipalDep, session: SessionDep) -> MeOut:
-    return MeOut.of(principal, _maps(session, principal))
+def me(principal: PrincipalDep, session: SessionDep, settings: CurrentSettings) -> MeOut:
+    return MeOut.of(principal, _maps(session, principal), settings)
 
 
 @router.put("/me/settings")
@@ -75,9 +74,10 @@ def update_settings(
     principal: PrincipalDep,
     learners: LearnersDep,
     session: SessionDep,
+    settings: CurrentSettings,
 ) -> MeOut:
     updated = learners.update_settings(principal, body.theme, body.audit_level)
-    return MeOut.of(updated, _maps(session, updated))
+    return MeOut.of(updated, _maps(session, updated), settings)
 
 
 @router.post("/session")
@@ -87,8 +87,9 @@ def sign_in(
     principal: PrincipalDep,
     learners: LearnersDep,
     session: SessionDep,
+    settings: CurrentSettings,
 ) -> MeOut:
     """Call once after signing in: the anonymous learner's maps move into the account."""
     signed_in = learners.sign_in(principal, request.cookies.get(COOKIE))
     response.delete_cookie(COOKIE)  # the anonymous learner is now part of the account
-    return MeOut.of(signed_in, _maps(session, signed_in))
+    return MeOut.of(signed_in, _maps(session, signed_in), settings)

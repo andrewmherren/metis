@@ -8,7 +8,7 @@ import pytest
 
 from app.accounts import PlanLimits
 from app.accounts.usage import UsageMeter
-from app.api.deps import get_settings, get_tutors, get_write_limit
+from app.api.deps import get_runtime, get_settings, get_tutors
 from app.api.limits import Busy, InFlight
 from app.audit.llm import AuditedLLM
 from app.llm.profiles import TierModels, profile_assignment
@@ -69,7 +69,7 @@ def test_a_learner_runs_one_model_request_at_a_time():
 
 def test_writes_per_address_are_limited_but_reads_are_not(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "writes_per_minute_per_ip", 2)
-    get_write_limit.cache_clear()
+    get_runtime.cache_clear()
     for _ in range(2):
         create(client)
     assert client.post("/api/curricula", json={"topic": "one too many"}).status_code == 429

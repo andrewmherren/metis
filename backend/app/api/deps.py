@@ -19,7 +19,7 @@ from app.accounts import (
 from app.accounts.usage import UsageMeter
 from app.api.limits import InFlight, WriteRateLimit
 from app.audit.context import set_ids
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import get_session, session_factory
 from app.learning import (
     Assessments,
@@ -36,39 +36,9 @@ from app.learning import (
 )
 from app.learning.base import UseCase
 from app.learning.jobs import AfterResponse, JobQueue, JobRunner
+from app.runtime import RuntimeSettings
 from app.tutor import Tutor
 from app.tutor.factory import Tutors, build_tutors
-
-
-@lru_cache
-def get_tutors() -> Tutors:
-    """One model connection for the app; each learner's tutor uses their profile (D32) and
-    is metered against their daily budget (review S1)."""
-    settings = get_settings()
-    meter = UsageMeter(session_factory(), get_policies().usage, get_clock(), settings.llm_provider)
-    return build_tutors(settings, meter)
-
-
-def _tutor_for(principal: Principal, tutors: Tutors) -> Tutor:
-    return tutors.for_learner(
-        principal.learner_id, principal.model_profile, principal.kind, principal.plan
-    )
-
-
-@lru_cache
-def get_in_flight() -> InFlight:
-    return InFlight(get_settings().model_calls_in_flight)
-
-
-@lru_cache
-def get_write_limit() -> WriteRateLimit:
-    return WriteRateLimit(get_settings().writes_per_minute_per_ip)
-
-
-@lru_cache
-def get_policies() -> LearningPolicies:
-    """Every swappable rule, built from settings once (TECH_SPEC D31)."""
-    return build_policies(get_settings())
 
 
 @lru_cache
@@ -84,6 +54,63 @@ def get_clock() -> Clock:
 def get_session_factory() -> SessionFactory:
     """For work that outlives the request (background generation)."""
     return session_factory()
+
+
+# --- settings an admin can change while the app runs (D38), and what's built from them ---
+
+
+@lru_cache
+def get_runtime() -> RuntimeSettings:
+    return RuntimeSettings(get_settings())
+
+
+RuntimeDep = Annotated[RuntimeSettings, Depends(get_runtime)]
+
+
+def get_current_settings(
+    runtime: RuntimeDep, factory: Annotated[SessionFactory, Depends(get_session_factory)]
+) -> Settings:
+    """.env plus the admin's overrides, re-read every few seconds."""
+    return runtime.current(factory)
+
+
+CurrentSettings = Annotated[Settings, Depends(get_current_settings)]
+
+
+def get_policies(settings: CurrentSettings, runtime: RuntimeDep) -> LearningPolicies:
+    """Every swappable rule, rebuilt only when the settings change (D31, D38)."""
+    return runtime.derived("policies", build_policies)
+
+
+def get_tutors(
+    settings: CurrentSettings,
+    runtime: RuntimeDep,
+    policies: Annotated[LearningPolicies, Depends(get_policies)],
+) -> Tutors:
+    """One model connection; each learner's tutor uses their profile (D32) and is metered
+    against their daily budget (review S1). Rebuilt when the settings change."""
+
+    def build(current: Settings) -> Tutors:
+        meter = UsageMeter(session_factory(), policies.usage, get_clock(), current.llm_provider)
+        return build_tutors(current, meter)
+
+    return runtime.derived("tutors", build)
+
+
+def _tutor_for(principal: Principal, tutors: Tutors) -> Tutor:
+    return tutors.for_learner(
+        principal.learner_id, principal.model_profile, principal.kind, principal.plan
+    )
+
+
+def get_in_flight(settings: CurrentSettings, runtime: RuntimeDep) -> InFlight:
+    return runtime.derived("in_flight", lambda s: InFlight(s.model_calls_in_flight))
+
+
+def get_write_limit() -> WriteRateLimit:
+    """For the middleware, outside dependency injection: the settings as last read."""
+    runtime = get_runtime()
+    return runtime.derived("write_limit", lambda s: WriteRateLimit(s.writes_per_minute_per_ip))
 
 
 def get_learners(

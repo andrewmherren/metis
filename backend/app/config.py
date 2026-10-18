@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://app:app@db:5432/app"
     # Host names the API answers to (comma-separated). "*" only in development.
     allowed_hosts: str = "*"
+    # Only invited, verified emails and admins may use the app (D38). The admin dashboard
+    # can change this and the other knobs in app/runtime.py while the app runs.
+    invite_only: bool = False
 
     # --- models (TECH_SPEC D7, D32, D33). Secrets are SecretStr: out of reprs and logs ---
     llm_provider: LLMProvider = "anthropic"

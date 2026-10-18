@@ -15,7 +15,7 @@ from app import audit
 from app.accounts import Unauthorized
 from app.accounts.usage import SpendLimitReached
 from app.api import account, client, wording
-from app.api.deps import get_write_limit
+from app.api.deps import get_runtime, get_write_limit
 from app.api.limits import Busy
 from app.api.routes import router
 from app.audit.context import AuditContext, bind, use
@@ -32,7 +32,7 @@ PURGE_EVERY_SECONDS = 6 * 60 * 60
 
 
 def _purge() -> None:
-    settings, now = get_settings(), datetime.now(UTC)
+    settings, now = get_runtime().current(session_factory()), datetime.now(UTC)
     with session_factory()() as session:
         events = purge_expired(session, settings.audit_retention_days, now)
         security = purge_security_events(session, settings.security_retention_days, now)
