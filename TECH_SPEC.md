@@ -91,7 +91,7 @@ AI agents may never read secret files or print secret values. This is enforced b
 
 ### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Decided** (2026-10-18)
 Playwright MCP was rejected as too token-heavy (it streams page snapshots and screenshots into context). Automated e2e tests cost no tokens and are a portfolio asset; Claude in Chrome covers occasional "look at it" checks.
-- *Built 2026-10-18:* `docker compose --profile e2e run --rm e2e` (see `e2e/README.md`) drives Chromium against the dev stack. The tests refuse to run unless `/api/health` reports the fake model, so they never spend money, and each one deletes the map it made. The e2e service has no `depends_on`: starting dependencies would recreate the backend on the real model.
+- *Built 2026-10-18:* `docker compose --profile e2e run --rm e2e` (see `e2e/README.md`) drives Chromium against the dev stack. The tests refuse to run unless `/api/health` reports the fake model, so they never spend money, and each one deletes the map it made. The e2e service has no `depends_on`: starting dependencies would recreate the backend on the real model. *Superseded (2026-10-18, D35): e2e has its own stack (`backend-e2e`, `frontend-e2e`, database `app_e2e`), always on the fake model and with no API key, and the run starts it.*
 
 ### D13. Engine design (Stage 1): **Decided** (2026-10-17)
 Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no LLM calls, and callers pass `now` instead of the engine reading the clock.
@@ -283,7 +283,7 @@ From Drew's ToDo. Rule added to the architecture style the same day: trusted, op
 - **Who's learning.** Every map belongs to a learner (`learners`):
   - *Anonymous:* a random HttpOnly cookie, created when they first make a map; only its SHA-256 is stored. They may make 2 maps (`ANONYMOUS_MAX_CURRICULA`). Clearing cookies resets that, which is acceptable while it only guards against casual overuse.
   - *Account:* signs in through an OpenID Connect provider; they may make 20 maps (`ACCOUNT_MAX_CURRICULA`), with no other usage limits.
-  - Signing in (`POST /api/session`) moves the anonymous learner's maps into the account. The first account claims maps made before accounts existed.
+  - Signing in (`POST /api/session`) moves the anonymous learner's maps into the account. The first account claims maps made before accounts existed. *Superseded (2026-10-18, D35): claiming orphaned maps is an operator command; sign-in never does it.*
 - **Sign-in is someone else's job.** The app never sees a password. The provider hosts sign-up and sign-in; the browser runs the PKCE flow with react-oidc-context / oidc-client-ts (MIT / Apache-2.0) and sends only the access token. The browser keeps its sign-in in localStorage, matching the provider's own session: per-tab storage let the app forget a sign-in the provider still remembered, leaving no way to sign out or switch accounts. The backend verifies it with PyJWT (MIT) against the provider's JWKS: issuer, expiry, signature, and the client the token was issued to.
 - **Modular provider** (`IdentityProvider`, `AUTH_PROVIDER`). Keycloak 26.7.5 (Apache-2.0) runs in Compose for development and testing, with the realm imported from `keycloak/` (email + password, brute-force protection, login and admin events; its display name comes from `APP_NAME` through Keycloak's `${VAR}` placeholders; no accounts are seeded, so no credentials live in the repo). AWS Cognito is the planned option on AWS. Both are plain OIDC presets of one `OidcIdentityProvider`, differing in the claim naming the client (`azp` vs `client_id`) and the JWKS path. Considered: fastapi-users (rejected: reportedly maintenance-only, and we'd store passwords), Auth0/Clerk (proprietary), Authentik/Ory (heavier for the same result).
 - **Privacy:** every lookup is scoped to the owner; anyone else gets 404, never a hint that it exists. The learning gauge is per learner.
@@ -355,11 +355,46 @@ From Drew's ToDo and feedback #3.
   - It also saves a model call for every learner who moves straight on.
 - **Settings for accounts only:** the settings menu shows only when signed in. Until then the corner theme switch is the one global setting.
 
+### D35. Architecture and security review: **Decided** (2026-10-18)
+Fixes from [docs/reviews/2026-10-18-architecture-security-review.md](docs/reviews/2026-10-18-architecture-security-review.md); finding ids (B, S, A) are cited in the commits. Drew's choices: fix in the app now and track infrastructure for the first deployment (`NextSteps/Deployment/`); modest spend caps; no output moderation yet; hooks and per-component styles on the frontend.
+- **Cost and load (S1, S2, B5, A5):**
+  - Every model call and web search is metered per learner (`model_usage`, prices in `llm/pricing.py`).
+  - `UsagePolicy.may_call_model` caps a day's spend: anonymous $0.50, account $5, and a $20 budget for the whole app that refuses every call once reached (a kill switch, logged once a day).
+  - One model-calling request per learner at a time; state-changing requests limited per IP (30/min, the `limits` library); explicit client timeouts and one retry.
+  - `python -m app.accounts.usage_report` shows cost by day, task, model, profile and learner.
+- **Audit trail (B1, B2, A3):** one mutable `AuditContext` per request, so the learner's level reaches REQUEST events and unexpected 500s; tests run with the recorder's default off, as in production. **Standard** detail no longer keeps the topic or the model's paraphrases of the learner (S7).
+- **Reads only read (B3, B4):** polling a map no longer writes; older maps are scored from POST /next; lesson resources became a POST.
+- **Errors as codes (S6, A11):** `AppError(ErrorCode, params)`, phrased in `api/wording.py`. Provider errors, SQL and setting names never reach the browser.
+- **Prompt injection (S5):** learner text can't close its tag; the topic, web passages and model output derived from learner text are fenced as `<untrusted>`; every system prompt has one data rule, and graders are told that asking for a pass counts for nothing.
+- **Access control (S10, S11, A2):** the `Repository` is built for one owner and scopes every lookup in the query; background jobs say `ANY_OWNER`. A test sends a second real learner's requests with the first learner's ids to every route. Feedback keeps ids only after checking ownership.
+- **Accounts (S9, S12):** orphaned maps are claimed with `python -m app.accounts.admin claim-orphans <learner id>`, never on sign-in; operator commands take learner ids, since emails aren't verified locally.
+- **Hardening (S3, S4, S8, S13, S14, S15):**
+  - Security headers on API responses. `ENVIRONMENT=prod` turns off the API docs, enforces `ALLOWED_HOSTS`, and refuses to start on unsafe settings (A6).
+  - The Keycloak realm rotates refresh tokens.
+  - Body and field size caps; a typed feedback context.
+  - Rejected tokens logged at most once a minute; `last_seen_at` written at most daily.
+  - Retention: security log 365 days, idle anonymous learners and their maps 90 days.
+  - Ports bound to localhost; exact dependency versions; locked installs (`uv sync --locked`, `npm ci`).
+  - Every link checked to be plain http(s), in the backend and again in the UI.
+- **Structure:**
+  - Background work goes through a `JobQueue`; each job runs as the map's owner, so an SQS worker can run the same code (A4).
+  - CI (`.github/workflows/ci.yml`): every check, coverage with an 85% floor, pip-audit and npm audit, then e2e (A1, A10).
+  - A pre-commit hook (`.githooks`).
+  - Frontend split into hooks (`useLearnFlow`, `useCurriculum`) and components, with styles per component (A7).
+  - `docs/ARCHITECTURE.md`; comments cite decisions instead of note numbers (A8).
+- **Deferred to the first deployment** (`NextSteps/Deployment/`): multi-stage non-root images and a migration task (S13, A9); CloudFront/WAF headers and the web app's CSP (S3); limits shared across instances and behind the proxy's forwarded address; Dependabot; a billing alarm; Cognito with verified email and refresh-token rotation; the SQS worker.
+
+### D36. Moderating model output: **Open**
+The review (S5) suggests checking what the model says before it's shown, since an injection only reaches the learner who caused it today, but that changes once maps are shared or progress counts for something. Two ways to compare when it's built:
+- *A fast-model classifier:* one more call per message (latency and cost), flexible wording of the policy.
+- *An open-source classifier model* (Drew's suggestion): a small model trained to label text acceptable or not, run on our own infrastructure. Fast and cheap per call, a fixed policy, one more thing to host. The verdict decides what happens next (show, soften, or replace with a neutral message).
+Either sits behind a `Moderator` interface like the other swappable parts, off by default.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
 ### D9. Evals are a first-class deliverable: **Decided** (2026-10-17)
-Planned evals: grader agreement with a hand-graded answer set (top quality risk: lenient grading marks shaky answers as mastered), concept-graph sanity (no cycles, plausible prerequisites), and vocabulary adherence in lessons.
+Planned evals: grader agreement with a hand-graded answer set (top quality risk: lenient grading marks shaky answers as mastered), concept-graph sanity (no cycles, plausible prerequisites), and vocabulary adherence in lessons. *Added 2026-10-18 (D35):* prompt-injection cases (a learner arguing for a pass, text that tries to close its tag, hostile web pages).
 
 ### D10. Python tooling: **Decided** (2026-10-17; pyright added 2026-10-18)
 `uv` for dependency management, `pytest` for tests, `ruff` for lint/format. The engine (graph, learner model, picker) gets thorough unit tests, since it's deterministic and it's the core of the project.
