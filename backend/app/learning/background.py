@@ -96,14 +96,15 @@ class CurriculumGenerator:
             audit.record(
                 audit.Kind.GENERATION,
                 f"Map invalid after {len(streamed)} concepts; regenerating",
-                data={"error": error, "concepts_discarded": sorted(streamed)},
+                data={"concepts_discarded": sorted(streamed)},
+                sensitive={"error": error},
             )
             streamed.clear()
             curriculum.concepts.clear()
             curriculum.generation_heartbeat_at = self._clock()
             session.commit()
 
-        audit.record(audit.Kind.GENERATION, "Map generation started", data={"topic": topic})
+        audit.record(audit.Kind.GENERATION, "Map generation started", sensitive={"topic": topic})
         graph = self._tutor.generate_concept_graph(topic, on_concept, on_restart)
         # Replace streamed rows with the validated graph (final teaching order).
         curriculum.concepts.clear()
@@ -255,7 +256,12 @@ class Reassessor:
             try:
                 result = self._tutor.reassess(graph, topic, standings, evidence)
             except Exception as exc:
-                audit.record(audit.Kind.ERROR, "Reassessment failed", data={"error": str(exc)})
+                audit.record(
+                    audit.Kind.ERROR,
+                    "Reassessment failed",
+                    data={"error": type(exc).__name__},
+                    sensitive={"message": str(exc)},
+                )
                 if not isinstance(exc, LLMError):
                     logger.exception("Reassessment failed unexpectedly")
                 return
@@ -278,9 +284,13 @@ class Reassessor:
                 data={
                     "judged_known": result.known_concept_ids,
                     "skipped": placed,
-                    "nudges": [n.model_dump() for n in result.nudges],
-                    "note": result.note,
+                    "nudges": {n.concept_id: n.factor for n in result.nudges},
                     "sessions": len(evidence),
+                },
+                # The model's reasons paraphrase the learner's answers (review S7).
+                sensitive={
+                    "note": result.note,
+                    "nudge_reasons": {n.concept_id: n.reason for n in result.nudges},
                 },
             )
 

@@ -1,17 +1,20 @@
 """The audit trail and dev notes, end to end through the API (TECH_SPEC D20)."""
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import audit
+from app.accounts import COOKIE, Learners
 from app.audit.retention import purge_expired
+from app.domain import AuditLevel
 from app.llm import LLMError
 from app.main import app
 from app.models import AuditEventRow, LearnerRow
 
-from .test_learning_flow import GOOD, lesson, reply, start
+from .test_learning_flow import GOOD, create, lesson, reply, start
 
 
 def kinds(events):
@@ -116,3 +119,28 @@ def test_unexpected_errors_are_recorded_at_the_learners_level(
 def test_nothing_is_recorded_for_a_learner_who_chose_off(client, default_off):
     start(client)  # an anonymous learner: off by default
     assert default_off.events == []
+
+
+def test_standard_detail_records_nothing_the_learner_typed(client, session, clock, default_off):
+    """D27 promises "nothing you typed" at Standard (review S7): not in data, not in summaries."""
+    learners = Learners(session, clock, None)
+    principal, token = learners.create_anonymous()
+    learners.update_settings(principal, audit_level=AuditLevel.STANDARD)
+    client.cookies.set(COOKIE, token)
+
+    typed = ["Zanzibar topic", "quokka answer", "narwhal question", "axolotl tangent"]
+    cid = create(client, typed[0])
+    client.post(f"/api/curricula/{cid}/approve", json={"branch_mode": "branch"})
+    current = lesson(client, cid)
+    reply(client, current["id"], f"a {typed[1]} that is long enough to count as a full answer")
+    reply(client, current["id"], typed[2], mode="ask")
+    client.post(f"/api/curricula/{cid}/questions", json={"question": typed[3]})
+    assessment = client.post(f"/api/curricula/{cid}/assessment").json()
+    client.post(f"/api/assessments/{assessment['id']}/reply", json={"message": typed[1]})
+    client.post(f"/api/assessments/{assessment['id']}/finish")
+
+    assert default_off.events  # it did record, at Standard
+    recorded = json.dumps([(e.summary, e.data) for e in default_off.events]).lower()
+    for text in typed:
+        for word in text.lower().split()[:1]:  # the distinctive word
+            assert word not in recorded, f"{word!r} reached the audit trail at Standard"

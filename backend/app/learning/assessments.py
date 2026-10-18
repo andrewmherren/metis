@@ -17,6 +17,7 @@ from app.learning.repository import messages
 from app.learning.views import AssessmentView
 from app.models import AssessmentRow
 from app.tutor import Turn
+from app.tutor.schemas import PriorityNudge
 
 
 class Assessments(UseCase):
@@ -93,14 +94,22 @@ class Assessments(UseCase):
             self._repo.abandon_pending(ctx.id, self._clock())  # the path changed; start afresh
             audit.record(
                 audit.Kind.RESULT,
-                f"Assessment placed the learner: {turn.level} ({len(row.placed)} skipped)",
+                f"Assessment placed the learner ({len(row.placed)} skipped)",
                 data={
-                    "level": turn.level,
                     "judged_known": turn.known_concept_ids,
                     "skipped": row.placed,
-                    "nudges": [n.model_dump() for n in turn.nudges],
+                    "nudges": _factors(turn.nudges),
                 },
-                sensitive={"conversation": row.messages},
+                # The model's words about the learner paraphrase what they typed (review S7).
+                sensitive={
+                    "conversation": row.messages,
+                    "level": turn.level,
+                    "nudge_reasons": {n.concept_id: n.reason for n in turn.nudges},
+                },
             )
         self._session.commit()
         return assessment_view(row)
+
+
+def _factors(nudges: list[PriorityNudge]) -> dict[str, float]:
+    return {n.concept_id: n.factor for n in nudges}
