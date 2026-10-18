@@ -144,6 +144,7 @@ resource "aws_ecs_task_definition" "api" {
   network_mode             = "host"
   requires_compatibilities = ["EC2"]
   execution_role_arn       = aws_iam_role.task_execution.arn
+  task_role_arn            = aws_iam_role.api.arn # deleting accounts at Cognito (sign_up.tf)
   container_definitions = jsonencode([{
     name              = "api"
     image             = "${aws_ecr_repository.image["api"].repository_url}:${local.image_tag}"
@@ -153,10 +154,11 @@ resource "aws_ecs_task_definition" "api" {
     environment       = [for k, v in local.api_environment : { name = k, value = v }]
     secrets = [
       for env, param in {
-        DATABASE_URL  = "database_url"
-        SECRETS_KEY   = "secrets_key"
-        SMTP_USERNAME = "smtp_username"
-        SMTP_PASSWORD = "smtp_password"
+        DATABASE_URL    = "database_url"
+        SECRETS_KEY     = "secrets_key"
+        SMTP_USERNAME   = "smtp_username"
+        SMTP_PASSWORD   = "smtp_password"
+        INTERNAL_SECRET = "internal_secret"
       } : { name = env, valueFrom = aws_ssm_parameter.secret[param].arn }
     ]
     stopTimeout      = 30

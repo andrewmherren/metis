@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.accounts.directory import AccountDirectory
 from app.accounts.invites import Invite, Invites
 from app.accounts.two_step import TwoStep, TwoStepFailed
 from app.admin import (
@@ -20,17 +21,21 @@ from app.admin import (
     SecretView,
     TimelineEvent,
     UsageSummary,
+    UserPage,
+    UserView,
 )
 from app.api.deps import (
     PrincipalDep,
     RuntimeDep,
     bearer_token,
     get_clock,
+    get_directory,
     get_invites,
     get_session_factory,
     get_two_step,
 )
 from app.api.schemas import Out
+from app.config import get_settings
 from app.db import get_session
 from app.errors import ErrorCode
 from app.learning import Clock, SessionFactory
@@ -47,6 +52,7 @@ def get_admin(
     factory: Annotated[SessionFactory, Depends(get_session_factory)],
     invites: Annotated[Invites, Depends(get_invites)],
     two_step: Annotated[TwoStep, Depends(get_two_step)],
+    directory: Annotated[AccountDirectory, Depends(get_directory)],
 ) -> Admin:
     """An admin, signed in with two steps where the provider has them (review S18)."""
     if principal.is_admin and principal.learner_id is not None:
@@ -57,7 +63,16 @@ def get_admin(
             enrolled = False
         if not enrolled:
             raise NotAdmin(ErrorCode.ADMIN_NEEDS_MFA)
-    return Admin(session, clock, principal, runtime, factory, invites)
+    return Admin(
+        session,
+        clock,
+        principal,
+        runtime,
+        factory,
+        invites,
+        directory,
+        get_settings().admin_email,
+    )
 
 
 AdminDep = Annotated[Admin, Depends(get_admin)]
@@ -131,6 +146,65 @@ def set_secret(name: str, body: SecretChange, admin: AdminDep) -> list[SecretOut
 def remove_secret(name: str, admin: AdminDep) -> list[SecretOut]:
     """Back to the .env value, if there is one."""
     return [SecretOut.of(s) for s in admin.set_secret(name, None)]
+
+
+# --- users (D45) ---
+
+
+class UserOut(Out):
+    id: uuid.UUID
+    kind: str  # account | anonymous
+    email: str | None
+    email_verified: bool
+    is_admin: bool
+    created_at: datetime
+    last_seen_at: datetime
+    maps: int
+
+    @classmethod
+    def of(cls, user: UserView) -> "UserOut":
+        return cls(**asdict(user))
+
+
+class UserPageOut(Out):
+    users: list[UserOut]
+    total: int
+    page: int
+    page_size: int
+
+    @classmethod
+    def of(cls, page: UserPage) -> "UserPageOut":
+        return cls(
+            users=[UserOut.of(u) for u in page.users],
+            total=page.total,
+            page=page.page,
+            page_size=page.page_size,
+        )
+
+
+class AdminChange(BaseModel):
+    admin: bool
+
+
+@router.get("/users")
+def users(
+    admin: AdminDep,
+    query: Annotated[str, Query(max_length=200)] = "",
+    admins_only: bool = False,
+    kind: Annotated[str, Query(pattern="^(account|anonymous|all)$")] = "account",
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+) -> UserPageOut:
+    return UserPageOut.of(admin.users(query, admins_only, kind, page))
+
+
+@router.put("/users/{learner_id}/admin")
+def set_admin(learner_id: uuid.UUID, body: AdminChange, admin: AdminDep) -> UserOut:
+    return UserOut.of(admin.set_admin(learner_id, body.admin))
+
+
+@router.delete("/users/{learner_id}", status_code=204)
+def delete_user(learner_id: uuid.UUID, admin: AdminDep) -> None:
+    admin.delete_user(learner_id)
 
 
 # --- usage ---

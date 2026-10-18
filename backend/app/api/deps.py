@@ -16,6 +16,7 @@ from app.accounts import (
     cookie_name,
     identity_provider,
 )
+from app.accounts.directory import AccountDirectory, account_directory
 from app.accounts.email import EmailSender, email_sender
 from app.accounts.invites import Invites
 from app.accounts.two_step import TwoStep, two_step
@@ -131,6 +132,12 @@ def get_learners(
 def get_two_step() -> TwoStep:
     """Two-step sign-in: Cognito's TOTP on AWS, nothing locally (review S18)."""
     return two_step(get_settings())
+
+
+@lru_cache
+def get_directory() -> AccountDirectory:
+    """The sign-in provider's accounts, for deleting one (D45)."""
+    return account_directory(get_settings())
 
 
 @lru_cache

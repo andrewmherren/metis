@@ -146,3 +146,19 @@
 .admin-knob select {
   width: 10rem;
 }
+
+.admin-toolbar input[type="search"] {
+  width: min(320px, 100%);
+}
+
+.user-id {
+  font-family: ui-monospace, monospace;
+  font-size: 0.7rem;
+}
+
+.user-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}

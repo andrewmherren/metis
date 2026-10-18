@@ -34,6 +34,8 @@ export type AuditLevel = AccountSettings["audit_level"];
 export type TwoStepStart = Schemas["TwoStepStartOut"]; // an authenticator secret (review S18)
 // The admin dashboard (TECH_SPEC D38)
 export type Knob = Schemas["KnobOut"];
+export type AdminUser = Schemas["UserOut"]; // a learner on the Users tab (D45)
+export type UserPage = Schemas["UserPageOut"];
 export type ModelKey = Schemas["SecretOut"]; // write-only: a hint, never the value (D42)
 export type Usage = Schemas["UsageOut"];
 export type Invite = Schemas["InviteOut"];
@@ -141,6 +143,18 @@ export const api = {
     settings: () => request<Knob[]>("GET", "/admin/settings"),
     changeSettings: (changes: Record<string, unknown>) =>
       request<Knob[]>("PUT", "/admin/settings", { changes }),
+    users: (filters: { query: string; kind: string; adminsOnly: boolean; page: number }) => {
+      const params = new URLSearchParams({
+        kind: filters.kind,
+        admins_only: String(filters.adminsOnly),
+        page: String(filters.page),
+      });
+      if (filters.query) params.set("query", filters.query);
+      return request<UserPage>("GET", `/admin/users?${params}`);
+    },
+    setAdmin: (id: string, admin: boolean) =>
+      request<AdminUser>("PUT", `/admin/users/${id}/admin`, { admin }),
+    deleteUser: (id: string) => request<void>("DELETE", `/admin/users/${id}`),
     secrets: () => request<ModelKey[]>("GET", "/admin/secrets"),
     setSecret: (name: string, value: string) =>
       request<ModelKey[]>("PUT", `/admin/secrets/${encodeURIComponent(name)}`, { value }),

@@ -94,7 +94,8 @@ export default function HomePage() {
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            disabled={creating}
+            disabled={creating || closed}
+            title={closedReason ?? undefined}
           />
           <button
             type="submit"

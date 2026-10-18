@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # itself (development), or CloudFront's CloudFront-Viewer-Address header (TECH_SPEC D41).
     # "cloudfront" is only safe when nothing but CloudFront can reach the app.
     client_address_from: Literal["direct", "cloudfront"] = "direct"
+    # Shared with the sign-in provider's sign-up check (Cognito's pre sign-up Lambda, D45):
+    # it asks the API whether an email may sign up while the app is invite only. Empty: off.
+    internal_secret: SecretStr | None = None
     # Encrypts secrets entered in the admin dashboard (TECH_SPEC D42). Development falls
     # back to a fixed, public key; production refuses to start without a real one.
     secrets_key: SecretStr | None = None

@@ -10,6 +10,8 @@ from app.admin.service import (
     SecretView,
     TimelineEvent,
     UsageSummary,
+    UserPage,
+    UserView,
 )
 
 __all__ = [
@@ -21,4 +23,6 @@ __all__ = [
     "SecretView",
     "TimelineEvent",
     "UsageSummary",
+    "UserPage",
+    "UserView",
 ]

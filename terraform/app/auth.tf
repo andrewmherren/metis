@@ -55,6 +55,11 @@ resource "aws_cognito_user_pool" "main" {
     from_email_address    = var.cognito_email_via_ses ? "${var.app_name} <no-reply@${var.domain}>" : null
   }
 
+  # Only emails the app allows may sign up (invite only, D45).
+  lambda_config {
+    pre_sign_up = aws_lambda_function.pre_sign_up.arn
+  }
+
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
     email_subject        = "Your ${var.app_name} code"

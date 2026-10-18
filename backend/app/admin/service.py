@@ -4,6 +4,7 @@
 - Model keys: secrets stored encrypted (app/vault.py, D42); never shown again once saved.
 - Usage: what the models cost, and how much the app is used.
 - Invites: the list that lets people in while the app is invite only.
+- Users: find accounts among many, make or unmake admins, delete accounts (D45).
 - Feedback: notes reviewed one after another, resolved as they're dealt with, filtered by
   who sent them (only notes sent with full context name their sender, by design: D29).
 """
@@ -15,10 +16,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, record_security
+from app.accounts.directory import AccountDirectory, LocalDirectory
 from app.accounts.invites import Invite, Invites
 from app.accounts.usage import spent_since
 from app.config import ConfigError
@@ -64,6 +66,29 @@ class SecretView:
     hint: str | None  # the last four characters, when stored here
     updated_at: datetime | None
     readable: bool  # False: stored under another SECRETS_KEY, so not in use
+
+
+@dataclass(frozen=True, slots=True)
+class UserView:
+    id: uuid.UUID
+    kind: str
+    email: str | None
+    email_verified: bool
+    is_admin: bool
+    created_at: datetime
+    last_seen_at: datetime
+    maps: int
+
+
+@dataclass(frozen=True, slots=True)
+class UserPage:
+    users: list[UserView]
+    total: int  # matching the filters, across every page
+    page: int
+    page_size: int
+
+
+USERS_PER_PAGE = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,11 +154,15 @@ class Admin:
         runtime: RuntimeSettings,
         session_factory: Callable[[], Any],
         invites: Invites,
+        directory: AccountDirectory | None = None,
+        admin_email: str = "",
     ) -> None:
         if not principal.is_admin:
             raise NotAdmin(ErrorCode.ADMINS_ONLY)
         self._session, self._clock, self._principal = session, clock, principal
         self._runtime, self._session_factory, self._invites = runtime, session_factory, invites
+        self._directory = directory or LocalDirectory()
+        self._admin_email = admin_email.strip().lower()
 
     # --- settings ---
 
@@ -263,6 +292,112 @@ class Admin:
     def revoke_invite(self, email: str) -> None:
         self._invites.revoke(email, self._principal.learner_id)
 
+    # --- users (D45) ---
+
+    def users(
+        self,
+        query: str = "",
+        admins_only: bool = False,
+        kind: str = "account",
+        page: int = 1,
+    ) -> UserPage:
+        """A page of learners, most recently seen first: search by email, or by id."""
+        maps = (
+            select(func.count(CurriculumRow.id))
+            .where(CurriculumRow.owner_id == LearnerRow.id)
+            .scalar_subquery()
+        )
+        conditions: list[ColumnElement[bool]] = [LearnerRow.merged_into.is_(None)]
+        if kind in ("account", "anonymous"):
+            conditions.append(LearnerRow.kind == kind)
+        if admins_only:
+            conditions.append(LearnerRow.is_admin.is_(True))
+        if query.strip():
+            text = query.strip()
+            try:
+                conditions.append(LearnerRow.id == uuid.UUID(text))
+            except ValueError:
+                conditions.append(LearnerRow.email.ilike(f"%{_like(text)}%", escape="\\"))
+        total = self._session.scalar(select(func.count(LearnerRow.id)).where(*conditions)) or 0
+        page = max(page, 1)
+        rows = self._session.execute(
+            select(LearnerRow, maps)
+            .where(*conditions)
+            .order_by(LearnerRow.last_seen_at.desc(), LearnerRow.id)
+            .offset((page - 1) * USERS_PER_PAGE)
+            .limit(USERS_PER_PAGE)
+        ).all()
+        return UserPage([_user(row, count) for row, count in rows], total, page, USERS_PER_PAGE)
+
+    def set_admin(self, learner_id: uuid.UUID, admin: bool) -> UserView:
+        """Make an account an admin, or not. An admin still needs two-step sign-in before
+        the admin tools open for them (review S18). Never yourself, so there's always one."""
+        row = self._account(learner_id)
+        if row.id == self._principal.learner_id:
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="you can't change your own admin rights"
+            )
+        if admin and not row.email_verified:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason="their email isn't proven yet")
+        if not admin and self._is_first_admin(row):
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="that's the ADMIN_EMAIL account; change it there"
+            )
+        if row.is_admin != admin:
+            row.is_admin = admin
+            kind = SecurityKind.ADMIN_GRANTED if admin else SecurityKind.ADMIN_REVOKED
+            record_security(
+                self._session, kind, row.id, self._clock(), by=str(self._principal.learner_id)
+            )
+            self._session.commit()
+        return self._user(row.id)
+
+    def delete_user(self, learner_id: uuid.UUID) -> None:
+        """Delete a learner and everything that's theirs; for an account, also its sign-in
+        account and its invite, so it can't simply sign back in."""
+        row = self._session.get(LearnerRow, learner_id)
+        if row is None or row.merged_into is not None:
+            raise NotFound(ErrorCode.USER_NOT_FOUND)
+        if row.id == self._principal.learner_id:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason="you can't delete your own account")
+        if self._is_first_admin(row):
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="that's the ADMIN_EMAIL account; change it there"
+            )
+        removed = self._directory.remove(row.oidc_subject) if row.oidc_subject else False
+        email, kind = row.email, row.kind
+        # Anonymous learners merged into this account point at it; they're empty now.
+        self._session.execute(delete(LearnerRow).where(LearnerRow.merged_into == row.id))
+        self._session.delete(row)  # maps and progress go with it (cascade)
+        if email:
+            self._invites.revoke(email, self._principal.learner_id)
+        record_security(
+            self._session,
+            SecurityKind.ACCOUNT_DELETED,
+            None,
+            self._clock(),
+            learner=str(learner_id),
+            learner_kind=kind,
+            sign_in_account_removed=removed,
+            by=str(self._principal.learner_id),
+        )
+        self._session.commit()
+
+    def _account(self, learner_id: uuid.UUID) -> LearnerRow:
+        row = self._session.get(LearnerRow, learner_id)
+        if row is None or row.kind != "account":
+            raise NotFound(ErrorCode.USER_NOT_FOUND)
+        return row
+
+    def _is_first_admin(self, row: LearnerRow) -> bool:
+        return bool(self._admin_email) and (row.email or "").lower() == self._admin_email
+
+    def _user(self, learner_id: uuid.UUID) -> UserView:
+        maps = self._count(CurriculumRow, CurriculumRow.owner_id == learner_id)
+        row = self._session.get(LearnerRow, learner_id)
+        assert row is not None
+        return _user(row, maps)
+
     # --- feedback ---
 
     def feedback(
@@ -349,6 +484,24 @@ class Admin:
 
     def _count(self, model: type, condition) -> int:
         return self._session.scalar(select(func.count()).select_from(model).where(condition)) or 0
+
+
+def _user(row: LearnerRow, maps: int) -> UserView:
+    return UserView(
+        row.id,
+        row.kind,
+        row.email,
+        row.email_verified,
+        row.is_admin,
+        row.created_at,
+        row.last_seen_at,
+        maps,
+    )
+
+
+def _like(text: str) -> str:
+    """Search text with LIKE's own characters taken literally."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _note(row: FeedbackRow, email: str | None) -> FeedbackNote:

@@ -26,6 +26,7 @@ locals {
     database_url      = "postgresql+psycopg://app:${random_password.postgres.result}@127.0.0.1:5432/app"
     secrets_key       = random_password.secrets_key.result
     origin_secret     = random_password.origin.result
+    internal_secret   = random_password.internal.result # the sign-up check (sign_up.tf)
     smtp_username     = aws_iam_access_key.smtp.id
     smtp_password     = aws_iam_access_key.smtp.ses_smtp_password_v4
   }

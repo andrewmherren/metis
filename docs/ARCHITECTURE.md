@@ -32,13 +32,13 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `learning/` | One class per use case (`Curricula`, `Path`, `Lessons`, `Assessments`, `Tangents`, `LearningGauge`, `Feedback`) over an owner-scoped `Repository`. They return plain views (`views.py`), never ORM rows. Background work (`background.py`) runs through a `JobQueue` (`jobs.py`). |
 | `tutor/` | Every model task (`Tutor`): writing maps, lessons and questions, grading, discussion, placement, research. Prompts, output schemas, citation numbering, and a fake model for tests and e2e. |
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
-| `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
+| `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
 | `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, feedback review (D38). |
 | `runtime.py` | Settings an admin can change while the app runs, over `.env`, including model keys; what's built from them is rebuilt when they change. |
 | `vault.py` | Encrypts the secrets entered in the dashboard, under `SECRETS_KEY` (D42). |
 | `migrate.py` | Runs migrations under a Postgres advisory lock; the production image runs it on start (D41). |
-| `api/` | Routes, request and response schemas, learner-facing wording for codes, dependency wiring, load limits. |
+| `api/` | Routes, request and response schemas, learner-facing wording for codes, dependency wiring, load limits. `internal.py` answers the app's own infrastructure (Cognito's sign-up check, D45). |
 
 **Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, the learning gauge, priority, sign-in provider, usage policy, payments, the job queue.
 

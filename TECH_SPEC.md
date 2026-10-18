@@ -553,6 +553,27 @@ From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aw
   - The CSP allows images only from the site and `data:`, and a `Permissions-Policy` turns off the camera, microphone and location.
 - **Later:** S27 (snapshots copied off the account, or AWS Backup with a vault lock) once there's learner data worth it. *Changes D41 (ports, roles) and D43 (two workflows).*
 
+### D45. Invite only at sign-up, and managing users: **Decided** (2026-10-18)
+From Drew's first look at the deployed app.
+- **Sign-up follows invite only:**
+  - Cognito's hosted sign-up page can't be hidden, so it used to make accounts that the app then turned away.
+  - A pre sign-up Lambda now asks the API (`POST /api/internal/sign-up-check`, a shared secret from SSM) whether an email may sign up. While invite only is on, only invited emails and `ADMIN_EMAIL` may; otherwise anyone may.
+  - The check reads the live dashboard setting, so changing it needs no deploy.
+  - If the app can't answer, sign-up is refused (it fails closed).
+  - Chosen over admin-created users only (a Terraform setting, so not live, and invites would need Cognito's temporary-password emails) and over leaving it to the app's own check (accounts nobody can use).
+- **Users tab:**
+  - Search by email or id, filter accounts, anonymous learners or admins, 50 a page, most recently seen first.
+  - Make or remove admins:
+    - New admins need a proven email, and still need two-step sign-in before the tools open (D44).
+    - Nobody changes their own rights, so there's always an admin.
+    - The `ADMIN_EMAIL` account can't be demoted here, since sign-in would grant it again.
+  - Delete a learner:
+    - Their data goes, with the anonymous learners merged into them.
+    - Their invite is revoked.
+    - On AWS, their Cognito account is signed out everywhere and deleted, through the API's own task role, which may only do those two things on this pool (`app/accounts/directory.py`, boto3). Without that, they could sign straight back in.
+  - All of it goes to the security log.
+- **The start page's box** is disabled, along with its button, whenever the learner can't start.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

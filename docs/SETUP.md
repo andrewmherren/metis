@@ -24,6 +24,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 - **Mailpit** (http://localhost:8025) catches every email the app sends locally: invites and verification links. Nothing leaves your machine. In production, set the `SMTP_*` settings to Amazon SES (see `env.example`).
 - **The dashboard** (`/admin`):
   - Feedback review, invites, usage and dev options.
+  - **Users:** search, make admins, delete learners. Locally, deleting leaves the Keycloak account in place; on AWS it removes the Cognito account too.
   - **Settings:** changes most limits and teaching knobs live, including the model provider and models. A setting changed there overrides `.env` until you reset it.
   - **Model keys:** an API key saved here replaces the one in `.env`. It's stored encrypted under `SECRETS_KEY` and never shown again; locally a fixed development key is used, so nothing needs setting.
 - **Invite only:** turn it on in the dashboard's Settings. Then invite people under Invites. They sign up with the invited email and confirm it.

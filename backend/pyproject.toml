@@ -16,6 +16,7 @@ dependencies = [
     "limits==5.8.0",
     "cryptography==50.0.2",  # secrets entered in the dashboard (app/vault.py)
     "httpx==0.28.1",  # the sign-in provider's userinfo endpoint
+    "boto3==1.43.114",  # Cognito admin calls on AWS: deleting an account (app/accounts/directory.py)
 ]
 
 [dependency-groups]

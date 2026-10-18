@@ -18,7 +18,7 @@ from app.accounts.two_step import TwoStepFailed
 from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
 from app.admin import NotAdmin
-from app.api import account, admin, client, wording
+from app.api import account, admin, client, internal, wording
 from app.api.deps import get_runtime, get_write_limit
 from app.api.limits import Busy, FailureLimit, client_address
 from app.api.routes import router
@@ -102,6 +102,7 @@ app.include_router(router)
 app.include_router(client.router)
 app.include_router(account.router)
 app.include_router(admin.router)
+app.include_router(internal.router)
 
 
 # On every API response (review S3). The API only returns JSON, so its policy forbids

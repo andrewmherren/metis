@@ -7,11 +7,13 @@ import InvitesPanel from "../components/admin/InvitesPanel";
 import ModelKeysPanel from "../components/admin/ModelKeysPanel";
 import SettingsPanel from "../components/admin/SettingsPanel";
 import UsagePanel from "../components/admin/UsagePanel";
+import UsersPanel from "../components/admin/UsersPanel";
 import "../styles/admin.css";
 
 const TABS = {
   feedback: "Feedback",
   invites: "Invites",
+  users: "Users",
   usage: "Usage",
   settings: "Settings",
   keys: "Model keys",
@@ -45,6 +47,7 @@ export default function AdminPage() {
       </div>
       {tab === "feedback" && <FeedbackReview />}
       {tab === "invites" && <InvitesPanel />}
+      {tab === "users" && <UsersPanel />}
       {tab === "usage" && <UsagePanel />}
       {tab === "settings" && <SettingsPanel />}
       {tab === "keys" && <ModelKeysPanel />}

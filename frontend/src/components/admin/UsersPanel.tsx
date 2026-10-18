@@ -1,0 +1,207 @@
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+
+import { api, type AdminUser, type UserPage } from "../../api";
+import { ago } from "../../lib/wording";
+
+type Kind = "account" | "anonymous" | "all";
+
+/** Users (TECH_SPEC D45): search among many, make or unmake admins, delete accounts. New
+ * admins still need two-step sign-in before the admin tools open for them (review S18). */
+export default function UsersPanel() {
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<Kind>("account");
+  const [adminsOnly, setAdminsOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<UserPage | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api.admin
+      .users({ query: search, kind, adminsOnly, page })
+      .then(setResult, (e: Error) => setStatus(e.message));
+  }, [search, kind, adminsOnly, page]);
+
+  useEffect(load, [load]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(query.trim());
+  }
+
+  async function act(run: () => Promise<unknown>, done: string) {
+    try {
+      await run();
+      setStatus(done);
+      load();
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+  }
+
+  const pages = result ? Math.max(1, Math.ceil(result.total / result.page_size)) : 1;
+
+  return (
+    <section className="card">
+      <form className="admin-toolbar" onSubmit={submit}>
+        <input
+          type="search"
+          aria-label="Search by email or id"
+          placeholder="Search by email or id"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit">Search</button>
+        <select
+          aria-label="Which learners"
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value as Kind);
+            setPage(1);
+          }}
+        >
+          <option value="account">Accounts</option>
+          <option value="anonymous">Without an account</option>
+          <option value="all">Everyone</option>
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={adminsOnly}
+            onChange={(e) => {
+              setAdminsOnly(e.target.checked);
+              setPage(1);
+            }}
+          />{" "}
+          admins only
+        </label>
+      </form>
+      {status && <p className="muted small">{status}</p>}
+      {result && (
+        <>
+          <p className="muted small">
+            {result.total} {result.total === 1 ? "learner" : "learners"}, most recently seen first
+          </p>
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Who</th>
+                <th>Joined</th>
+                <th>Last seen</th>
+                <th>Maps</th>
+                <th>Admin</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {result.users.map((user) => (
+                <UserRow
+                  key={user.id}
+                  user={user}
+                  onAdmin={(admin) =>
+                    act(
+                      () => api.admin.setAdmin(user.id, admin),
+                      admin
+                        ? `${user.email} is an admin. They'll need two-step sign-in to use it.`
+                        : `${user.email} is no longer an admin.`,
+                    )
+                  }
+                  onDelete={() =>
+                    act(
+                      () => api.admin.deleteUser(user.id),
+                      `Deleted ${user.email ?? "the learner"}.`,
+                    )
+                  }
+                />
+              ))}
+            </tbody>
+          </table>
+          {result.users.length === 0 && <p className="muted small">Nobody matches.</p>}
+          {pages > 1 && (
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                ← Newer
+              </button>
+              <span className="muted small">
+                Page {page} of {pages}
+              </span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={page >= pages}
+                onClick={() => setPage(page + 1)}
+              >
+                Older →
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function UserRow({
+  user,
+  onAdmin,
+  onDelete,
+}: {
+  user: AdminUser;
+  onAdmin: (admin: boolean) => void;
+  onDelete: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const account = user.kind === "account";
+  const name = user.email ?? (account ? "an account" : "without an account");
+
+  return (
+    <tr>
+      <td>
+        {name}
+        {account && !user.email_verified && (
+          <span className="muted small"> (email not proven)</span>
+        )}
+        <div className="muted small user-id">{user.id}</div>
+      </td>
+      <td>{new Date(user.created_at).toLocaleDateString()}</td>
+      <td>{ago(user.last_seen_at)}</td>
+      <td>{user.maps}</td>
+      <td>
+        {account && (
+          <label title={user.email_verified ? undefined : "Their email must be proven first"}>
+            <input
+              type="checkbox"
+              checked={user.is_admin}
+              disabled={!user.email_verified && !user.is_admin}
+              onChange={(e) => onAdmin(e.target.checked)}
+            />{" "}
+            admin
+          </label>
+        )}
+      </td>
+      <td>
+        {confirming ? (
+          <span className="user-confirm">
+            Delete {name} and everything they made?{" "}
+            <button type="button" className="danger-button" onClick={onDelete}>
+              Delete
+            </button>{" "}
+            <button type="button" className="secondary" onClick={() => setConfirming(false)}>
+              Keep
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="link small danger" onClick={() => setConfirming(true)}>
+            Delete
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}

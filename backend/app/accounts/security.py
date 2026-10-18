@@ -27,7 +27,9 @@ class SecurityKind(StrEnum):
     SETTINGS_CHANGED = "settings_changed"  # e.g. what the audit trail may record
     MAP_DELETED = "map_deleted"
     EMAIL_VERIFIED = "email_verified"
-    ADMIN_GRANTED = "admin_granted"  # ADMIN_EMAIL signed in, verified (D38)
+    ADMIN_REVOKED = "admin_revoked"  # by another admin (D45)
+    ACCOUNT_DELETED = "account_deleted"  # by an admin, with its sign-in account (D45)
+    ADMIN_GRANTED = "admin_granted"  # ADMIN_EMAIL signed in verified (D38), or another admin (D45)
     ADMIN_SETTINGS_CHANGED = "admin_settings_changed"  # runtime settings (D38)
     TWO_STEP_ENABLED = "two_step_enabled"  # an authenticator app set up (review S18)
     ADMIN_SECRET_CHANGED = "admin_secret_changed"  # a model key set or removed (D42)

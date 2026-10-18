@@ -71,6 +71,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.LESSON_NOT_FOUND: "We couldn't find that lesson.",
     ErrorCode.ASSESSMENT_NOT_FOUND: "We couldn't find that assessment.",
     ErrorCode.NOTE_NOT_FOUND: "We couldn't find that note.",
+    ErrorCode.USER_NOT_FOUND: "We couldn't find that user.",
     ErrorCode.CONCEPT_NOT_FOUND: "That idea isn't on this map.",
     ErrorCode.MAP_NOT_APPROVED: "Approve the concept map before starting lessons.",
     ErrorCode.MAP_NOT_READY_TO_APPROVE: "Only a finished, unapproved map can be approved.",

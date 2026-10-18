@@ -44,3 +44,6 @@ e2e/playwright-report/
 
 # Terraform plans (deploy/deploy.sh)
 *.tfplan
+
+# Terraform build output (the Lambda zip)
+terraform/app/.build/
