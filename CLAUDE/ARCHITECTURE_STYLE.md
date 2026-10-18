@@ -9,6 +9,13 @@ How I (Drew) want software built. This file is project-agnostic and reused acros
 - **Design for alternatives.** When a behavior could reasonably be implemented more than one way (a scheduling rule, a branching strategy, an LLM provider, a layout), put it behind an interface (e.g. a Python `Protocol`) and select the implementation through a factory or config. That way alternatives can be tried later and eventually offered to users as options. Name the alternatives considered when recording the decision.
 - **Keep core logic pure and deterministic.** Domain logic does no I/O and doesn't read the clock or other hidden state (callers pass `now`). Give it thorough unit tests.
 
+## Dependencies and security
+
+- **Prefer well-known, highly trusted packages with open licenses that allow commercial use** (e.g. MIT, BSD, Apache-2.0). Avoid copyleft licenses that would constrain a commercial product (e.g. AGPL), little-known or unmaintained projects, and anything in maintenance-only mode for a security-critical role.
+- **Don't build security code from scratch.** Authentication, password storage, session tokens, cryptography and payments come from established packages or services, never hand-rolled. Our code integrates them; it doesn't reimplement them.
+- **Flag conflicts.** If an option conflicts with either rule, including one the user suggested, say so before using it, explain the trade-off, and suggest an alternative that fits.
+- Pin dependency versions, and record notable choices (with their licenses) in the project's decision log.
+
 ## Debuggability
 
 - **Make behavior explainable after the fact.** Build in a way to reconstruct why the app did something, so odd behavior seen while using it can be handed to a coding agent with context instead of from memory. Scale it to the project:
