@@ -29,9 +29,7 @@ services:
       APP_NAME: ${APP_NAME:?Set APP_NAME in .env}
       # A shell variable wins over .env, e.g. `LLM_PROVIDER=fake docker compose up -d backend`
       LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
-      # Development: show the dev-note button (TECH_SPEC D20). What the audit trail records
-      # is each learner's own setting (D27).
-      DEV_NOTES_ENABLED: ${DEV_NOTES_ENABLED:-true}
+      # What the audit trail records is each learner's own setting (TECH_SPEC D27).
       # Sign-in through the local Keycloak (TECH_SPEC D27)
       AUTH_PROVIDER: ${AUTH_PROVIDER:-keycloak}
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8080/realms/teacher}

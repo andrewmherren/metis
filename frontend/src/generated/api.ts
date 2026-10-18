@@ -313,7 +313,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dev-notes": {
+    "/api/feedback": {
         parameters: {
             query?: never;
             header?: never;
@@ -323,10 +323,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add Dev Note
-         * @description Drew's note about odd behavior, saved with a snapshot of what was happening.
+         * Add Feedback
+         * @description A learner's note about what went well or could be better, with the context they chose.
          */
-        post: operations["add_dev_note_api_dev_notes_post"];
+        post: operations["add_feedback_api_feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -473,8 +473,6 @@ export interface components {
         };
         /** ClientConfig */
         ClientConfig: {
-            /** Dev Notes Enabled */
-            dev_notes_enabled: boolean;
             auth: components["schemas"]["AuthConfigOut"] | null;
         };
         /**
@@ -585,12 +583,25 @@ export interface components {
              */
             created_at: string;
         };
-        /** DevNoteRequest */
-        DevNoteRequest: {
+        /**
+         * FeedbackContext
+         * @description How much context a learner sends with feedback (TECH_SPEC D29).
+         * @enum {string}
+         */
+        FeedbackContext: "none" | "anonymous" | "full";
+        /** FeedbackOut */
+        FeedbackOut: {
+            /** Id */
+            id: number;
+        };
+        /** FeedbackRequest */
+        FeedbackRequest: {
             /** Text */
             text: string;
             /** Page */
             page: string;
+            /** @default anonymous */
+            context_level: components["schemas"]["FeedbackContext"];
             /** Curriculum Id */
             curriculum_id?: string | null;
             /** Lesson Id */
@@ -1453,7 +1464,7 @@ export interface operations {
             };
         };
     };
-    add_dev_note_api_dev_notes_post: {
+    add_feedback_api_feedback_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1462,7 +1473,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DevNoteRequest"];
+                "application/json": components["schemas"]["FeedbackRequest"];
             };
         };
         responses: {
@@ -1472,9 +1483,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["FeedbackOut"];
                 };
             };
             /** @description Validation Error */

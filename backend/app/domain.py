@@ -25,6 +25,14 @@ class Complexity(StrEnum):
     HARD = "hard"  # university level: precise, dense, questions about trade-offs and edge cases
 
 
+class FeedbackContext(StrEnum):
+    """How much context a learner sends with feedback (TECH_SPEC D29)."""
+
+    NONE = "none"  # just the note
+    ANONYMOUS = "anonymous"  # the screen and learning state; nothing typed; no identity
+    FULL = "full"  # everything, with who and where, so we can reproduce and follow up
+
+
 class AuditLevel(StrEnum):
     FULL = "full"  # development: prompts, model output and learner text, verbatim
     STANDARD = "standard"  # decisions and metadata; free text reduced to its length

@@ -1,0 +1,111 @@
+import { type FormEvent, useState } from "react";
+import { useLocation } from "react-router";
+
+import { api } from "../api";
+import { devContext } from "../devContext";
+
+type ContextLevel = "none" | "anonymous" | "full";
+
+// How much context comes with the note (TECH_SPEC D29). Hover explains each one.
+const LEVELS: { value: ContextLevel; title: string; detail: string }[] = [
+  {
+    value: "none",
+    title: "None",
+    detail: "Just your note. Nothing about what you were doing is sent with it.",
+  },
+  {
+    value: "anonymous",
+    title: "Anonymous",
+    detail:
+      "Your note plus what was on screen and where you were in your map, without anything " +
+      "you typed and without who you are.",
+  },
+  {
+    value: "full",
+    title: "Full",
+    detail:
+      "Your note plus everything about the moment, including your recent answers and your " +
+      "account, so we can reproduce it exactly and follow up.",
+  },
+];
+
+/** Everyone can tell us what went well or could be better, from any page. */
+export default function FeedbackButton() {
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [level, setLevel] = useState<ContextLevel>("anonymous");
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const context = devContext();
+    // The page decides which map the note is about; stale context from a previous page is
+    // only used if it belongs to the same map.
+    const pathId = location.pathname.match(/^\/learn\/([0-9a-f-]{36})/)?.[1] ?? null;
+    const sameMap = pathId !== null && context.curriculumId === pathId;
+    try {
+      await api.sendFeedback({
+        text,
+        page: location.pathname,
+        context_level: level,
+        curriculum_id: pathId,
+        lesson_id: sameMap ? (context.lessonId ?? null) : null,
+        client: { ...context, viewport: `${window.innerWidth}x${window.innerHeight}` },
+      });
+      setText("");
+      setOpen(false);
+      setStatus("Thanks! We read every note.");
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+    setTimeout(() => setStatus(null), 4000);
+  }
+
+  return (
+    <div className="feedback-widget">
+      {open && (
+        <form className="card feedback-panel" onSubmit={send}>
+          <label htmlFor="feedback-text">Tell us what we did well or could improve</label>
+          <textarea
+            id="feedback-text"
+            rows={4}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. the lesson on interest rates finally made it click"
+            autoFocus
+          />
+          <span className="small muted">Send with it:</span>
+          <div className="mode-switch" role="radiogroup" aria-label="Context to send">
+            {LEVELS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={level === option.value}
+                className={level === option.value ? "active" : ""}
+                onClick={() => setLevel(option.value)}
+                title={option.detail}
+              >
+                {option.title}
+              </button>
+            ))}
+          </div>
+          <span className="small muted">{LEVELS.find((o) => o.value === level)?.detail}</span>
+          <div className="actions">
+            <button type="submit" disabled={!text.trim()}>
+              Send
+            </button>
+            <button type="button" className="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {status && <p className="feedback-status">{status}</p>}
+      <button className="feedback-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+        💬 Feedback
+      </button>
+    </div>
+  );
+}

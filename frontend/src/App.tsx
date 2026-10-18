@@ -1,7 +1,7 @@
 import { Link, Route, Routes } from "react-router";
 
 import AccountMenu from "./components/AccountMenu";
-import DevNoteButton from "./components/DevNoteButton";
+import FeedbackButton from "./components/FeedbackButton";
 import ThemeSwitch from "./components/ThemeSwitch";
 import CurriculumPage from "./pages/CurriculumPage";
 import HomePage from "./pages/HomePage";
@@ -25,7 +25,7 @@ export default function App() {
         </Routes>
       </main>
       <ThemeSwitch />
-      <DevNoteButton />
+      <FeedbackButton />
     </div>
   );
 }

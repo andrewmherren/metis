@@ -548,9 +548,9 @@ button.link {
   text-decoration: underline;
 }
 
-/* --- dev notes (development only) --- */
+/* --- feedback (TECH_SPEC D29) --- */
 
-.dev-note {
+.feedback-widget {
   position: fixed;
   right: 1rem;
   bottom: 1rem;
@@ -561,13 +561,13 @@ button.link {
   gap: 0.5rem;
 }
 
-.dev-note-toggle {
-  background: var(--warn);
-  color: #fff;
+.feedback-toggle {
+  background: var(--accent);
+  color: var(--accent-text);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
 }
 
-.dev-note-panel {
+.feedback-panel {
   width: min(360px, 90vw);
   margin: 0;
   display: flex;
@@ -576,7 +576,7 @@ button.link {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
 }
 
-.dev-note-status {
+.feedback-status {
   margin: 0;
   padding: 0.35rem 0.75rem;
   border-radius: 8px;

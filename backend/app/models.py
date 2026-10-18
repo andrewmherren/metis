@@ -292,3 +292,26 @@ class StudyEventRow(Base):
     latency_ms: Mapped[int | None]  # question shown → first keystroke (visible time)
     load: Mapped[float | None]  # the gauge just before this message
     zone: Mapped[str | None] = mapped_column(String(8))
+
+
+class FeedbackRow(Base):
+    """What a learner told us (TECH_SPEC D29): praise, problems, ideas.
+
+    They choose how much context comes with it: none (just the note), anonymous (the screen
+    and learning state, nothing they typed, no identity) or full (everything, so we can
+    reproduce and follow up). Product data: kept until dealt with, not on audit retention.
+    """
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    page: Mapped[str] = mapped_column(String(300))
+    context_level: Mapped[str] = mapped_column(String(16))  # domain.FeedbackContext
+    # Only with full context: who and where, to follow up and to replay the audit trail.
+    learner_id: Mapped[uuid.UUID | None]
+    curriculum_id: Mapped[uuid.UUID | None]
+    lesson_id: Mapped[uuid.UUID | None]
+    context: Mapped[dict] = mapped_column(JSONB, default=dict)  # snapshot at the chosen level
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

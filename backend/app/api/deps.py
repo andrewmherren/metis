@@ -23,6 +23,7 @@ from app.learning import (
     Curricula,
     CurriculumGenerator,
     CurriculumScorer,
+    Feedback,
     LearningGauge,
     LearningPolicies,
     Lessons,
@@ -151,5 +152,6 @@ LessonsDep = Annotated[Lessons, Depends(_use_case(Lessons))]
 AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
 TangentsDep = Annotated[Tangents, Depends(_use_case(Tangents))]
 GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
+FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback))]
 Generator = Annotated[CurriculumGenerator, Depends(get_generator)]
 Scorer = Annotated[CurriculumScorer, Depends(get_scorer)]

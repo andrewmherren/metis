@@ -22,7 +22,7 @@ export type QuestionResult = Schemas["QuestionOut"];
 export type LessonResources = Schemas["LessonResources"];
 export type Assessment = Schemas["AssessmentOut"];
 export type LoadReading = Schemas["LoadOut"]; // the learning gauge (TECH_SPEC D26)
-export type DevNote = Schemas["DevNoteRequest"];
+export type Feedback = Schemas["FeedbackRequest"];
 export type ClientConfig = Schemas["ClientConfig"];
 export type AuthConfig = NonNullable<ClientConfig["auth"]>;
 export type Me = Schemas["MeOut"]; // the learner: anonymous or signed in (TECH_SPEC D27)
@@ -107,7 +107,7 @@ export const api = {
   me: () => request<Me>("GET", "/me"),
   updateMe: (settings: Partial<AccountSettings>) => request<Me>("PUT", "/me/settings", settings),
   signIn: () => request<Me>("POST", "/session"), // after signing in: bring over anonymous maps
-  addDevNote: (note: DevNote) => request<{ recorded: boolean }>("POST", "/dev-notes", note),
+  sendFeedback: (note: Feedback) => request<Schemas["FeedbackOut"]>("POST", "/feedback", note),
   ask: (id: string, question: string) =>
     request<QuestionResult>("POST", `/curricula/${id}/questions`, { question }),
 };

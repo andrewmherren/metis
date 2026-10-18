@@ -10,6 +10,7 @@ from app.learning.background import CurriculumGenerator, CurriculumScorer, fail_
 from app.learning.base import Clock, SessionFactory
 from app.learning.curricula import Curricula
 from app.learning.errors import Conflict, InvalidInput, LimitReached, NotFound
+from app.learning.feedback import Feedback
 from app.learning.gauge import LearningGauge
 from app.learning.lessons import Lessons
 from app.learning.path import Path
@@ -37,6 +38,7 @@ __all__ = [
     "ConceptView",
     "Conflict",
     "Curricula",
+    "Feedback",
     "CurriculumGenerator",
     "CurriculumScorer",
     "CurriculumSummaryView",

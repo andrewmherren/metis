@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app import audit
 from app.accounts import Unauthorized
-from app.api import account, dev
+from app.api import account, client
 from app.api.routes import router
 from app.audit.context import bind
 from app.audit.retention import purge_expired
@@ -61,7 +61,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title=f"{get_settings().app_name} API", lifespan=lifespan)
 app.include_router(router)
-app.include_router(dev.router)
+app.include_router(client.router)
 app.include_router(account.router)
 
 

@@ -1,6 +1,6 @@
-"""Review the audit trail from the terminal (for Drew and Claude).
+"""Review feedback and the audit trail from the terminal (for Drew and Claude).
 
-docker compose exec backend python -m app.audit.review notes            # open dev notes
+docker compose exec backend python -m app.audit.review notes            # open feedback
 docker compose exec backend python -m app.audit.review note 42          # note + timeline
 docker compose exec backend python -m app.audit.review note 42 --full   # with prompts/output
 docker compose exec backend python -m app.audit.review recent --minutes 30
@@ -15,9 +15,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.audit.recorder import Kind
 from app.db import session_factory
-from app.models import AuditEventRow
+from app.models import AuditEventRow, FeedbackRow
 
 TRUNCATE = 300
 # Long free-text fields: truncated unless --full.
@@ -28,7 +27,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.audit.review")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    notes = sub.add_parser("notes", help="list dev notes")
+    notes = sub.add_parser("notes", help="list feedback")
     notes.add_argument("--all", action="store_true", help="include resolved notes")
 
     note = sub.add_parser("note", help="a dev note with the events leading up to it")
@@ -41,33 +40,40 @@ def main(argv: list[str] | None = None) -> None:
     recent.add_argument("--curriculum", type=uuid.UUID)
     recent.add_argument("--full", action="store_true")
 
-    resolve = sub.add_parser("resolve", help="mark dev notes resolved")
+    resolve = sub.add_parser("resolve", help="mark feedback resolved")
     resolve.add_argument("ids", type=int, nargs="+")
 
     args = parser.parse_args(argv)
     with session_factory()() as session:
         if args.command == "notes":
-            query = select(AuditEventRow).where(AuditEventRow.kind == Kind.DEV_NOTE.value)
+            query = select(FeedbackRow)
             if not args.all:
-                query = query.where(AuditEventRow.resolved_at.is_(None))
-            rows = list(session.scalars(query.order_by(AuditEventRow.occurred_at)))
+                query = query.where(FeedbackRow.resolved_at.is_(None))
+            rows = list(session.scalars(query.order_by(FeedbackRow.created_at)))
             if not rows:
-                print("No dev notes.")
+                print("No feedback.")
             for row in rows:
                 state = "resolved" if row.resolved_at else "open"
-                print(f"#{row.id}  {_time(row.occurred_at)}  [{state}]  {row.summary}")
+                summary = row.text.splitlines()[0][:100]
+                print(
+                    f"#{row.id}  {_time(row.created_at)}  [{state}]  "
+                    f"({row.context_level} context)  {summary}"
+                )
 
         elif args.command == "note":
-            row = session.get(AuditEventRow, args.id)
-            if row is None or row.kind != Kind.DEV_NOTE.value:
-                raise SystemExit(f"No dev note #{args.id}")
-            print(f"DEV NOTE #{row.id} at {_time(row.occurred_at)} on {row.data.get('page')}")
-            print(f"\n{row.data.get('text')}\n")
-            print("Client:", json.dumps(row.data.get("client"), indent=2))
-            print("Snapshot:", _render(row.data.get("snapshot"), args.full, indent=2))
-            start = row.occurred_at - timedelta(minutes=args.minutes)
-            print(f"\nTimeline ({args.minutes} min before the note):")
-            _print_events(session, start, row.occurred_at, row.curriculum_id, args.full)
+            row = session.get(FeedbackRow, args.id)
+            if row is None:
+                raise SystemExit(f"No feedback #{args.id}")
+            print(f"FEEDBACK #{row.id} at {_time(row.created_at)} on {row.page}")
+            print(f"Context shared: {row.context_level}")
+            print(f"\n{row.text}\n")
+            if row.context:
+                print("Client:", json.dumps(row.context.get("client"), indent=2))
+                print("Snapshot:", _render(row.context.get("snapshot"), args.full, indent=2))
+            if row.context_level == "full":  # only full context links the note to the trail
+                start = row.created_at - timedelta(minutes=args.minutes)
+                print(f"\nTimeline ({args.minutes} min before the note):")
+                _print_events(session, start, row.created_at, row.curriculum_id, args.full)
 
         elif args.command == "recent":
             end = datetime.now(UTC)
@@ -77,9 +83,9 @@ def main(argv: list[str] | None = None) -> None:
         elif args.command == "resolve":
             now = datetime.now(UTC)
             for note_id in args.ids:
-                row = session.get(AuditEventRow, note_id)
-                if row is None or row.kind != Kind.DEV_NOTE.value:
-                    print(f"#{note_id}: not a dev note")
+                row = session.get(FeedbackRow, note_id)
+                if row is None:
+                    print(f"#{note_id}: no such feedback")
                     continue
                 row.resolved_at = now
                 print(f"#{note_id}: resolved")

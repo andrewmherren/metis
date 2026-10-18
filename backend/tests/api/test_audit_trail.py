@@ -3,7 +3,6 @@
 from datetime import UTC, datetime, timedelta
 
 from app.audit.retention import purge_expired
-from app.config import get_settings
 from app.llm import LLMError
 from app.models import AuditEventRow
 
@@ -54,58 +53,17 @@ def test_llm_failures_are_recorded_as_errors(client, full_audit, llm, audit_even
     assert error.data["message"] == "upstream exploded"
 
 
-def test_dev_note_is_saved_with_a_snapshot_of_the_moment(client, audit_events, monkeypatch):
-    monkeypatch.setattr(get_settings(), "dev_notes_enabled", True)
-    assert client.get("/api/config").json() == {"dev_notes_enabled": True, "auth": None}
-    cid = start(client)
-    current = lesson(client, cid)
-
-    response = client.post(
-        "/api/dev-notes",
-        json={
-            "text": "The follow-up question repeated itself\nsecond line",
-            "page": f"/learn/{cid}",
-            "curriculum_id": cid,
-            "lesson_id": current["id"],
-            "client": {"phase": "lesson"},
-        },
-    )
-    assert response.status_code == 201
-    [note] = audit_events.of_kind("dev_note")
-    assert note.summary == "The follow-up question repeated itself"
-    assert note.data["client"] == {"phase": "lesson"}
-    assert note.data["snapshot"]["open_session"]["concept"] == "foundations"
-    assert note.data["snapshot"]["concepts"]["foundations"] == "available"
-
-
-def test_dev_notes_can_be_switched_off(client, monkeypatch):
-    monkeypatch.setattr(get_settings(), "dev_notes_enabled", False)
-    assert client.get("/api/config").json() == {"dev_notes_enabled": False, "auth": None}
-    response = client.post("/api/dev-notes", json={"text": "hi", "page": "/"})
-    assert response.status_code == 404
-
-
-def test_retention_purges_old_events_but_keeps_open_dev_notes(session):
+def test_retention_purges_old_events(session):
     now = datetime(2026, 3, 1, tzinfo=UTC)
-    old = now - timedelta(days=30)
 
-    def event(kind, when, resolved=None):
-        row = AuditEventRow(
-            occurred_at=when, kind=kind, summary=kind, data={}, resolved_at=resolved
-        )
+    def event(when):
+        row = AuditEventRow(occurred_at=when, kind="decision", summary="d", data={})
         session.add(row)
         return row
 
-    event("decision", old)
-    event("dev_note", old)  # open: kept
-    event("dev_note", old, resolved=now - timedelta(days=20))  # resolved: purged
-    recent = event("decision", now - timedelta(days=1))
+    event(now - timedelta(days=30))
+    recent = event(now - timedelta(days=1))
     session.flush()
 
-    assert purge_expired(session, retention_days=14, now=now) == 2
-    left = session.query(AuditEventRow).all()
-    assert sorted((r.kind, r.resolved_at is None) for r in left) == [
-        ("decision", True),
-        ("dev_note", True),
-    ]
-    assert recent in left
+    assert purge_expired(session, retention_days=14, now=now) == 1
+    assert session.query(AuditEventRow).all() == [recent]

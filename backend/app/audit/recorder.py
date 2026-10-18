@@ -22,7 +22,6 @@ class Kind(StrEnum):
     ACTION = "action"  # the learner steered: clicked a concept, chose a branch, moved on
     GENERATION = "generation"  # curriculum map generation started / finished / failed
     ERROR = "error"
-    DEV_NOTE = "dev_note"  # a note Drew left in the UI about odd behavior
 
 
 class Recorder:
@@ -40,13 +39,12 @@ class Recorder:
         duration_ms: int | None = None,
         curriculum_id: uuid.UUID | None = None,
         lesson_id: uuid.UUID | None = None,
-        always: bool = False,
     ) -> None:
         """Record an event at the current learner's level (or the default outside any
-        learner's request). `always` records even when that's off (feedback notes)."""
+        learner's request)."""
         ctx = current()
         level = ctx.level if ctx.level is not None else self.level
-        if level is AuditLevel.OFF and not always:
+        if level is AuditLevel.OFF:
             return
         payload = dict(data or {})
         if sensitive:

@@ -55,7 +55,6 @@ class Settings(BaseSettings):
     account_max_curricula: int = 20
     cookie_secure: bool = False  # True when served over HTTPS (anything but local dev)
     payments: PaymentsName = "none"
-    dev_notes_enabled: bool = False  # the "dev note" button in the UI
 
 
 @lru_cache

@@ -45,12 +45,22 @@ def test_standard_level_records_metadata_but_not_learner_text():
     audit.configure(audit.NullSink(), audit.AuditLevel.OFF)
 
 
-def test_off_records_nothing_except_events_marked_always():
+def test_off_records_nothing():
     sink = audit.MemorySink()
     audit.configure(sink, audit.AuditLevel.OFF)
     audit.record(audit.Kind.DECISION, "skipped")
-    audit.record(audit.Kind.DEV_NOTE, "kept", always=True)
-    assert [e.summary for e in sink.events] == ["kept"]
+    assert sink.events == []
+
+
+def test_the_learners_own_level_wins_over_the_default():
+    sink = audit.MemorySink()
+    audit.configure(sink, audit.AuditLevel.FULL)
+    with audit.bind(level=audit.AuditLevel.OFF):
+        audit.record(audit.Kind.DECISION, "their choice: off")
+    with audit.bind(level=audit.AuditLevel.STANDARD):
+        audit.record(audit.Kind.RESULT, "kept", sensitive={"answer": "secret"})
+    [event] = sink.events
+    assert event.summary == "kept" and "secret" not in str(event.data)
 
 
 def test_a_failing_sink_never_breaks_the_caller():
