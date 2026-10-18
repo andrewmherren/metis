@@ -6,7 +6,9 @@ Standing (TECH_SPEC D17):
 - SKIPPED: jumped over when the learner passed a check on a more advanced concept.
 - UNPROVEN: a check wasn't passed, but the learner moved on anyway.
 SKIPPED, UNPROVEN and PASSED all "clear" a concept as a prerequisite. SKIPPED and UNPROVEN
-concepts come back as verification checks; passing one makes it PASSED.
+concepts come back as verification checks; passing one makes it PASSED. So does passing a
+lesson on something built on a SKIPPED concept: that's evidence it's known (`confirm`,
+TECH_SPEC D37).
 
 Single checks (placement, review, verification) pass or fail on one graded conversation.
 PASSED concepts get spaced reviews with a doubling interval (Leitner-style).
@@ -144,6 +146,16 @@ class LearnerModel:
         """Jumped over by passing something more advanced. Never downgrades a cleared concept."""
         if self.standing(concept_id) not in CLEARED:
             self._set(concept_id, replace(self.state(concept_id), standing=Standing.SKIPPED))
+
+    def confirm(self, concept_id: str, now: datetime) -> bool:
+        """A skipped concept shown known by passing something built on it: now PASSED, with
+        its first review scheduled. Returns whether it changed."""
+        previous = self.state(concept_id)
+        if previous.standing is not Standing.SKIPPED:
+            return False
+        state = replace(previous, mastery=max(previous.mastery, self.policy.mastery_threshold))
+        self._set(concept_id, self._pass(state, previous, now))
+        return True
 
     def adjust_priority(self, concept_id: str, factor: float) -> None:
         """Set this learner's priority multiplier for a concept (from an assessment)."""

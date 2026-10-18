@@ -25,6 +25,9 @@ class GeneratedConcept(BaseModel):
 
 
 class GeneratedCurriculum(BaseModel):
+    title: str = Field(
+        description="A short name for this map, 2-6 words, e.g. 'Stock investing basics'"
+    )
     concepts: list[GeneratedConcept] = Field(
         description="Every concept listed after all of its prerequisites"
     )

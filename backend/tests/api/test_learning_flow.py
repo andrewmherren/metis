@@ -139,7 +139,7 @@ def test_generation_failure_is_reported_on_the_curriculum(client, llm, monkeypat
     assert "exploded" not in str(data)  # the provider's text stays in the logs (review S6)
 
 
-@pytest.mark.parametrize("topic", ["", "   ", "x" * 201])
+@pytest.mark.parametrize("topic", ["", "   ", "x" * 1001])
 def test_invalid_topics_are_rejected(client, topic):
     assert client.post("/api/curricula", json={"topic": topic}).status_code == 422
 
@@ -400,19 +400,18 @@ def test_probes_get_at_most_one_follow_up(client):
     assert reply(client, probe["id"], WEAK)["round_done"]
 
 
-def test_skipped_concepts_are_verified_and_turn_passed(client):
+def test_passing_a_lesson_shows_the_skipped_ideas_under_it_are_known(client):
+    """Feedback #9 (TECH_SPEC D37): no separate check for what a passed lesson built on."""
     cid = start(client)
     start_at(client, cid, "putting_it_together")
-    for _ in range(2):  # both branch tips are probed and known
+    for _ in range(2):  # both branch tips are probed and known: their foundations skipped
         probe = lesson(client, cid)
         assert probe["reason"] == "probe"
         assert reply(client, probe["id"], GOOD)["passed"]
-    pass_concept(client, cid, "putting_it_together")
+    assert statuses(client, cid)["foundations"] == "skipped"
 
-    check = lesson(client, cid)  # every 3rd lesson verifies something skipped
-    assert (check["concept_key"], check["reason"]) == ("foundations", "verify")
-    assert reply(client, check["id"], GOOD)["passed"]
-    assert statuses(client, cid)["foundations"] == "passed"
+    pass_concept(client, cid, "putting_it_together")
+    assert set(statuses(client, cid).values()) == {"passed"}  # nothing left to verify
 
 
 def test_switching_concepts_abandons_the_unanswered_session(client):
@@ -820,3 +819,11 @@ def test_a_question_the_sources_dont_cover_is_looked_up_and_cited(citing):
 def test_without_citations_nothing_is_searched_or_cited(client):
     current = lesson(client, start(client))
     assert current["sources"] == [] and "[" not in current["explanation"]
+
+
+def test_a_long_topic_gets_a_short_title(client):
+    """Feedback #10 (TECH_SPEC D37): a paragraph of context, and a short name for lists."""
+    topic = "how to prepare an AI web app for release, " + "with context " * 60
+    cid = create(client, topic.strip())
+    assert curriculum(client, cid)["topic"] == topic.strip()
+    assert len(curriculum(client, cid)["title"]) <= 120

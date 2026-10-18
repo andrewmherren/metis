@@ -6,6 +6,7 @@ import ConceptGraph from "../components/ConceptGraph";
 import LearnView from "../components/LearnView";
 import MapReview from "../components/MapReview";
 import { useCurriculum } from "../hooks/useCurriculum";
+import { mapName } from "../lib/wording";
 
 export default function CurriculumPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,7 +20,7 @@ export default function CurriculumPage() {
   if (curriculum.status === "generating" || curriculum.status === "failed") {
     return (
       <div className="card">
-        <h1>Your map of {curriculum.topic}</h1>
+        <h1 title={curriculum.topic}>Your map: {mapName(curriculum)}</h1>
         {curriculum.status === "generating" ? (
           <p className="muted status-line">
             <span className="spinner" aria-hidden /> Mapping out the subject…{" "}

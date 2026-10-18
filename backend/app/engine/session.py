@@ -33,6 +33,7 @@ class RoundOutcome:
     counted: bool  # False for practice after passing: the score changed nothing
     finishes_session: bool  # quick checks end after their one round
     probe_known: bool | None = None  # probes only: did the learner know it?
+    confirmed: tuple[str, ...] = ()  # skipped foundations now shown known (TECH_SPEC D37)
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +72,17 @@ class SessionPolicy:
                 learner.record_check(concept_id, score, now)
             case _:
                 learner.record_lesson_answer(concept_id, score, now)
-        return RoundOutcome(True, is_quick_check(reason), probe_known)
+        confirmed: tuple[str, ...] = ()
+        if not is_quick_check(reason) and learner.standing(concept_id) is Standing.PASSED:
+            # Passing a whole lesson shows the skipped ideas it builds on are known: no
+            # separate check (TECH_SPEC D37). A single quick check isn't enough: passing one
+            # on a harder idea is what skips its foundations in the first place.
+            confirmed = tuple(
+                cid
+                for cid in graph.order
+                if cid in graph.ancestors_of(concept_id) and learner.confirm(cid, now)
+            )
+        return RoundOutcome(True, is_quick_check(reason), probe_known, confirmed)
 
     @staticmethod
     def confidence(learner: LearnerModel, concept_id: str) -> float:

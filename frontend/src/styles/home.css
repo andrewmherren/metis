@@ -41,3 +41,15 @@
   padding: 0.5rem 0;
   border-top: 1px solid var(--border);
 }
+
+/* The topic box grows with what's typed, up to a point (feedback #10). */
+.topic-form textarea {
+  field-sizing: content;
+  min-height: 2.6rem;
+  max-height: 12rem;
+  resize: none;
+}
+
+.topic-form {
+  align-items: flex-start;
+}

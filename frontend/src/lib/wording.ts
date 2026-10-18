@@ -22,3 +22,9 @@ export function upNextText(next: UpNext, titles: Map<string, string>): string {
   };
   return `${title}${kinds[next.reason ?? "new"] ?? ""}`;
 }
+
+/** A map's name for headings and lists: its short title, trimmed if it's still the whole
+ * topic (a map that's being drawn, or one from before titles, TECH_SPEC D37). */
+export function mapName(map: { title: string }, max = 80): string {
+  return map.title.length > max ? `${map.title.slice(0, max - 1).trimEnd()}…` : map.title;
+}

@@ -105,7 +105,11 @@ class CurriculumGenerator:
             session.commit()
 
         audit.record(audit.Kind.GENERATION, "Map generation started", sensitive={"topic": topic})
-        graph = self._tutor.generate_concept_graph(topic, on_concept, on_restart)
+
+        def on_title(title: str) -> None:
+            curriculum.title = title
+
+        graph = self._tutor.generate_concept_graph(topic, on_concept, on_restart, on_title)
         # Replace streamed rows with the validated graph (final teaching order).
         curriculum.concepts.clear()
         session.flush()

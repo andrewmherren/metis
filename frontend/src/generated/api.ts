@@ -591,6 +591,8 @@ export interface components {
             id: string;
             /** Topic */
             topic: string;
+            /** Title */
+            title: string;
             status: components["schemas"]["CurriculumStatus"];
             /**
              * Created At
@@ -635,6 +637,8 @@ export interface components {
             id: string;
             /** Topic */
             topic: string;
+            /** Title */
+            title: string;
             status: components["schemas"]["CurriculumStatus"];
             /**
              * Created At

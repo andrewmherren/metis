@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api, type BranchMode, type Curriculum } from "../api";
 import BranchModePicker from "./BranchModePicker";
 import ConceptGraph from "./ConceptGraph";
+import { mapName } from "../lib/wording";
 
 interface Props {
   curriculum: Curriculum;
@@ -30,7 +31,7 @@ export default function MapReview({ curriculum, onApproved }: Props) {
 
   return (
     <div className="card">
-      <h1>Your map of {curriculum.topic}</h1>
+      <h1 title={curriculum.topic}>Your map: {mapName(curriculum)}</h1>
       <p className="muted">
         The foundations are at the bottom; ideas build upward into branches. Hover over any idea
         to see what it's about. Once you start, you can click any idea to begin there.

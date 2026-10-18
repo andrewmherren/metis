@@ -62,7 +62,11 @@ def concept_views(graph: ConceptGraph, learner: LearnerModel, now: datetime) -> 
 
 def summary_view(curriculum: CurriculumRow) -> CurriculumSummaryView:
     return CurriculumSummaryView(
-        curriculum.id, curriculum.topic, curriculum.status, curriculum.created_at
+        curriculum.id,
+        curriculum.topic,
+        curriculum.title or curriculum.topic,
+        curriculum.status,
+        curriculum.created_at,
     )
 
 
@@ -84,6 +88,7 @@ def curriculum_view(
     return CurriculumView(
         id=curriculum.id,
         topic=curriculum.topic,
+        title=curriculum.title or curriculum.topic,
         status=curriculum.status,
         created_at=curriculum.created_at,
         error=curriculum.error,

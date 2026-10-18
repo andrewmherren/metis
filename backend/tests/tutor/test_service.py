@@ -23,22 +23,24 @@ def generated(cid: str, *prereqs: str, area: str = "Core") -> GeneratedConcept:
 
 
 VALID = GeneratedCurriculum(
+    title="Investing basics",
     concepts=[
         generated("shares"),
         generated("markets", "shares"),
         generated("earnings", "shares", area="Valuation"),
         generated("price", "markets"),
         generated("pe_ratio", "price", "earnings", area="Valuation"),
-    ]
+    ],
 )
 CYCLIC = GeneratedCurriculum(
+    title="Cycles",
     concepts=[
         generated("a", "e"),
         generated("b", "a"),
         generated("c"),
         generated("d"),
         generated("e", "b"),
-    ]
+    ],
 )
 
 LESSON = Lesson(
@@ -113,7 +115,7 @@ def test_gives_up_after_the_configured_attempts():
 
 
 def test_rejects_a_trivially_small_curriculum():
-    tiny = GeneratedCurriculum(concepts=[generated("a"), generated("b")])
+    tiny = GeneratedCurriculum(title="A map", concepts=[generated("a"), generated("b")])
     with pytest.raises(LLMError, match="need at least"):
         make_tutor(FakeLLM([tiny, tiny])).generate_concept_graph("x")
 

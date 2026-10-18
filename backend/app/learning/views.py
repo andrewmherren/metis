@@ -50,6 +50,7 @@ class ConceptView:
 class CurriculumSummaryView:
     id: uuid.UUID
     topic: str
+    title: str  # what lists and headings show: the map's short name, or else its topic
     status: CurriculumStatus
     created_at: datetime
 

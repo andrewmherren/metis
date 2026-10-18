@@ -182,6 +182,7 @@ def _checked_title(prompt: str) -> str:
 
 def _curriculum(topic: str) -> GeneratedCurriculum:
     return GeneratedCurriculum(
+        title=topic[:60],
         concepts=[
             GeneratedConcept(
                 id=cid,
@@ -194,7 +195,7 @@ def _curriculum(topic: str) -> GeneratedCurriculum:
                 goal_relevance=goal,
             )
             for cid, title, area, prereqs, importance, goal in _CURRICULUM
-        ]
+        ],
     )
 
 

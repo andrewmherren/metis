@@ -16,7 +16,7 @@ from app.learning.presenters import concept_views, curriculum_view, summary_view
 from app.learning.views import CurriculumSummaryView, CurriculumView
 from app.models import CurriculumRow
 
-MAX_TOPIC_LENGTH = 200
+MAX_TOPIC_LENGTH = 1000  # room to explain what you're after (D37)
 MAX_TEXT_LENGTH = 4000
 
 

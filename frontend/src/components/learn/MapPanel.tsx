@@ -1,5 +1,5 @@
 import type { Concept, Curriculum } from "../../api";
-import { lessons } from "../../lib/wording";
+import { lessons, mapName } from "../../lib/wording";
 import ConceptGraph from "../ConceptGraph";
 import LoadGauge from "../LoadGauge";
 import SettingsFlyout from "../SettingsFlyout";
@@ -39,7 +39,7 @@ export default function MapPanel({
   return (
     <section className="card map-panel">
       <div className="map-header">
-        <h2>{curriculum.topic}</h2>
+        <h2 title={curriculum.topic}>{mapName(curriculum)}</h2>
         <div className="actions">
           <button
             className="secondary icon"

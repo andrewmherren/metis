@@ -4,6 +4,7 @@ import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from 
 import { arrange } from "../lib/conversation";
 import { CitedText } from "./Citations";
 import "../styles/chat.css";
+import Thinking from "./Thinking";
 
 interface LessonControls {
   onAdvance: () => void;
@@ -99,7 +100,7 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
         {waiting && mode === "answer" && (
           <Bubble message={waiting} sources={lesson.sources} className="returning" />
         )}
-        {busy && <p className="bubble tutor typing">…</p>}
+        {busy && <Thinking />}
         {choosing && controls && !busy && (
           <div className="next-choice">
             <p>That's 100%: you've got this one. Keep practicing, or go on?</p>

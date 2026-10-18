@@ -38,7 +38,7 @@ KEY_CAP = 100
 
 
 class CreateCurriculumRequest(BaseModel):
-    topic: str = Field(max_length=1000)
+    topic: str = Field(max_length=2000)
 
 
 class ApproveRequest(BaseModel):
@@ -82,13 +82,20 @@ class Out(BaseModel):
 
 class CurriculumSummary(Out):
     id: uuid.UUID
-    topic: str
+    topic: str  # what the learner asked for (up to 1,000 characters)
+    title: str  # a short name for lists and headings
     status: CurriculumStatus
     created_at: datetime
 
     @classmethod
     def of(cls, view: CurriculumSummaryView) -> "CurriculumSummary":
-        return cls(id=view.id, topic=view.topic, status=view.status, created_at=view.created_at)
+        return cls(
+            id=view.id,
+            topic=view.topic,
+            title=view.title,
+            status=view.status,
+            created_at=view.created_at,
+        )
 
 
 class RouteTagOut(Out):
@@ -133,6 +140,7 @@ class CurriculumOut(CurriculumSummary):
         return cls(
             id=view.id,
             topic=view.topic,
+            title=view.title,
             status=view.status,
             created_at=view.created_at,
             error=wording.map_error(view.error),

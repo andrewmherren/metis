@@ -5,6 +5,7 @@ import { useAccount } from "../account";
 import BrainCanvas from "../components/BrainCanvas";
 import { api, ApiError, type CurriculumSummary } from "../api";
 import { useTypewriter } from "../lib/typewriter";
+import { mapName } from "../lib/wording";
 import "../styles/home.css";
 
 // Typed into the empty topic box, one after another, to show what people can ask for.
@@ -14,6 +15,8 @@ const EXAMPLES = [
   "What are the basics of cooking?",
   "How do I start a small business?",
 ];
+
+const MAX_TOPIC = 1000; // backend MAX_TOPIC_LENGTH
 
 const STATUS_NOTES: Record<CurriculumSummary["status"], string> = {
   generating: "Building map…",
@@ -65,20 +68,34 @@ export default function HomePage() {
           starting wherever you like.
         </p>
         <form onSubmit={create} className="topic-form">
-          <input
+          {/* Room to say what you're after, not just a subject (feedback #10). Enter starts;
+              Shift+Enter is a new line. */}
+          <textarea
             aria-label="Topic"
+            rows={1}
             placeholder={example}
             value={topic}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            maxLength={200}
+            maxLength={MAX_TOPIC}
             onChange={(e) => setTopic(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             disabled={creating}
           />
           <button type="submit" disabled={creating || !topic.trim()}>
             {creating ? "Starting…" : "Start"}
           </button>
         </form>
+        {topic.length > MAX_TOPIC * 0.8 && (
+          <p className="muted small">
+            {topic.length} of {MAX_TOPIC} characters
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
         {atLimit && account.canSignIn && !account.me?.signed_in && (
           <button type="button" onClick={account.signUp}>
@@ -93,7 +110,9 @@ export default function HomePage() {
           <ul className="subject-list">
             {curricula.map((c) => (
               <li key={c.id}>
-                <Link to={`/learn/${c.id}`}>{c.topic}</Link>
+                <Link to={`/learn/${c.id}`} title={c.topic}>
+                  {mapName(c)}
+                </Link>
                 <span className="muted">{STATUS_NOTES[c.status]}</span>
               </li>
             ))}

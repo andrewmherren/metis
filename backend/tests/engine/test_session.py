@@ -47,6 +47,21 @@ def test_quick_checks_finish_after_one_round_and_record_the_right_way(investing)
     assert learner.standing("price") is Standing.PASSED  # a missed refresher never demotes
 
 
+def test_a_passed_lesson_confirms_skipped_foundations_but_a_quick_check_does_not(investing):
+    learner = LearnerModel()
+    learner.skip("shares")
+    POLICY.grade_round(investing, learner, "markets", Reason.VERIFY, 0.9, T0)
+    assert learner.standing("shares") is Standing.SKIPPED  # one check: still to verify
+
+    learner = LearnerModel()
+    learner.skip("shares")
+    POLICY.grade_round(investing, learner, "markets", Reason.NEW, 0.9, T0)
+    passed = POLICY.grade_round(investing, learner, "markets", Reason.CONTINUE, 0.9, T0)
+    assert passed.confirmed == ("shares",)
+    assert learner.standing("shares") is Standing.PASSED  # the lesson showed it (D37)
+    assert learner.state("shares").next_review is not None  # and it gets reviews
+
+
 def test_confidence_and_the_ways_out(investing):
     learner = LearnerModel()
     learner.record_lesson_answer("shares", 0.9, T0)

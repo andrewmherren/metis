@@ -112,7 +112,9 @@ class CurriculumRow(Base):
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("learners.id", ondelete="CASCADE"), index=True
     )
-    topic: Mapped[str] = mapped_column(String(200))
+    topic: Mapped[str] = mapped_column(String(1000))  # what the learner asked for
+    # A short name the model gives the map (D37); older maps fall back to the topic.
+    title: Mapped[str | None] = mapped_column(String(120))
     version: Mapped[int] = mapped_column(default=1)
     # generating → draft (map ready for review) → active; or generating → failed
     status: Mapped[CurriculumStatus] = mapped_column(

@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useLocation } from "react-router";
 
+import { useAccount } from "../account";
 import { api } from "../api";
 import { devContext } from "../devContext";
 import "../styles/feedback.css";
@@ -33,6 +34,7 @@ const LEVELS: { value: ContextLevel; title: string; detail: string }[] = [
 /** Everyone can tell us what went well or could be better, from any page. */
 export default function FeedbackButton() {
   const location = useLocation();
+  const account = useAccount();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [level, setLevel] = useState<ContextLevel>("anonymous");
@@ -104,7 +106,16 @@ export default function FeedbackButton() {
         </form>
       )}
       {status && <p className="feedback-status">{status}</p>}
-      <button className="feedback-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button
+        className="feedback-toggle"
+        onClick={() => {
+          // Suggest what the learner already allows, and at least Anonymous: enough context
+          // to look into a problem (feedback #9). They can still pick less.
+          if (!open) setLevel(account.me?.settings.audit_level === "full" ? "full" : "anonymous");
+          setOpen(!open);
+        }}
+        aria-expanded={open}
+      >
         💬 Feedback
       </button>
     </div>

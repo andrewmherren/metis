@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { api, type Assessment } from "../api";
+import Thinking from "./Thinking";
 
 interface Props {
   curriculumId: string;
@@ -82,7 +83,7 @@ export default function AssessmentPanel({ curriculumId, onDone, onCancel }: Prop
               {m.text}
             </p>
           ))}
-          {busy && <p className="bubble tutor typing">…</p>}
+          {busy && <Thinking />}
         </div>
 
         {assessment && !assessment.finished && (

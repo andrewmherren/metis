@@ -35,6 +35,7 @@ from app.tutor.schemas import (
 )
 
 MIN_CONCEPTS = 5
+MAX_TITLE_LENGTH = 120
 MAX_SOURCES = 6  # per search: enough to cite, few enough to read
 
 ConceptCallback = Callable[[Concept], None]
@@ -97,8 +98,10 @@ class Tutor:
         topic: str,
         on_concept: ConceptCallback | None = None,
         on_restart: RestartCallback | None = None,
+        on_title: Callable[[str], None] | None = None,
     ) -> ConceptGraph:
-        """Stream a curriculum, reporting each concept as soon as it's complete.
+        """Stream a curriculum, reporting each concept as soon as it's complete, and a short
+        title for the map once it's valid (the topic itself may be a paragraph, D37).
 
         The finished graph is validated as a DAG; if it's invalid the error is fed back for
         another attempt, and `on_restart` tells the caller to discard what it has shown.
@@ -119,9 +122,13 @@ class Tutor:
             )
             emitter.finish(curriculum)
             try:
-                return _to_graph(curriculum)
+                graph = _to_graph(curriculum)
             except GraphError as exc:
                 error = str(exc)
+                continue
+            if on_title and curriculum.title.strip():
+                on_title(curriculum.title.strip()[:MAX_TITLE_LENGTH])
+            return graph
         raise LLMError(f"No valid curriculum after {self._graph_attempts} attempts: {error}")
 
     def write_lesson(
