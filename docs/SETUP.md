@@ -1,0 +1,89 @@
+# Setup and Maintenance
+
+How to run the app locally and keep it healthy. Everything runs in Docker; nothing is installed on the host except Docker and git.
+
+## First-time setup
+
+1. Copy `env.example` to `.env` and fill in:
+   - `APP_NAME`: the display name (shown in the app and on the sign-in pages).
+   - `ANTHROPIC_API_KEY`: your Claude API key.
+   - The rest have working defaults; each is explained in `env.example`.
+2. Start everything: `docker compose up -d --build`
+3. Open http://localhost:5173.
+
+| Service | URL | Notes |
+|---|---|---|
+| Frontend | http://localhost:5173 | Vite dev server, reloads on save |
+| Backend | http://localhost:8000 (API docs at `/docs`) | FastAPI, reloads on save; runs migrations on start |
+| Keycloak | http://localhost:8080 | Local sign-in provider |
+| Postgres | localhost:5432 | Data in the `pgdata` volume |
+
+## Accounts and Keycloak
+
+- Learners can use the app without an account (a browser cookie; 2 maps). **Create account** (top right) signs up through the local Keycloak, which raises the limit and keeps maps across devices.
+- The realm (`keycloak/realm-teacher.json`) is imported on Keycloak's first start. No accounts are seeded; create your own from the app.
+- Settings (top right, signed in only) include the **Activity log** level. It's off by default; set it to **Full** on your own account when debugging, since the audit trail only records what each learner allows.
+- **Admin console (optional):** set `KEYCLOAK_ADMIN_PASSWORD` in `.env`, then `docker compose up -d keycloak`. The admin user is only created on a fresh Keycloak volume. If it was already initialized:
+  ```bash
+  docker compose rm -sf keycloak
+  docker volume rm teacher_keycloak   # also deletes the accounts created in Keycloak
+  docker compose up -d keycloak
+  ```
+- **"Already authenticated as a different user":** a leftover Keycloak session. Clear cookies for `localhost:8080` or use a fresh browser window.
+- Leave `KEYCLOAK_ADMIN_PASSWORD` empty when you don't need the console; no admin user is created then.
+
+## Models and cost
+
+- `LLM_PROVIDER`: `anthropic` (default), `openai`, `ollama` (on the host) or `fake` (canned responses, free; for UI work and tests).
+- **Which model does which task:** the tables in `backend/app/llm/profiles.py`. Each task uses the smart or the fast model (`SMART_MODEL`, `FAST_MODEL`; Anthropic defaults are Opus 5.5 and Haiku 5.5).
+  - `MODEL_PROFILE`: `mixed` (default), `smart` or `fast`.
+  - Try a profile on some learners: `MODEL_PROFILE_TRIAL=fast:10` (10% of learners), or one learner at a time:
+    ```bash
+    docker compose exec backend python -m app.llm.assign list
+    docker compose exec backend python -m app.llm.assign set you@example.com fast   # or: default
+    ```
+- **Citations** (`CITATIONS=true` by default): lessons are written from a web search and cite what they used. Each search costs about 1 cent plus the pages read, and adds roughly 20-40 seconds to preparing a lesson. Set `CITATIONS=false` to turn it off.
+- **Continuous placement** (`CONTINUOUS_PLACEMENT=true` by default): one extra model call, in the background, each time a lesson is learned.
+- After changing `.env`: `docker compose up -d backend` (restarts with the new values).
+
+## Day to day
+
+- **Logs:** `docker compose logs -f backend` (or `frontend`, `keycloak`).
+- **Feedback and the audit trail** (the Feedback button and what the app recorded):
+  ```bash
+  docker compose exec backend python -m app.audit.review notes          # open feedback
+  docker compose exec backend python -m app.audit.review note 42        # a note with its timeline
+  docker compose exec backend python -m app.audit.review recent --minutes 30
+  docker compose exec backend python -m app.audit.review resolve 42
+  ```
+- **Learning gauge report:** `docker compose exec backend python -m app.learning.load_report`.
+- Audit events are deleted after `AUDIT_RETENTION_DAYS` (default 14).
+
+## Checks and tests
+
+Run before committing (all in Docker):
+
+```bash
+docker compose exec backend sh -c "ruff check . && pyright && pytest -q"
+docker compose exec frontend sh -c "npx tsc --noEmit -p . && npx eslint . && npx vitest run"
+docker compose exec frontend npm run gen:api   # after changing API schemas
+```
+
+End-to-end tests run against the fake model only (they refuse otherwise):
+
+```bash
+LLM_PROVIDER=fake docker compose up -d backend
+docker compose --profile e2e run --rm e2e
+docker compose up -d backend                   # back to your configured model
+```
+
+## Database
+
+- Migrations run automatically when the backend starts.
+- After changing `backend/app/models.py`, create one: `docker compose exec backend alembic revision --autogenerate -m "what changed"`. Review the generated file; it's formatted automatically.
+- Reset everything (deletes all maps and progress): `docker compose down -v`, then `docker compose up -d`.
+
+## Updating dependencies
+
+- Backend: edit `backend/pyproject.toml`, run `docker compose exec backend uv lock`, then `docker compose build backend && docker compose up -d backend`.
+- Frontend: `docker compose exec frontend npm install <package>@<version>`, then `docker compose build frontend && docker compose up -d -V frontend` (`-V` refreshes the `node_modules` volume).

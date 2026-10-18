@@ -27,19 +27,20 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 
 Two project-agnostic guides in [CLAUDE/](CLAUDE/), reused across Drew's projects:
 - [CLAUDE/WORKING_STYLE.md](CLAUDE/WORKING_STYLE.md): how to interact with Drew (short Done/Next replies in bullets, the `NextSteps/` task files, `NextSteps/project_view.md`). Required for any agent that talks with Drew; subagents that never do can skip it.
-- [CLAUDE/ARCHITECTURE_STYLE.md](CLAUDE/ARCHITECTURE_STYLE.md): how to build software (design for alternatives, pure core logic, debuggability and dev notes, Docker-only development). Required for every agent that writes code.
+- [CLAUDE/ENGINEERING_STYLE.md](CLAUDE/ENGINEERING_STYLE.md): how to build software (design for alternatives, pure core logic, dependencies and security, debuggability and dev notes, version control, Docker-only development). Required for every agent that writes code.
 
 Rules below are specific to this project and take precedence where they're more specific.
 
 ## Development rules (project-specific)
 
-- The "core logic" ARCHITECTURE_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
-- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), session rules (`app/engine/session.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`), sign-in providers (`app/accounts/identity.py`), usage limits and payments (`app/accounts/plans.py`, `payments.py`); all built from settings in `app/learning/policies.py` and `app/api/deps.py`.
+- The "core logic" ENGINEERING_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
+- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), session rules (`app/engine/session.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`), model profiles (`app/llm/profiles.py`), web research for citations (`app/llm/research.py`), sign-in providers (`app/accounts/identity.py`), usage limits and payments (`app/accounts/plans.py`, `payments.py`); all built from settings in `app/learning/policies.py` and `app/api/deps.py`.
 - Checks before committing (all in Docker):
   - backend: `ruff check .`, `pyright`, `pytest -q`
   - frontend: `npx tsc --noEmit -p .`, `npx eslint .`, `npx vitest run`; after changing API schemas, `npm run gen:api`
   - UI flows: the e2e suite (`e2e/README.md`), which only runs against the fake model
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
+- Setup, configuration and routine maintenance: [docs/SETUP.md](docs/SETUP.md). Keep it current when setup steps or settings change.
 - Host shell is Windows (PowerShell / Git Bash).
 
 ## Investigating odd behavior

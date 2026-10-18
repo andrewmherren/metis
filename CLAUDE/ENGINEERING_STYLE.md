@@ -1,4 +1,4 @@
-# Architecture Style
+# Engineering Style
 
 How I (Drew) want software built. This file is project-agnostic and reused across projects; each project's CLAUDE.md adds its specifics (stack, which modules are "core", and so on).
 

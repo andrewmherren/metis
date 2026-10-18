@@ -82,7 +82,7 @@ All model calls go through one internal interface (e.g. `generate_graph`, `gener
   - `OpenAICompatibleLLM` covers OpenAI, Ollama, and any other Chat Completions server with `response_format` structured outputs.
   - `app/llm/factory.py` is the only place that knows which providers exist. Adding a connector means one class plus one factory branch.
   - **Ollama is for free local development:** plumbing tests and demo runs. Lesson quality is judged on Claude.
-- **Models:** Claude Opus 5.5 for both tutor and grader by default on Anthropic. OpenAI and Ollama require `TUTOR_MODEL`, since the right model depends on the account or on what's installed locally. `GRADER_MODEL` falls back to `TUTOR_MODEL`. Effort varies by task: high for graphs, medium for lessons and grading, low for question routing.
+- **Models:** Claude Opus 5.5 for both tutor and grader by default on Anthropic. OpenAI and Ollama require `TUTOR_MODEL`, since the right model depends on the account or on what's installed locally. `GRADER_MODEL` falls back to `TUTOR_MODEL`. Effort varies by task: high for graphs, medium for lessons and grading, low for question routing. *Superseded by D32 (2026-10-18): model profiles with smart and fast tiers.*
 - **Refusals:** server-side fallbacks (`fallbacks: "default"`) re-run a safety-declined request on a fallback model. If the whole chain refuses, the client raises `LLMRefusalError`.
 - **Prompt injection:** learner text is wrapped in `<learner_input>` tags, and the system prompts say to treat it as data.
 
@@ -105,7 +105,7 @@ Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no L
 ### D14. Ollama runs on the host, not in Docker: **Decided** (2026-10-17)
 An exception to D5. Native Ollama on Windows gets GPU acceleration with no setup, while GPU passthrough into Docker on Windows needs WSL2 and NVIDIA container tooling. The backend container reaches it at `host.docker.internal:11434`. Ollama is an optional dev tool; the app never requires it.
 
-### D15. Research-grounded curricula and curriculum review: **Planned** (Stage 1b)
+### D15. Research-grounded curricula and curriculum review: **Planned** (Stage 1b); research for lessons **Decided** in D33
 LLM knowledge goes stale, which matters most for fast-moving topics, so curricula should be built from current sources rather than model memory alone.
 - **Research phase:** before graph generation, an agent step searches the web, for example with Claude's server-side web search tool, and gathers and summarizes current sources. Graph generation then works from that brief, and concepts can cite their sources.
 - **Curriculum review (user-initiated):** re-run research for an existing curriculum and propose a diff (concepts added, removed or changed) for the learner to accept or reject. It is never automatic.
@@ -113,7 +113,7 @@ LLM knowledge goes stale, which matters most for fast-moving topics, so curricul
   - Curricula are versioned, not overwritten.
   - Learner mastery is keyed by stable concept ids, so it carries across versions.
   - Sources are stored alongside concepts.
-- **Provider note:** research needs a web-search-capable model or a separate search API. The `StructuredLLM` interface may gain a research method, or research may be its own interface. To be decided when it's built.
+- **Provider note:** research needs a web-search-capable model or a separate search API. The `StructuredLLM` interface may gain a research method, or research may be its own interface. To be decided when it's built. *Decided in D33 (2026-10-18): its own `Researcher` interface, used first for lessons; the map's research phase is still to come.*
 
 ### D16. Stage 1 app architecture: **Decided** (2026-10-17)
 - **Layers:** routes (`app/api`) → `LearningService` (`app/learning`) → engine (pure logic) and tutor (LLM tasks) → SQLAlchemy models. The service rebuilds engine objects from rows on each request, so the engine never sees the database.
@@ -210,7 +210,7 @@ Drew's feedback: the learner should be able to both answer and ask, see the tuto
   - Messages are tagged with their mode, and only Answer-mode messages are graded.
 - **Confidence:** mastery measured against the pass threshold (100% means passed).
   - "Next lesson" is enabled at 100%, and the app never moves the learner on automatically.
-  - Rounds after 100% are practice and can't lower the standing.
+  - Rounds after 100% are practice and can't lower the standing. *Changed by D34 (2026-10-18): at 100% the tutor waits for More questions or Next lesson.*
   - "Move on anyway" is always available.
 - **Leaving a lesson** (clicking another concept, or placement) closes it with its conversation kept. Untouched sessions are still deleted.
 - **Quick checks** (probe, review, verify) stay single-round with a Continue button.
@@ -245,7 +245,12 @@ From dev notes #66 and #68 and Drew's answers.
   - Options are tagged "Most important next" (leads to the highest-priority uncovered concept), "Shortest path to your goal" (fewest steps to a goal-relevant concept) and "Elective" (priority under 40).
   - "✨ Suggest a path" recommends one option with a one-line reason and highlights it on the map.
   - Map nodes are sized by personal priority.
-- **Proposed next (awaiting Drew's OK):** continuous reassessment after each lesson, so placement and nudges adapt even without the initial assessment.
+- **Continuous placement: Decided (2026-10-18).** Once a lesson's idea is learned, a background job (`Reassessor`) shows the model the learner's recent sessions (answers, questions, scores, misconceptions) with every concept's standing and priority, and asks what changed.
+  - Clearly-known concepts are skipped with D22's rule (never a downgrade; verification checks them later), and priorities are revised.
+  - The concept still being learned, and what builds on it, is never skipped.
+  - A failure changes nothing. The reasoning is audited.
+  - `CONTINUOUS_PLACEMENT` (default true); false leaves only the one-time assessment.
+  - *Why after each lesson learned, not each answer:* one call per idea keeps the cost small, and a whole lesson is better evidence than one reply.
 
 ### D25. "Up next" previews and a waiting check question: **Decided** (2026-10-17)
 From dev notes #203, #212 and #218.
@@ -297,7 +302,7 @@ The dev-note button becomes a permanent "Feedback" button ("Tell us what we did 
 It's a one-time payload in its own `feedback` table (product data, not purged with the audit trail), and snapshots only ever cover the learner's own maps. The review CLI's `notes` / `note` / `resolve` read it. *Supersedes D20's dev notes* (`DEV_NOTES_ENABLED` is gone).
 
 ### D30. Start screen: a living network brain: **Decided** (2026-10-18)
-Above "What do you want to learn?": about 300 linked nodes shaped like a brain on a branching stem, a hint of the knowledge graph. It turns slowly; the mouse moves through it with a little weight and the nodes spring back; each drifts slightly on its own. It's drawn on a plain canvas with a little 3D math (no 3D library for one decoration), seeded so it's the same every visit, still for reduced motion. Login is top right, and a light/dark switch sits in the lower corner on every page.
+Above "What do you want to learn?": about 300 linked nodes shaped like a brain on a branching stem, a hint of the knowledge graph. It turns slowly; the mouse moves through it with a little weight and the nodes spring back; each drifts slightly on its own. *Revised (2026-10-18, Drew's ToDo):* the mouse nudges nodes along its own motion, each by its own amount, since pushing them away from the cursor read as a lens; the stem is short and thick; the topic box types example requests in its placeholder, pausing while the learner is in it. It's drawn on a plain canvas with a little 3D math (no 3D library for one decoration), seeded so it's the same every visit, still for reduced motion. Login is top right, and a light/dark switch sits in the lower corner on every page.
 
 ### D31. Code review restructure: **Decided** (2026-10-18)
 From a review of the codebase (Drew's ToDo):
@@ -309,6 +314,46 @@ From a review of the codebase (Drew's ToDo):
 - *One factory for policies* (`LearningPolicies`), shared types in `app/domain.py`, a lazy database engine, and codes from the engine phrased at the edge (`app/api/wording.py`).
 - *A typed contract:* the frontend's types are generated from OpenAPI (`npm run gen:api`; `check:api` fails if stale).
 - *Tooling:* pyright over the backend (it caught the fake LLM not matching its protocol), ESLint with React hooks rules plus Vitest on the frontend, and the D12 e2e tests.
+
+### D32. Model profiles: which model does which job: **Decided** (2026-10-18)
+Drew: maps, placement and lessons need a smart model; Q&A can use a basic one. This will need tuning, so it must be easy to find and change, and to try on a few users first.
+- **Tasks and tiers:** every model call names its `Task` (map, lesson, question, grading, discussion, placement, reassessment, resources, routing, research). A *profile* maps each task to a tier (smart or fast) and an effort.
+  - The tables live in one file, `app/llm/profiles.py`.
+  - `SMART_MODEL` and `FAST_MODEL` name the models. Anthropic defaults are Opus 5.5 and Haiku 5.5; elsewhere `FAST_MODEL` falls back to `SMART_MODEL`. They replace `TUTOR_MODEL` and `GRADER_MODEL` (D7).
+- **Profiles:** `mixed` (the default), `smart` and `fast`.
+  - `mixed` is smart where a mistake changes what gets taught or what's cited: maps, lessons, grading, placement, research. It's fast for questions, Q&A and routine work.
+- **Who gets which:** a `ProfileAssignment` interface. The default, `DefaultWithTrial`, checks in this order:
+  - the learner's own assignment (`learners.model_profile`, set with `python -m app.llm.assign`);
+  - a trial for a stable share of learners (`MODEL_PROFILE_TRIAL=fast:10`, by learner id);
+  - `MODEL_PROFILE`.
+- **Wiring:** one model connection for the app (`Tutors`), and a `Tutor` per request on its learner's profile. Every model call's audit record names the model, so configurations can be compared.
+- **Alternatives for later:** routing by question difficulty (escalate hard questions to the smart model); per-plan profiles.
+
+### D33. Lessons cite the sources they were written from: **Decided** (2026-10-18)
+Drew: citations must be accurate, not plausible links that weren't really used. Inline markers plus a Sources list; behind an env flag.
+- **Research first:** before writing a lesson, the tutor searches the web through a `Researcher` interface (`app/llm/research.py`). Today that's Claude's server-side web search tool (`AnthropicResearcher`); a `NoResearch` stands in when citations are off or the provider can't search.
+  - A `Source` is a page plus the passages Claude actually quoted from it (`cited_text` in the API's citations), never a remembered URL.
+- **Write from the passages, cite by number:** the lesson prompt lists numbered sources with their passages, and the lesson cites them inline as [n].
+  - Code then makes the numbers honest (`app/tutor/citations.py`): markers that point nowhere are removed, uncited sources are dropped, and sources are numbered in the order they're first cited.
+- **Questions:** a reply may ask for a search when the lesson's sources don't cover the question. The tutor looks it up and answers again, and newly cited sources join the lesson's list after the existing ones, so earlier markers keep their numbers.
+- **UI:** markers render as small links; a Sources button on the lesson lists them. The existing Resources button stays for further reading.
+- **Storage:** `lessons.sources` (JSONB, in citation-number order).
+- **Cost and latency:** about 1 cent per search plus the pages read, and roughly 20-40 seconds more to prepare a lesson. Searches are audited like model calls and use the research task's model (D32).
+- **Flag:** `CITATIONS` (default true); false means no searches and no citations. OpenAI and Ollama don't cite yet. The fake provider has a fake researcher, so the flow runs offline and in e2e.
+- **Alternatives for later:** a search API (Brave, Tavily) behind the same interface for other providers; preparing the next lesson ahead of time to hide the search latency.
+
+### D34. Revisiting learned ideas, refreshers that stand out, and a choice at 100%: **Decided** (2026-10-18)
+From Drew's ToDo and feedback #3.
+- **Revisits:** clicking a learned concept opens its latest lesson as the learner left it (`GET /curricula/{id}/concepts/{key}/history`).
+  - It shows the whole conversation in Ask mode; the lesson takes questions but not answers.
+  - Refreshers and checks since are listed underneath, collapsed.
+  - The session in progress stays open ("Back to where I was").
+  - "Quiz me on this" gives the old practice check, which is also what an idea passed without a lesson still gets.
+- **Refreshers look different:** review and retrieval sessions get their own color, a "\<idea\> Refresher" title and a line saying there's no new lesson. Feedback #3: one felt like the next lesson asking questions before teaching anything.
+- **At 100%:** the tutor stops asking new questions by itself and offers **More questions** or **Next lesson** in the chat.
+  - The rule is `SessionPolicy.asks_again`; lessons gain `question_open`; `POST /lessons/{id}/more` writes the next question on request.
+  - It also saves a model call for every learner who moves straight on.
+- **Settings for accounts only:** the settings menu shows only when signed in. Until then the corner theme switch is the one global setting.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
