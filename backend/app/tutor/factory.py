@@ -1,16 +1,38 @@
+"""Builds tutors: one model connection, and a tutor per learner on that learner's profile."""
+
+import uuid
+
 from app.audit.llm import AuditedLLM
 from app.config import Settings
-from app.llm.factory import build_llm, resolve_models
+from app.llm import StructuredLLM
+from app.llm.factory import build_llm, tier_models
+from app.llm.profiles import ProfileAssignment, TaskModels, TierModels, profile_assignment
 from app.tutor.fake_llm import FakeTutorLLM
 from app.tutor.service import Tutor
 
 
-def build_tutor(settings: Settings) -> Tutor:
-    """The tutor on the configured provider, with every model call audited."""
+class Tutors:
+    """Hands out a tutor for each learner, using the models their profile names (D32)."""
+
+    def __init__(self, llm: StructuredLLM, tiers: TierModels, assignment: ProfileAssignment):
+        self._llm, self._tiers, self._assignment = llm, tiers, assignment
+
+    def for_learner(self, learner_id: uuid.UUID | None, assigned: str | None = None) -> Tutor:
+        profile = self._assignment.profile_for(learner_id, assigned)
+        return Tutor(self._llm, TaskModels(profile, self._tiers))
+
+
+def build_tutors(settings: Settings) -> Tutors:
+    """Tutors on the configured provider, with every model call audited."""
+    assignment = profile_assignment(settings.model_profile, settings.model_profile_trial)
     if settings.llm_provider == "fake":
         # Built here rather than in app/llm: the fake knows the tutor's schemas.
         llm = AuditedLLM(FakeTutorLLM(stream_delay=settings.fake_stream_delay), "fake")
-        return Tutor(llm, tutor_model="fake", grader_model="fake")
-    tutor_model, grader_model = resolve_models(settings)
+        return Tutors(llm, TierModels("fake", "fake"), assignment)
     llm = AuditedLLM(build_llm(settings), settings.llm_provider)
-    return Tutor(llm, tutor_model=tutor_model, grader_model=grader_model)
+    return Tutors(llm, tier_models(settings), assignment)
+
+
+def build_tutor(settings: Settings) -> Tutor:
+    """A tutor on the default profile, for scripts with no learner (app.tutor.demo)."""
+    return build_tutors(settings).for_learner(None)

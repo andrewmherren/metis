@@ -40,6 +40,7 @@ class Principal:
     plan: str = "free"
     email: str | None = None
     settings: LearnerSettings = LearnerSettings()
+    model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
 
 
 VISITOR = Principal(None, LearnerKind.ANONYMOUS)
@@ -202,6 +203,7 @@ def _principal(row: LearnerRow) -> Principal:
         plan=row.plan,
         email=row.email,
         settings=LearnerSettings.from_json(row.settings),
+        model_profile=row.model_profile,
     )
 
 

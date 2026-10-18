@@ -18,6 +18,7 @@ from app.learning import (
     Path,
 )
 from app.learning.background import STALE_AFTER
+from app.llm.profiles import PROFILES, TaskModels, TierModels
 from app.models import CurriculumRow, LessonRow
 from app.tutor import Tutor
 
@@ -26,7 +27,7 @@ GOOD = "a long and thoughtful answer that clearly explains the idea in my own wo
 
 @pytest.fixture
 def tutor(llm) -> Tutor:
-    return Tutor(llm, tutor_model="t", grader_model="g")
+    return Tutor(llm, TaskModels(PROFILES["mixed"], TierModels("s", "f")))
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.audit.retention import purge_expired
 from app.llm import LLMError
-from app.models import AuditEventRow
+from app.models import AuditEventRow, LearnerRow
 
 from .test_learning_flow import GOOD, lesson, reply, start
 
@@ -67,3 +67,11 @@ def test_retention_purges_old_events(session):
 
     assert purge_expired(session, retention_days=14, now=now) == 1
     assert session.query(AuditEventRow).all() == [recent]
+
+
+def test_a_learner_assigned_a_profile_gets_its_models(client, full_audit, session, audit_events):
+    session.get(LearnerRow, full_audit.learner_id).model_profile = "fast"  # app.llm.assign
+    session.commit()
+    lesson(client, start(client))
+    calls = audit_events.of_kind("llm_call")
+    assert calls and {c.data["model"] for c in calls} == {"f"}  # the fast tier, everywhere

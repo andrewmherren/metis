@@ -2,8 +2,9 @@ import pytest
 
 from app.config import ConfigError, Settings
 from app.llm.anthropic_client import AnthropicLLM
-from app.llm.factory import build_llm, resolve_models
+from app.llm.factory import build_llm, tier_models
 from app.llm.openai_client import OpenAICompatibleLLM
+from app.llm.profiles import TierModels
 
 
 def settings(**overrides) -> Settings:
@@ -11,8 +12,8 @@ def settings(**overrides) -> Settings:
     base = {
         "app_name": "Test",
         "llm_provider": "anthropic",
-        "tutor_model": None,
-        "grader_model": None,
+        "smart_model": None,
+        "fast_model": None,
         "anthropic_api_key": None,
         "openai_api_key": None,
         "openai_base_url": None,
@@ -52,18 +53,17 @@ def test_missing_or_blank_keys_are_reported_by_name(provider, env_name):
 
 
 def test_anthropic_has_default_models():
-    assert resolve_models(settings()) == ("claude-opus-5-5", "claude-opus-5-5")
+    assert tier_models(settings()) == TierModels("claude-opus-5-5", "claude-haiku-5-5")
+    assert tier_models(settings(smart_model="a", fast_model="b")) == TierModels("a", "b")
 
 
-def test_grader_falls_back_to_tutor_model():
-    assert resolve_models(settings(llm_provider="ollama", tutor_model="qwen3")) == (
-        "qwen3",
-        "qwen3",
+def test_fast_falls_back_to_smart_without_a_provider_default():
+    assert tier_models(settings(llm_provider="ollama", smart_model="qwen3")) == TierModels(
+        "qwen3", "qwen3"
     )
-    assert resolve_models(settings(tutor_model="a", grader_model="b")) == ("a", "b")
 
 
 @pytest.mark.parametrize("provider", ["openai", "ollama"])
-def test_providers_without_defaults_require_tutor_model(provider):
-    with pytest.raises(ConfigError, match="TUTOR_MODEL"):
-        resolve_models(settings(llm_provider=provider))
+def test_providers_without_defaults_require_smart_model(provider):
+    with pytest.raises(ConfigError, match="SMART_MODEL"):
+        tier_models(settings(llm_provider=provider))

@@ -2,6 +2,7 @@ import pytest
 
 from app.engine import Concept, ConceptGraph
 from app.llm import LLMError
+from app.llm.profiles import PROFILES, TaskModels, TierModels
 from app.tutor import CheckTurn, Lesson, QuestionRouting, Turn, Tutor
 from app.tutor.schemas import CheckQuestion, GeneratedConcept, GeneratedCurriculum
 
@@ -49,7 +50,7 @@ LESSON = Lesson(
 
 
 def make_tutor(llm: FakeLLM) -> Tutor:
-    return Tutor(llm, tutor_model="tutor-model", grader_model="grader-model")
+    return Tutor(llm, TaskModels(PROFILES["mixed"], TierModels("smart-model", "fast-model")))
 
 
 @pytest.fixture
@@ -78,7 +79,7 @@ def test_generates_a_validated_graph_with_areas():
     assert graph["pe_ratio"].prerequisites == {"price", "earnings"}
     assert graph["earnings"].area == "Valuation"
     [call] = llm.calls
-    assert call.model == "tutor-model"
+    assert call.model == "smart-model"
     assert "<learner_input>\nstock investing\n</learner_input>" in call.prompt
     assert "upside-down tree" in call.prompt
 
@@ -158,7 +159,7 @@ def test_standalone_check_question(graph):
 TRANSCRIPT = [Turn("tutor", "What is a share?"), Turn("learner", "A piece of a company")]
 
 
-def test_check_turn_uses_the_grader_model_and_wraps_learner_text(graph):
+def test_check_turn_grades_on_the_smart_model_and_wraps_learner_text(graph):
     turn = CheckTurn(
         done=False, score=0.5, reply="Good. What do you get with it?", misconceptions=[]
     )
@@ -167,7 +168,7 @@ def test_check_turn_uses_the_grader_model_and_wraps_learner_text(graph):
 
     assert result == turn
     call = llm.calls[0]
-    assert call.model == "grader-model"
+    assert call.model == "smart-model"
     assert "TUTOR: What is a share?" in call.prompt
     assert "LEARNER: <learner_input>\nA piece of a company\n</learner_input>" in call.prompt
     assert "ask about the specific missing piece" in call.prompt

@@ -8,10 +8,11 @@ from app.config import ConfigError, Settings
 from app.llm.anthropic_client import AnthropicLLM
 from app.llm.client import StructuredLLM
 from app.llm.openai_client import OpenAICompatibleLLM
+from app.llm.profiles import TierModels
 
-# Providers with an obvious default model. Others (OpenAI, Ollama) must name one explicitly,
-# since the right choice depends on the account or on which models were pulled locally.
-_DEFAULT_MODELS = {"anthropic": "claude-opus-5-5"}
+# Providers with obvious default models (smart, fast). Others (OpenAI, Ollama) must name one
+# explicitly, since the right choice depends on the account or on which models were pulled.
+_DEFAULT_MODELS = {"anthropic": TierModels(smart="claude-opus-5-5", fast="claude-haiku-5-5")}
 
 
 def build_llm(settings: Settings) -> StructuredLLM:
@@ -33,16 +34,17 @@ def build_llm(settings: Settings) -> StructuredLLM:
                 send_reasoning_effort=settings.openai_reasoning_effort,
             )
         case "fake":
-            raise ConfigError("The fake provider is built by app.tutor.factory.build_tutor")
+            raise ConfigError("The fake provider is built by app.tutor.factory.build_tutors")
 
 
-def resolve_models(settings: Settings) -> tuple[str, str]:
-    """(tutor_model, grader_model) for the configured provider."""
+def tier_models(settings: Settings) -> TierModels:
+    """The smart and fast models for the configured provider (TECH_SPEC D32)."""
     default = _DEFAULT_MODELS.get(settings.llm_provider)
-    tutor = settings.tutor_model or default
-    if tutor is None:
-        raise ConfigError(f"Set TUTOR_MODEL in .env (required for {settings.llm_provider})")
-    return tutor, settings.grader_model or tutor
+    smart = settings.smart_model or (default.smart if default else None)
+    if smart is None:
+        raise ConfigError(f"Set SMART_MODEL in .env (required for {settings.llm_provider})")
+    fast = settings.fast_model or (default.fast if default else smart)
+    return TierModels(smart=smart, fast=fast)
 
 
 def _require(secret, env_name: str) -> str:

@@ -34,12 +34,17 @@ from app.learning import (
 )
 from app.learning.base import UseCase
 from app.tutor import Tutor
-from app.tutor.factory import build_tutor
+from app.tutor.factory import Tutors, build_tutors
 
 
 @lru_cache
-def get_tutor() -> Tutor:
-    return build_tutor(get_settings())
+def get_tutors() -> Tutors:
+    """One model connection for the app; each learner's tutor uses their profile (D32)."""
+    return build_tutors(get_settings())
+
+
+def _tutor_for(principal: Principal, tutors: Tutors) -> Tutor:
+    return tutors.for_learner(principal.learner_id, principal.model_profile)
 
 
 @lru_cache
@@ -116,30 +121,32 @@ def bearer_token(request: Request) -> str | None:
 def _use_case[T: UseCase](cls: type[T], principal_dep=get_principal):
     def build(
         session: Annotated[Session, Depends(get_session)],
-        tutor: Annotated[Tutor, Depends(get_tutor)],
+        tutors: Annotated[Tutors, Depends(get_tutors)],
         clock: Annotated[Clock, Depends(get_clock)],
         policies: Annotated[LearningPolicies, Depends(get_policies)],
         principal: Annotated[Principal, Depends(principal_dep)],
     ) -> T:
-        return cls(session, tutor, clock, policies, principal)
+        return cls(session, _tutor_for(principal, tutors), clock, policies, principal)
 
     return build
 
 
 def get_generator(
     factory: Annotated[SessionFactory, Depends(get_session_factory)],
-    tutor: Annotated[Tutor, Depends(get_tutor)],
+    tutors: Annotated[Tutors, Depends(get_tutors)],
     clock: Annotated[Clock, Depends(get_clock)],
+    learner: Annotated[Principal, Depends(get_learner)],
 ) -> CurriculumGenerator:
-    return CurriculumGenerator(factory, tutor, clock)
+    return CurriculumGenerator(factory, _tutor_for(learner, tutors), clock)
 
 
 def get_scorer(
     factory: Annotated[SessionFactory, Depends(get_session_factory)],
-    tutor: Annotated[Tutor, Depends(get_tutor)],
+    tutors: Annotated[Tutors, Depends(get_tutors)],
     clock: Annotated[Clock, Depends(get_clock)],
+    principal: Annotated[Principal, Depends(get_principal)],
 ) -> CurriculumScorer:
-    return CurriculumScorer(factory, tutor, clock)
+    return CurriculumScorer(factory, _tutor_for(principal, tutors), clock)
 
 
 PrincipalDep = Annotated[Principal, Depends(get_principal)]

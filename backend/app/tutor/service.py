@@ -4,6 +4,8 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+from pydantic import BaseModel
+
 from app.domain import Complexity
 from app.engine import (
     MAX_PRIORITY_ADJUSTMENT,
@@ -13,6 +15,7 @@ from app.engine import (
     GraphError,
 )
 from app.llm import LLMError, StructuredLLM
+from app.llm.profiles import Task, TaskModels
 from app.tutor import prompts
 from app.tutor.conversation import Turn
 from app.tutor.resources import LessonResources, LinkSource, ResourceSuggestions, link_strategy
@@ -38,15 +41,25 @@ class Tutor:
     def __init__(
         self,
         llm: StructuredLLM,
+        models: TaskModels,  # which model and effort each task gets: the learner's profile
         *,
-        tutor_model: str,
-        grader_model: str,
         graph_attempts: int = 2,
     ) -> None:
         self._llm = llm
-        self._tutor_model = tutor_model
-        self._grader_model = grader_model
+        self._models = models
         self._graph_attempts = graph_attempts
+
+    @property
+    def profile(self) -> str:
+        return self._models.profile.name
+
+    def _generate[T: BaseModel](
+        self, task: Task, *, system: str, prompt: str, output_type: type[T]
+    ) -> T:
+        model, effort = self._models(task)
+        return self._llm.generate(
+            system=system, prompt=prompt, output_type=output_type, model=model, effort=effort
+        )
 
     def generate_concept_graph(
         self,
@@ -64,12 +77,13 @@ class Tutor:
             if attempt > 0 and on_restart:
                 on_restart(error or "")
             emitter = _ConceptEmitter(on_concept)
+            model, effort = self._models(Task.MAP)
             curriculum = self._llm.generate_streaming(
                 system=prompts.TUTOR_SYSTEM,
                 prompt=prompts.curriculum_prompt(topic, previous_error=error),
                 output_type=GeneratedCurriculum,
-                model=self._tutor_model,
-                effort="high",
+                model=model,
+                effort=effort,
                 on_partial=emitter.partial,
             )
             emitter.finish(curriculum)
@@ -98,7 +112,8 @@ class Tutor:
         known_concepts = [c for c in graph if c.id in known_ids]
         gap_concepts = [c for c in graph if c.id in gap_ids]
         not_yet = [c for c in graph if c.id not in known_ids | gap_ids and c.id != concept_id]
-        lesson = self._llm.generate(
+        lesson = self._generate(
+            Task.LESSON,
             system=prompts.tutor_system(complexity),
             prompt=prompts.lesson_prompt(
                 graph[concept_id],
@@ -109,8 +124,6 @@ class Tutor:
                 complexity,
             ),
             output_type=Lesson,
-            model=self._tutor_model,
-            effort="medium",
         )
         if not lesson.explanation.strip() or not lesson.check_question.strip():
             raise LLMError("Lesson is missing its explanation or check question")
@@ -125,14 +138,13 @@ class Tutor:
     ) -> str:
         """A standalone question for placement, review or verification (no lesson first)."""
         known_ids = set(known)
-        check = self._llm.generate(
+        check = self._generate(
+            Task.QUESTION,
             system=prompts.tutor_system(complexity),
             prompt=prompts.check_question_prompt(
                 graph[concept_id], [c for c in graph if c.id in known_ids], complexity
             ),
             output_type=CheckQuestion,
-            model=self._tutor_model,
-            effort="low",
         )
         if not check.question.strip():
             raise LLMError("Check question is empty")
@@ -151,12 +163,11 @@ class Tutor:
             raise ValueError("The transcript must end with the learner's reply")
         if not transcript[-1].text.strip():
             return CheckTurn(done=True, score=0.0, reply="No answer was given.", misconceptions=[])
-        turn = self._llm.generate(
+        turn = self._generate(
+            Task.GRADING,
             system=prompts.checker_system(complexity),
             prompt=prompts.check_turn_prompt(graph[concept_id], transcript, must_finish),
             output_type=CheckTurn,
-            model=self._grader_model,
-            effort="medium",
         )
         # Scores feed the learner model directly; an out-of-range one means the output is broken.
         if not math.isfinite(turn.score) or not 0 <= turn.score <= 1:
@@ -179,7 +190,8 @@ class Tutor:
     ) -> Discussion:
         """Answer a question the learner asks during a lesson, keeping them on track."""
         known_ids = set(known)
-        reply = self._llm.generate(
+        reply = self._generate(
+            Task.DISCUSSION,
             system=prompts.tutor_system(complexity),
             prompt=prompts.discuss_prompt(
                 graph[concept_id],
@@ -190,8 +202,6 @@ class Tutor:
                 question,
             ),
             output_type=Discussion,
-            model=self._tutor_model,
-            effort="medium",
         )
         if not reply.answer.strip():
             raise LLMError("Tutor returned an empty answer")
@@ -203,12 +213,11 @@ class Tutor:
         self, graph: ConceptGraph, topic: str, transcript: Sequence[Turn], turns_left: int
     ) -> AssessmentTurn:
         """The assessor's next move: another question, or a placement (TECH_SPEC D22)."""
-        turn = self._llm.generate(
+        turn = self._generate(
+            Task.PLACEMENT,
             system=prompts.ASSESSOR_SYSTEM,
             prompt=prompts.assessment_prompt(topic, graph, transcript, turns_left),
             output_type=AssessmentTurn,
-            model=self._tutor_model,
-            effort="medium",
         )
         if not turn.reply.strip():
             raise LLMError("Assessor returned an empty reply")
@@ -242,14 +251,13 @@ class Tutor:
         """Practice ideas and further-reading links for a lesson (TECH_SPEC D23)."""
         strategy = link_strategy(source)
         known_ids = set(known)
-        suggestions = self._llm.generate(
+        suggestions = self._generate(
+            Task.RESOURCES,
             system=prompts.tutor_system(complexity),
             prompt=prompts.resources_prompt(
                 graph[concept_id], [c for c in graph if c.id in known_ids], strategy.asks_for_urls
             ),
             output_type=ResourceSuggestions,
-            model=self._tutor_model,
-            effort="low",
         )
         return LessonResources(
             source=source,
@@ -259,12 +267,11 @@ class Tutor:
 
     def score_concepts(self, graph: ConceptGraph, topic: str) -> dict[str, tuple[int, int]]:
         """Importance and goal relevance for a map made before scores existed."""
-        result = self._llm.generate(
+        result = self._generate(
+            Task.SCORING,
             system=prompts.TUTOR_SYSTEM,
             prompt=prompts.scoring_prompt(topic, graph),
             output_type=ConceptScores,
-            model=self._tutor_model,
-            effort="low",
         )
         return {
             s.id: (_clamp(s.importance, 1, 5), _clamp(s.goal_relevance, 0, 5))
@@ -274,12 +281,11 @@ class Tutor:
 
     def route_question(self, graph: ConceptGraph, question: str) -> QuestionRouting:
         """Find which concept answers an out-of-order question, plus a one-line answer for now."""
-        routing = self._llm.generate(
+        routing = self._generate(
+            Task.ROUTING,
             system=prompts.TUTOR_SYSTEM,
             prompt=prompts.routing_prompt(question, graph),
             output_type=QuestionRouting,
-            model=self._tutor_model,
-            effort="low",
         )
         if routing.concept_id not in graph:
             raise LLMError(f"Question routed to unknown concept {routing.concept_id!r}")

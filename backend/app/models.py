@@ -60,6 +60,8 @@ class LearnerRow(Base):
     settings: Mapped[dict] = mapped_column(JSONB, default=dict)  # domain.LearnerSettings
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Set by an operator to try a model profile on this learner (app/llm/profiles.py, D32).
+    model_profile: Mapped[str | None] = mapped_column(String(32))
     # An anonymous learner who later signed in: their maps moved to this account.
     merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
 

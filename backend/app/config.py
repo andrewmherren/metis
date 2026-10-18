@@ -18,8 +18,11 @@ class Settings(BaseSettings):
 
     # LLM provider and models. Secrets are SecretStr so they stay out of reprs and logs.
     llm_provider: LLMProvider = "anthropic"
-    tutor_model: str | None = None  # concept graphs and lessons; provider default if unset
-    grader_model: str | None = None  # grading; falls back to tutor_model
+    # Which task uses which model: app/llm/profiles.py (TECH_SPEC D32).
+    smart_model: str | None = None  # provider default if unset (required for some)
+    fast_model: str | None = None  # provider default if unset, else smart_model
+    model_profile: str = "mixed"  # the profile everyone gets
+    model_profile_trial: str = ""  # e.g. "fast:10": 10% of learners get "fast"
 
     anthropic_api_key: SecretStr | None = None
 

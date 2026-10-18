@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 from app.config import ConfigError, get_settings
 from app.engine import Choice, LearnerModel, PickerState, pick_next_concept
-from app.llm.factory import resolve_models
+from app.llm.factory import tier_models
 from app.tutor import Turn
 from app.tutor.factory import build_tutor
 
@@ -25,8 +25,8 @@ def main(topic: str) -> None:
         sys.exit(str(exc))
 
     if settings.llm_provider != "fake":
-        tutor_model, grader_model = resolve_models(settings)
-        print(f"Provider: {settings.llm_provider} (tutor: {tutor_model}, grader: {grader_model})")
+        tiers = tier_models(settings)
+        print(f"Provider: {settings.llm_provider} (smart: {tiers.smart}, fast: {tiers.fast})")
     print(f"Building a curriculum for {topic!r}...")
     graph = tutor.generate_concept_graph(
         topic, on_concept=lambda c: print(f"  + {c.title}  [{c.area}]")
