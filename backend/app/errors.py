@@ -47,6 +47,10 @@ class ErrorCode(StrEnum):
     VERIFICATION_FAILED = "verification_failed"  # an email link that's used, expired or wrong
     INVITE_ONLY = "invite_only"  # invite-only mode, and this learner isn't invited (D38)
     ADMINS_ONLY = "admins_only"
+    ANONYMOUS_BUDGET_REACHED = "anonymous_budget_reached"  # review S20
+    TOO_MANY_NEW_LEARNERS = "too_many_new_learners"  # from one address today (S20)
+    ADMIN_NEEDS_MFA = "admin_needs_mfa"  # admin powers need two-step sign-in (S18)
+    MFA_CODE_WRONG = "mfa_code_wrong"
     BAD_SETTING = "bad_setting"  # an admin's change was refused, with the reason (D38)
     # a map that couldn't be drawn (stored on the curriculum, shown on its page)
     GENERATION_FAILED = "generation_failed"

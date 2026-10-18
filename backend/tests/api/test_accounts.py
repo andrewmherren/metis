@@ -99,7 +99,7 @@ def test_maps_from_before_accounts_are_claimed_by_an_operator_not_on_sign_in(
     assert len(security(session, "maps_claimed")) == 1
 
 
-def test_bad_tokens_are_refused_and_logged(accounts, session):
+def test_bad_tokens_are_refused_and_logged(accounts, session, clock):
     other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     bad = {
         "forged": token(key=other_key),
@@ -110,9 +110,20 @@ def test_bad_tokens_are_refused_and_logged(accounts, session):
     for name, value in bad.items():
         response = accounts.get("/api/me", headers={"Authorization": f"Bearer {value}"})
         assert response.status_code == 401, name
-    # Logged once a minute at most, repeats counted, so bad tokens can't flood it (review S8).
-    [logged] = security(session, "token_rejected")
-    assert logged.details["repeats"] == len(bad) - 1
+    # Logged once a minute at most, so bad tokens can't flood it (review S8). Repeats are
+    # counted in memory and written when the minute is over, not per request (S21).
+    assert len(security(session, "token_rejected")) == 1
+    clock.advance(minutes=2)
+    accounts.get("/api/me", headers={"Authorization": f"Bearer {bad['forged']}"})
+    first, second = sorted(security(session, "token_rejected"), key=lambda e: e.occurred_at)
+    session.refresh(first)
+    assert first.details["repeats"] == len(bad) - 1 and "repeats" not in second.details
+
+
+def test_too_many_bad_tokens_from_one_address_are_turned_away(accounts):
+    forged = {"Authorization": f"Bearer {token(key=rsa.generate_private_key(65537, 2048))}"}
+    codes = [accounts.get("/api/me", headers=forged).status_code for _ in range(12)]
+    assert codes[:10] == [401] * 10 and codes[10:] == [429, 429]  # S21
 
 
 def test_cognito_style_tokens_name_the_client_in_client_id():
@@ -180,6 +191,7 @@ def test_the_client_config_says_how_to_sign_in(client, monkeypatch):
         "authority": ISSUER,
         "client_id": CLIENT,
         "logout_url": None,
+        "two_step": False,
     }
 
 

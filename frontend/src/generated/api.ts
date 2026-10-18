@@ -473,6 +473,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/two-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Two Step Status */
+        get: operations["two_step_status_api_me_two_step_get"];
+        put?: never;
+        /**
+         * Two Step Start
+         * @description A new authenticator secret; nothing changes until a code from it is confirmed.
+         */
+        post: operations["two_step_start_api_me_two_step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/two-step/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Two Step Confirm */
+        post: operations["two_step_confirm_api_me_two_step_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -754,6 +792,11 @@ export interface components {
             client_id: string;
             /** Logout Url */
             logout_url: string | null;
+            /**
+             * Two Step
+             * @default false
+             */
+            two_step: boolean;
         };
         /** ClientConfig */
         ClientConfig: {
@@ -1359,6 +1402,25 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /** TwoStepCode */
+        TwoStepCode: {
+            /** Code */
+            code: string;
+        };
+        /** TwoStepOut */
+        TwoStepOut: {
+            /** Available */
+            available: boolean;
+            /** Enrolled */
+            enrolled: boolean;
+        };
+        /** TwoStepStartOut */
+        TwoStepStartOut: {
+            /** Secret */
+            secret: string;
+            /** Uri */
+            uri: string;
         };
         /**
          * UpNextOut
@@ -2230,6 +2292,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    two_step_status_api_me_two_step_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepOut"];
+                };
+            };
+        };
+    };
+    two_step_start_api_me_two_step_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepStartOut"];
+                };
+            };
+        };
+    };
+    two_step_confirm_api_me_two_step_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepOut"];
+                };
             };
             /** @description Validation Error */
             422: {

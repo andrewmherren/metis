@@ -22,6 +22,7 @@ class AuditContext:
     request_id: str | None = None
     curriculum_id: uuid.UUID | None = None
     lesson_id: uuid.UUID | None = None
+    learner_id: uuid.UUID | None = None  # whose request it is, when known (review S26)
     # How much this learner lets the audit trail record (their setting, TECH_SPEC D27);
     # None outside any learner's request, where the recorder's default applies.
     level: AuditLevel | None = None

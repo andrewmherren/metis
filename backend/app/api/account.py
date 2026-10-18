@@ -1,29 +1,36 @@
 """The learner's account: who they are, sign-in, and account-wide settings (TECH_SPEC D27)."""
 
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.accounts import COOKIE, Principal, Unauthorized
+from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
 from app.accounts.invites import Invites, may_use
+from app.accounts.two_step import TwoStep
 from app.accounts.verification import EmailVerifications
 from app.api.deps import (
     CurrentSettings,
     LearnersDep,
     PrincipalDep,
+    bearer_token,
+    get_clock,
     get_invites,
+    get_two_step,
     get_verifications,
 )
 from app.api.schemas import Out
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.db import get_session
 from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.errors import ErrorCode
+from app.learning import Clock
 from app.learning.repository import Repository
 
 router = APIRouter(prefix="/api")
+TwoStepDep = Annotated[TwoStep, Depends(get_two_step)]
 
 
 class SettingsOut(Out):
@@ -128,6 +135,64 @@ def verify_email(
     verifications.confirm(body.token)
 
 
+# --- two-step sign-in (review S18) ---
+
+
+class TwoStepOut(Out):
+    available: bool  # the sign-in provider supports it here
+    enrolled: bool
+
+
+class TwoStepStartOut(Out):
+    secret: str
+    uri: str  # otpauth://
+
+
+class TwoStepCode(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+
+def _signed_in(principal: Principal, request: Request) -> tuple[uuid.UUID, str]:
+    token = bearer_token(request)
+    if principal.kind is not LearnerKind.ACCOUNT or principal.learner_id is None or not token:
+        raise Unauthorized(ErrorCode.SIGN_IN_FIRST)
+    return principal.learner_id, token
+
+
+@router.get("/me/two-step")
+def two_step_status(request: Request, principal: PrincipalDep, two_step: TwoStepDep) -> TwoStepOut:
+    learner_id, token = _signed_in(principal, request)
+    if not two_step.available:
+        return TwoStepOut(available=False, enrolled=False)
+    return TwoStepOut(available=True, enrolled=two_step.enrolled(learner_id, token))
+
+
+@router.post("/me/two-step")
+def two_step_start(
+    request: Request, principal: PrincipalDep, two_step: TwoStepDep
+) -> TwoStepStartOut:
+    """A new authenticator secret; nothing changes until a code from it is confirmed."""
+    _, token = _signed_in(principal, request)
+    enrollment = two_step.start(token, principal.email or "account", get_settings().app_name)
+    return TwoStepStartOut(secret=enrollment.secret, uri=enrollment.uri)
+
+
+@router.post("/me/two-step/confirm")
+def two_step_confirm(
+    body: TwoStepCode,
+    request: Request,
+    principal: PrincipalDep,
+    two_step: TwoStepDep,
+    session: SessionDep,
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> TwoStepOut:
+    learner_id, token = _signed_in(principal, request)
+    two_step.confirm(learner_id, token, body.code)
+    record_security(session, SecurityKind.TWO_STEP_ENABLED, learner_id, clock())
+    session.commit()
+    return TwoStepOut(available=True, enrolled=True)
+
+
 @router.post("/session")
 def sign_in(
     request: Request,
@@ -139,7 +204,10 @@ def sign_in(
     invites: InvitesDep,
 ) -> MeOut:
     """Call once after signing in: the anonymous learner's maps move into the account."""
-    signed_in = learners.sign_in(principal, request.cookies.get(COOKIE))
-    response.delete_cookie(COOKIE)  # the anonymous learner is now part of the account
+    secure = get_settings().cookie_secure
+    name = cookie_name(secure)
+    signed_in = learners.sign_in(principal, request.cookies.get(name))
+    # The anonymous learner is now part of the account.
+    response.delete_cookie(name, secure=secure, httponly=True, samesite="lax")
     invited = invites.is_invited(signed_in.email)
     return MeOut.of(signed_in, _maps(session, signed_in), settings, invited)

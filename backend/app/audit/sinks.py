@@ -18,6 +18,7 @@ class AuditEvent:
     request_id: str | None = None
     curriculum_id: uuid.UUID | None = None
     lesson_id: uuid.UUID | None = None
+    learner_id: uuid.UUID | None = None
     duration_ms: int | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
@@ -59,6 +60,7 @@ class DatabaseSink:
                     request_id=event.request_id,
                     curriculum_id=event.curriculum_id,
                     lesson_id=event.lesson_id,
+                    learner_id=event.learner_id,
                     duration_ms=event.duration_ms,
                     data=event.data,
                 )

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, record_security
@@ -300,13 +300,20 @@ class Admin:
         )
 
     def timeline(self, note_id: int) -> list[TimelineEvent]:
-        """What the app did in the minutes before a full-context note, on that map."""
+        """What the app did for the sender in the minutes before a full-context note: their
+        requests, and background work on their maps; on the note's map if it names one.
+        Never another learner's: they chose to share nothing (review S26)."""
         row = self._note_row(note_id)
-        if row.context_level != "full":
+        if row.context_level != "full" or row.learner_id is None:
             return []
+        theirs = select(CurriculumRow.id).where(CurriculumRow.owner_id == row.learner_id)
         query = select(AuditEventRow).where(
             AuditEventRow.occurred_at >= row.created_at - TIMELINE,
             AuditEventRow.occurred_at <= row.created_at,
+            or_(
+                AuditEventRow.learner_id == row.learner_id,
+                AuditEventRow.curriculum_id.in_(theirs),
+            ),
         )
         if row.curriculum_id is not None:
             query = query.where(AuditEventRow.curriculum_id == row.curriculum_id)

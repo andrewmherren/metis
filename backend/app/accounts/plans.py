@@ -31,9 +31,15 @@ class UsagePolicy(Protocol):
     def may_create_curriculum(self, kind: LearnerKind, plan: str, existing: int) -> Limit: ...
 
     def may_call_model(
-        self, kind: LearnerKind, plan: str, spent_today: float, everyone_today: float
+        self,
+        kind: LearnerKind,
+        plan: str,
+        spent_today: float,
+        everyone_today: float,
+        anonymous_today: float = 0.0,
     ) -> Limit:
-        """Whether one more model call is allowed, given today's spend in dollars."""
+        """Whether one more model call is allowed, given today's spend in dollars: this
+        learner's, everyone's, and all anonymous learners' together."""
         ...
 
 
@@ -44,13 +50,28 @@ class PlanLimits:
     anonymous_daily_usd: float = 0.50
     account_daily_usd: float = 5.00
     daily_budget_usd: float = 20.00  # the whole app: the kill switch
+    # Anonymous learners together, so no one can make enough of them to use up the app's
+    # budget and lock accounts out (review S20).
+    anonymous_budget_usd: float = 5.00
 
     def may_call_model(
-        self, kind: LearnerKind, plan: str, spent_today: float, everyone_today: float
+        self,
+        kind: LearnerKind,
+        plan: str,
+        spent_today: float,
+        everyone_today: float,
+        anonymous_today: float = 0.0,
     ) -> Limit:
         if everyone_today >= self.daily_budget_usd:
             return Limit(
                 False, self.daily_budget_usd, ErrorCode.DAILY_BUDGET_REACHED, scope="everyone"
+            )
+        if kind is LearnerKind.ANONYMOUS and anonymous_today >= self.anonymous_budget_usd:
+            return Limit(
+                False,
+                self.anonymous_budget_usd,
+                ErrorCode.ANONYMOUS_BUDGET_REACHED,
+                scope="anonymous",
             )
         if kind is LearnerKind.ANONYMOUS:
             if spent_today < self.anonymous_daily_usd:

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { api, type AccountSettings, type AuditLevel, type Me } from "../api";
 import { useAccount } from "../account";
+import TwoStepSetup from "./TwoStepSetup";
 import "../styles/account.css";
 
 const THEMES: { value: AccountSettings["theme"]; title: string }[] = [
@@ -121,6 +122,7 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
           </label>
         ))}
       </div>
+      {account.twoStep && <TwoStepSetup />}
       <p className="muted small">
         {me.maps} of {me.max_maps} maps used
       </p>

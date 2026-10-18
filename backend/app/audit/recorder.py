@@ -56,6 +56,7 @@ class Recorder:
             request_id=ctx.request_id,
             curriculum_id=curriculum_id or ctx.curriculum_id,
             lesson_id=lesson_id or ctx.lesson_id,
+            learner_id=ctx.learner_id,
             duration_ms=duration_ms,
             data=_jsonable(payload),
         )

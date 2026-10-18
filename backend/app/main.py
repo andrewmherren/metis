@@ -14,12 +14,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import audit
 from app.accounts import Unauthorized
 from app.accounts.invites import NotInvited
+from app.accounts.two_step import TwoStepFailed
 from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
 from app.admin import NotAdmin
 from app.api import account, admin, client, wording
 from app.api.deps import get_runtime, get_write_limit
-from app.api.limits import Busy
+from app.api.limits import Busy, FailureLimit, client_address
 from app.api.routes import router
 from app.audit.context import AuditContext, bind, use
 from app.audit.retention import purge_expired, purge_idle_anonymous, purge_security_events
@@ -31,7 +32,17 @@ from app.llm import LLMError, LLMRefusalError
 
 logger = logging.getLogger(__name__)
 
+# The app's own log lines (security events, purges, warnings) at INFO, beside uvicorn's.
+# In production they go to CloudWatch, where alarms watch for admin changes (review S24).
+_app_log = logging.getLogger("app")
+if not _app_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+    _app_log.addHandler(_handler)
+    _app_log.setLevel(logging.INFO)
+
 PURGE_EVERY_SECONDS = 6 * 60 * 60
+_BAD_TOKENS = FailureLimit(per_minute=10)  # rejected sign-in tokens per address (S21)
 
 
 def _purge() -> None:
@@ -107,18 +118,6 @@ _HSTS = "max-age=31536000; includeSubDomains"
 
 
 @app.middleware("http")
-async def security_headers(request: Request, call_next):
-    response = await call_next(request)
-    if request.url.path.startswith("/docs") or request.url.path == "/openapi.json":
-        return response  # the dev docs page needs its own scripts
-    for name, value in _SECURITY_HEADERS.items():
-        response.headers.setdefault(name, value)
-    if get_settings().cookie_secure:
-        response.headers.setdefault("Strict-Transport-Security", _HSTS)
-    return response
-
-
-@app.middleware("http")
 async def audit_requests(request: Request, call_next):
     """Tag everything a request does with one id; record state-changing calls."""
     request_id = str(uuid.uuid4())
@@ -126,12 +125,20 @@ async def audit_requests(request: Request, call_next):
     writing = request.url.path.startswith("/api/") and request.method not in _READS
     if writing and _too_large(request):
         return _error(status.HTTP_413_CONTENT_TOO_LARGE, ErrorCode.TOO_LARGE)
-    if writing and not get_write_limit().allow(_client_ip(request)):
+    address = client_address(request)
+    if writing and not get_write_limit().allow(address):
+        return _error(status.HTTP_429_TOO_MANY_REQUESTS, ErrorCode.RATE_LIMITED)
+    # Made-up tokens cost a key lookup and a security-log write each: past a few rejections
+    # an address's token-carrying requests are refused for a while, reads included (S21).
+    has_token = "authorization" in request.headers
+    if has_token and not _BAD_TOKENS.allowed(address):
         return _error(status.HTTP_429_TOO_MANY_REQUESTS, ErrorCode.RATE_LIMITED)
     with bind(request_id=request_id) as ctx:
         # Kept on the request too: the 500 handler runs outside this block (review B2).
         request.state.audit = ctx
         response = await call_next(request)
+        if has_token and response.status_code == status.HTTP_401_UNAUTHORIZED:
+            _BAD_TOKENS.failed(address)
         if writing:
             audit.record(
                 audit.Kind.REQUEST,
@@ -144,6 +151,20 @@ async def audit_requests(request: Request, call_next):
                 duration_ms=round((time.perf_counter() - started) * 1000),
             )
     response.headers["X-Request-ID"] = request_id
+    return response
+
+
+# Registered after audit_requests, so it wraps it: its early 413 and 429 responses get the
+# headers too (review S28).
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/docs") or request.url.path == "/openapi.json":
+        return response  # the dev docs page needs its own scripts
+    for name, value in _SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if get_settings().cookie_secure:
+        response.headers.setdefault("Strict-Transport-Security", _HSTS)
     return response
 
 
@@ -160,31 +181,23 @@ def _too_large(request: Request) -> bool:
     return not length.isdigit() or int(length) > MAX_BODY_BYTES
 
 
-def _client_ip(request: Request) -> str:
-    """Behind CloudFront every connection comes from CloudFront, so the learner's address is
-    the one it reports, or everyone would share one limit (D41). Only CloudFront can reach
-    the server, so nobody else can set that header."""
-    if get_settings().client_address_from == "cloudfront":
-        viewer = request.headers.get("cloudfront-viewer-address")  # "ip:port"; IPv6 unbracketed
-        if viewer:
-            return viewer.rsplit(":", 1)[0]
-    return request.client.host if request.client else "unknown"
-
-
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {
         "status": "ok",
         "database": "ok" if database_is_reachable() else "unreachable",
-        "llm": get_settings().llm_provider,  # e2e tests refuse to run unless this is "fake"
+        # e2e tests refuse to run unless this is "fake"; production doesn't say (S28).
+        **({} if get_settings().is_prod else {"llm": get_settings().llm_provider}),
     }
 
 
 def _error(status_code: int, code: ErrorCode, params: dict | None = None) -> JSONResponse:
     """The learner-facing sentence for a code, plus the code for clients to act on."""
+    # With the security headers itself: the 500 handler runs outside every middleware.
     return JSONResponse(
         status_code=status_code,
         content={"detail": wording.error(code, params), "code": code.value},
+        headers=_SECURITY_HEADERS,
     )
 
 
@@ -204,6 +217,7 @@ _APP_ERRORS: list[tuple[type[AppError], int]] = [
     (NotFound, status.HTTP_404_NOT_FOUND),
     (Unauthorized, status.HTTP_401_UNAUTHORIZED),
     (VerificationFailed, status.HTTP_400_BAD_REQUEST),
+    (TwoStepFailed, status.HTTP_400_BAD_REQUEST),
     (LimitReached, status.HTTP_403_FORBIDDEN),
     (NotInvited, status.HTTP_403_FORBIDDEN),
     (NotAdmin, status.HTTP_403_FORBIDDEN),

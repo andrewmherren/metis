@@ -112,6 +112,7 @@ services:
       AUTH_PROVIDER: none
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app_e2e
       WRITES_PER_MINUTE_PER_IP: "0" # every test request comes from one address
+      NEW_LEARNERS_PER_ADDRESS_PER_DAY: "0" # the same
     volumes:
       - ./backend:/app
     depends_on:

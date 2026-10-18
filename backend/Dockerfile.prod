@@ -1,8 +1,9 @@
 # The production API image (TECH_SPEC D41). The dev image (Dockerfile) carries the dev tools
 # and serves the source from a bind mount with --reload; this one carries only what runs.
-# Built for arm64 (the t4g server) by scripts/deploy.sh.
+# Built for arm64 (the t4g server) by deploy/deploy.sh. Base images are pinned by digest;
+# Dependabot bumps them (review S25).
 
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS build
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58 AS build
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1
@@ -15,7 +16,7 @@ COPY migrations ./migrations
 COPY app ./app
 
 # The same Python the build stage used, so the virtualenv's links resolve.
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
 RUN useradd --system --uid 10001 --no-create-home app
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app /app

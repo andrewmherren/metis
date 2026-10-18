@@ -11,6 +11,7 @@ claims any maps made before accounts existed.
 
 import hashlib
 import secrets
+import threading
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -27,6 +28,15 @@ from app.errors import AppError, ErrorCode
 from app.models import CurriculumRow, LearnerRow, SecurityEventRow
 
 COOKIE = "learner"  # the anonymous learner's token
+# Over HTTPS the cookie is __Host-: only this exact host, over HTTPS, may set it, so a
+# subdomain can't plant one over it (review S28). Browsers refuse the prefix over HTTP.
+SECURE_COOKIE = "__Host-learner"
+
+
+def cookie_name(secure: bool) -> str:
+    return SECURE_COOKIE if secure else COOKIE
+
+
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # a year
 
 
@@ -50,6 +60,49 @@ SEEN_EVERY = timedelta(days=1)  # how stale last_seen_at may get
 REJECTION_WINDOW = timedelta(minutes=1)
 
 VISITOR = Principal(None, LearnerKind.ANONYMOUS)
+
+
+class RejectionLog:
+    """Rejected tokens in the security log: one entry a minute at most, so a flood of bad
+    tokens can't flood the log (review S8). Repeats are counted in memory and written to
+    that entry when the minute is over, or every 25: no row is updated per request, so a
+    flood doesn't queue on one row's lock (review S21)."""
+
+    FLUSH_EVERY = 25
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.reset()
+
+    def reset(self) -> None:
+        self._row_id: int | None = None
+        self._started: datetime | None = None
+        self._repeats = 0
+
+    def note(self, session: Session, error: str, now: datetime) -> None:
+        with self._lock:
+            current = self._started is not None and now - self._started < REJECTION_WINDOW
+            if current:
+                self._repeats += 1
+                if self._repeats % self.FLUSH_EVERY == 0:
+                    self._flush(session)
+                return
+            if self._row_id is not None and self._repeats:
+                self._flush(session)
+            row = record_security(session, SecurityKind.TOKEN_REJECTED, None, now, error=error)
+            session.commit()
+            self._row_id, self._started, self._repeats = row.id, now, 0
+
+    def _flush(self, session: Session) -> None:
+        session.execute(
+            update(SecurityEventRow)
+            .where(SecurityEventRow.id == self._row_id)
+            .values(details=SecurityEventRow.details.op("||")({"repeats": self._repeats}))
+        )
+        session.commit()
+
+
+REJECTIONS = RejectionLog()
 
 
 class Learners:
@@ -219,23 +272,7 @@ class Learners:
             self._session.commit()
 
     def _record_rejection(self, error: str) -> None:
-        """A rejected token, logged at most once a minute so a flood of bad tokens can't
-        flood the security log (review S8); each repeat is counted in the next entry."""
-        now = self._clock()
-        recent = self._session.scalar(
-            select(SecurityEventRow)
-            .where(
-                SecurityEventRow.kind == SecurityKind.TOKEN_REJECTED.value,
-                SecurityEventRow.occurred_at > now - REJECTION_WINDOW,
-            )
-            .order_by(SecurityEventRow.occurred_at.desc())
-            .limit(1)
-        )
-        if recent is not None:
-            recent.details = {**recent.details, "repeats": recent.details.get("repeats", 0) + 1}
-        else:
-            record_security(self._session, SecurityKind.TOKEN_REJECTED, None, now, error=error)
-        self._session.commit()
+        REJECTIONS.note(self._session, error, self._clock())
 
     def _move_maps(self, source: uuid.UUID | None, account: uuid.UUID) -> int:
         owner = CurriculumRow.owner_id

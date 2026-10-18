@@ -79,6 +79,20 @@ KNOBS: tuple[Knob, ...] = (
         "Past this, every model call is refused until midnight UTC.",
         "float",
     ),
+    Knob(
+        "anonymous_budget_usd",
+        "Limits",
+        "Daily budget, all anonymous learners ($)",
+        "Past this, anonymous learners are asked to make an account; accounts keep working.",
+        "float",
+    ),
+    Knob(
+        "new_learners_per_address_per_day",
+        "Limits",
+        "New anonymous learners per address per day",
+        "0 turns the limit off.",
+        "int",
+    ),
     Knob("model_calls_in_flight", "Limits", "Model requests at once", "Per learner.", "int"),
     Knob(
         "writes_per_minute_per_ip",
@@ -107,13 +121,6 @@ KNOBS: tuple[Knob, ...] = (
         "Models",
         "Fast model",
         "Empty: the provider's default, else the smart model.",
-        "text",
-    ),
-    Knob(
-        "openai_base_url",
-        "Models",
-        "OpenAI-compatible host",
-        "Empty: OpenAI itself. Another host speaking OpenAI's API, e.g. https://…/v1.",
         "text",
     ),
     Knob(

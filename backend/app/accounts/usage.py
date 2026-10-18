@@ -27,7 +27,7 @@ from app.errors import AppError, ErrorCode
 from app.llm.client import Effort, PartialCallback, StructuredLLM, T, Usage, UsageCallback
 from app.llm.pricing import cost
 from app.llm.research import Researcher, Source
-from app.models import ModelUsageRow
+from app.models import LearnerRow, ModelUsageRow
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,10 @@ class UsageMeter:
         with self._session_factory() as session:
             everyone = _spent(session, today, None)
             mine = _spent(session, today, payer.learner_id) if payer.learner_id else 0.0
-            limit = self._policy.may_call_model(payer.kind, payer.plan, mine, everyone)
+            anonymous = (
+                _spent_by_anonymous(session, today) if payer.kind is LearnerKind.ANONYMOUS else 0.0
+            )
+            limit = self._policy.may_call_model(payer.kind, payer.plan, mine, everyone, anonymous)
             if limit.allowed:
                 return
             if limit.scope == "everyone":
@@ -118,6 +121,18 @@ def _spent(session, since: datetime, learner_id: uuid.UUID | None) -> float:
     )
     if learner_id is not None:
         query = query.where(ModelUsageRow.learner_id == learner_id)
+    return float(session.scalar(query) or 0.0)
+
+
+def _spent_by_anonymous(session, since: datetime) -> float:
+    query = (
+        select(func.coalesce(func.sum(ModelUsageRow.cost_usd), 0.0))
+        .join(LearnerRow, LearnerRow.id == ModelUsageRow.learner_id)
+        .where(
+            ModelUsageRow.occurred_at >= since,
+            LearnerRow.kind == LearnerKind.ANONYMOUS.value,
+        )
+    )
     return float(session.scalar(query) or 0.0)
 
 

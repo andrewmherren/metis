@@ -31,6 +31,7 @@ def build_policies(settings: Settings) -> LearningPolicies:
             settings.anonymous_daily_usd,
             settings.account_daily_usd,
             settings.daily_budget_usd,
+            settings.anonymous_budget_usd,
         ),
         continuous_placement=settings.continuous_placement,
     )

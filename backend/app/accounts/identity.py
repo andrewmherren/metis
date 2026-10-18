@@ -14,6 +14,7 @@ Cognito (planned for AWS) are both plain OIDC, so they differ only in configurat
 """
 
 import logging
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,6 +28,10 @@ from app.domain import AuthProviderName
 
 logger = logging.getLogger(__name__)
 USERINFO_TTL_SECONDS = 600.0
+# A token naming a key we don't have re-reads the provider's keys at most this often, so
+# made-up tokens can't make every request an outbound call (review S21). Providers publish
+# a new key well before signing with it.
+KEYS_REFRESH_SECONDS = 300.0
 UserInfoFetch = Callable[[str], dict[str, Any]]  # access token -> the userinfo claims
 
 
@@ -71,13 +76,16 @@ class OidcIdentityProvider:
         self._client_id = client_id
         self._client_claim = client_claim
         self._keys = keys
-        self._jwks = None if keys is not None else jwt.PyJWKClient(jwks_url, cache_keys=True)
+        self._jwks = None if keys is not None else jwt.PyJWKClient(jwks_url, timeout=5)
+        self._known: dict[str, Any] = {}  # kid -> key
+        self._keys_read_at = float("-inf")
+        self._keys_lock = threading.Lock()
         self._userinfo, self._clock = userinfo, clock
         self._emails: dict[str, tuple[float, str | None, bool]] = {}  # sub -> (until, ...)
 
     def verify(self, token: str) -> Identity:
         try:
-            key = self._keys if self._jwks is None else self._jwks.get_signing_key_from_jwt(token)
+            key = self._keys if self._jwks is None else self._signing_key(token)
             claims = jwt.decode(
                 token,
                 key,
@@ -96,6 +104,22 @@ class OidcIdentityProvider:
         if email is None and self._userinfo is not None:
             email, verified = self._email_of(claims["sub"], token)
         return Identity(claims["iss"], claims["sub"], email, verified)
+
+    def _signing_key(self, token: str) -> Any:
+        kid = jwt.get_unverified_header(token).get("kid")
+        key = self._known.get(kid) if kid else None
+        if key is not None:
+            return key
+        with self._keys_lock:
+            if self._clock() - self._keys_read_at >= KEYS_REFRESH_SECONDS:
+                self._keys_read_at = self._clock()
+                assert self._jwks is not None
+                keys = self._jwks.get_jwk_set(refresh=True).keys
+                self._known = {k.key_id: k.key for k in keys if k.key_id}
+        key = self._known.get(kid) if kid else None
+        if key is None:
+            raise jwt.InvalidKeyError("unknown signing key")
+        return key
 
     def _email_of(self, subject: str, token: str) -> tuple[str | None, bool]:
         """From the userinfo endpoint, remembered a while: not one call per request."""

@@ -49,7 +49,9 @@ class Settings(BaseSettings):
     citations: bool = True  # lessons cite sources found by web search (anthropic only)
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
-    openai_base_url: str | None = None  # for other OpenAI-compatible hosts
+    # Other OpenAI-compatible hosts. Infrastructure only, never a dashboard knob: the stored
+    # key goes wherever this points (review S18). https in prod.
+    openai_base_url: str | None = None
     openai_reasoning_effort: bool = False  # send reasoning_effort (reasoning models only)
     ollama_base_url: str = "http://host.docker.internal:11434/v1"  # Ollama on the host
     fake_stream_delay: float = 0.8  # seconds between streamed concepts with the fake model
@@ -96,6 +98,10 @@ class Settings(BaseSettings):
     anonymous_daily_usd: float = 0.50
     account_daily_usd: float = 5.00
     daily_budget_usd: float = 20.00  # the whole app; past it every model call is refused
+    # All anonymous learners together, per day: past it they're asked to make an account,
+    # and accounts keep working (review S20).
+    anonymous_budget_usd: float = 5.00
+    new_learners_per_address_per_day: int = 5  # anonymous learners made; 0: no limit (S20)
     model_calls_in_flight: int = 1  # model-calling requests per learner at once
     writes_per_minute_per_ip: int = 30  # state-changing requests; 0 turns the limit off
 
@@ -131,12 +137,28 @@ class Settings(BaseSettings):
                 (self.writes_per_minute_per_ip <= 0, "WRITES_PER_MINUTE_PER_IP=0 (no limit)"),
                 ("*" in self.hosts or not self.hosts, "ALLOWED_HOSTS allows any host"),
                 (not self.vault_key, "SECRETS_KEY is unset"),
+                (bool(self.smtp_host) and not self.smtp_starttls, "SMTP_STARTTLS is off"),
             )
             if unsafe
         ]
+        problems += [f"{name} isn't https" for name in self._plain_http_urls()]
         if problems:
             raise ConfigError("Unsafe for ENVIRONMENT=prod: " + "; ".join(problems))
         return self
+
+    def _plain_http_urls(self) -> list[str]:
+        """Every address the app sends to or links to must be https in prod."""
+        urls = {
+            "APP_URL": self.app_url,
+            "OIDC_ISSUER": self.oidc_issuer,
+            "OIDC_JWKS_URL": self.oidc_jwks_url,
+            "OIDC_USERINFO_URL": self.oidc_userinfo_url,
+            "OIDC_LOGOUT_URL": self.oidc_logout_url,
+            "OPENAI_BASE_URL": self.openai_base_url or "",
+        }
+        if self.llm_provider == "ollama":
+            urls["OLLAMA_BASE_URL"] = self.ollama_base_url
+        return [name for name, url in urls.items() if url and not url.startswith("https://")]
 
 
 @lru_cache

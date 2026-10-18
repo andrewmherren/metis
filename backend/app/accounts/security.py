@@ -4,6 +4,7 @@ Kept apart from the audit trail, which each learner can switch off: security eve
 always recorded. They never hold tokens, passwords or other secrets.
 """
 
+import logging
 import uuid
 from datetime import datetime
 from enum import StrEnum
@@ -12,6 +13,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import SecurityEventRow
+
+logger = logging.getLogger(__name__)
 
 
 class SecurityKind(StrEnum):
@@ -26,6 +29,7 @@ class SecurityKind(StrEnum):
     EMAIL_VERIFIED = "email_verified"
     ADMIN_GRANTED = "admin_granted"  # ADMIN_EMAIL signed in, verified (D38)
     ADMIN_SETTINGS_CHANGED = "admin_settings_changed"  # runtime settings (D38)
+    TWO_STEP_ENABLED = "two_step_enabled"  # an authenticator app set up (review S18)
     ADMIN_SECRET_CHANGED = "admin_secret_changed"  # a model key set or removed (D42)
     INVITED = "invited"  # an email added to the invite list
     INVITE_REVOKED = "invite_revoked"
@@ -37,8 +41,13 @@ def record_security(
     learner_id: uuid.UUID | None,
     at: datetime,
     **details: Any,
-) -> None:
-    """Add a security event to the session; it's saved with the caller's commit."""
-    session.add(
-        SecurityEventRow(occurred_at=at, kind=kind.value, learner_id=learner_id, details=details)
-    )
+) -> SecurityEventRow:
+    """Add a security event to the session; it's saved with the caller's commit.
+
+    Its kind also goes to the log (never the details), where CloudWatch alarms watch for
+    admin changes (terraform/app/monitoring.tf, review S24)."""
+    row = SecurityEventRow(occurred_at=at, kind=kind.value, learner_id=learner_id, details=details)
+    session.add(row)
+    session.flush()
+    logger.info("security event: %s", kind.value)
+    return row

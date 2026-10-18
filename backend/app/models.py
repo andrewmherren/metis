@@ -327,6 +327,7 @@ class AuditEventRow(Base):
     request_id: Mapped[str | None] = mapped_column(String(36), index=True)
     curriculum_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     lesson_id: Mapped[uuid.UUID | None]
+    learner_id: Mapped[uuid.UUID | None] = mapped_column(index=True)  # whose request
     duration_ms: Mapped[int | None]
     data: Mapped[dict] = mapped_column(JSONB, default=dict)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

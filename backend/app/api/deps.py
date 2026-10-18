@@ -9,21 +9,23 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.accounts import (
-    COOKIE,
     COOKIE_MAX_AGE,
     IdentityProvider,
     Learners,
     Principal,
+    cookie_name,
     identity_provider,
 )
 from app.accounts.email import EmailSender, email_sender
 from app.accounts.invites import Invites
+from app.accounts.two_step import TwoStep, two_step
 from app.accounts.usage import UsageMeter
 from app.accounts.verification import EmailVerifications
-from app.api.limits import InFlight, WriteRateLimit
+from app.api.limits import DailyLimit, InFlight, WriteRateLimit, client_address
 from app.audit.context import set_ids
 from app.config import Settings, get_settings
 from app.db import get_session, session_factory
+from app.errors import ErrorCode
 from app.learning import (
     Assessments,
     Clock,
@@ -38,6 +40,7 @@ from app.learning import (
     build_policies,
 )
 from app.learning.base import UseCase
+from app.learning.errors import LimitReached
 from app.learning.jobs import AfterResponse, JobQueue, JobRunner
 from app.runtime import RuntimeSettings
 from app.tutor import Tutor
@@ -125,6 +128,12 @@ def get_learners(
 
 
 @lru_cache
+def get_two_step() -> TwoStep:
+    """Two-step sign-in: Cognito's TOTP on AWS, nothing locally (review S18)."""
+    return two_step(get_settings())
+
+
+@lru_cache
 def get_mailer() -> EmailSender:
     return email_sender(get_settings())
 
@@ -157,10 +166,9 @@ async def get_principal(
     Async on purpose: the audit level set here must be visible to the endpoint, and context
     variables only flow forward from the request's own task.
     """
-    principal = await run_in_threadpool(
-        learners.resolve, bearer_token(request), request.cookies.get(COOKIE)
-    )
-    set_ids(level=principal.settings.audit_level)
+    cookie = request.cookies.get(cookie_name(get_settings().cookie_secure))
+    principal = await run_in_threadpool(learners.resolve, bearer_token(request), cookie)
+    set_ids(level=principal.settings.audit_level, learner_id=principal.learner_id)
     return principal
 
 
@@ -175,24 +183,33 @@ def get_member(
     return principal
 
 
+def get_new_learner_limit(settings: CurrentSettings, runtime: RuntimeDep) -> DailyLimit:
+    return runtime.derived("new_learners", lambda s: DailyLimit(s.new_learners_per_address_per_day))
+
+
 async def get_learner(
+    request: Request,
     response: Response,
     principal: Annotated[Principal, Depends(get_member)],
     learners: Annotated[Learners, Depends(get_learners)],
+    new_learners: Annotated[DailyLimit, Depends(get_new_learner_limit)],
 ) -> Principal:
-    """Like get_member, but a visitor becomes an anonymous learner (and gets a cookie)."""
+    """Like get_member, but a visitor becomes an anonymous learner (and gets a cookie).
+    A few a day per address: each one comes with its own daily spend (review S20)."""
     if principal.learner_id is not None:
         return principal
+    if not new_learners.allow(client_address(request)):
+        raise LimitReached(ErrorCode.TOO_MANY_NEW_LEARNERS)
     principal, token = await run_in_threadpool(learners.create_anonymous)
     response.set_cookie(
-        COOKIE,
+        cookie_name(get_settings().cookie_secure),
         token,
         max_age=COOKIE_MAX_AGE,
         httponly=True,
         samesite="lax",
         secure=get_settings().cookie_secure,
     )
-    set_ids(level=principal.settings.audit_level)
+    set_ids(level=principal.settings.audit_level, learner_id=principal.learner_id)
     return principal
 
 

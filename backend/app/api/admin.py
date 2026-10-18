@@ -5,16 +5,18 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.accounts.invites import Invite, Invites
+from app.accounts.two_step import TwoStep, TwoStepFailed
 from app.admin import (
     Admin,
     FeedbackNote,
     FeedbackSender,
     KnobView,
+    NotAdmin,
     SecretView,
     TimelineEvent,
     UsageSummary,
@@ -22,25 +24,39 @@ from app.admin import (
 from app.api.deps import (
     PrincipalDep,
     RuntimeDep,
+    bearer_token,
     get_clock,
     get_invites,
     get_session_factory,
+    get_two_step,
 )
 from app.api.schemas import Out
 from app.db import get_session
+from app.errors import ErrorCode
 from app.learning import Clock, SessionFactory
 
 router = APIRouter(prefix="/api/admin")
 
 
 def get_admin(
+    request: Request,
     principal: PrincipalDep,
     session: Annotated[Session, Depends(get_session)],
     clock: Annotated[Clock, Depends(get_clock)],
     runtime: RuntimeDep,
     factory: Annotated[SessionFactory, Depends(get_session_factory)],
     invites: Annotated[Invites, Depends(get_invites)],
+    two_step: Annotated[TwoStep, Depends(get_two_step)],
 ) -> Admin:
+    """An admin, signed in with two steps where the provider has them (review S18)."""
+    if principal.is_admin and principal.learner_id is not None:
+        token = bearer_token(request) or ""
+        try:
+            enrolled = two_step.enrolled(principal.learner_id, token)
+        except TwoStepFailed:
+            enrolled = False
+        if not enrolled:
+            raise NotAdmin(ErrorCode.ADMIN_NEEDS_MFA)
     return Admin(session, clock, principal, runtime, factory, invites)
 
 

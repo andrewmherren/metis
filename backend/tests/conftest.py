@@ -92,9 +92,14 @@ def accounts_off_unless_a_test_says(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_rate_limit_unless_a_test_says(monkeypatch):
     """Tests make many requests from one address; tests/api/test_limits.py checks the limit."""
+    from app.accounts.learners import REJECTIONS
     from app.api.deps import get_runtime
+    from app.main import _BAD_TOKENS
 
     monkeypatch.setattr(get_settings(), "writes_per_minute_per_ip", 0)
+    monkeypatch.setattr(get_settings(), "new_learners_per_address_per_day", 0)
     get_runtime.cache_clear()  # fresh runtime settings (and limits built from them)
+    REJECTIONS.reset()
+    _BAD_TOKENS.reset()
     yield
     get_runtime.cache_clear()

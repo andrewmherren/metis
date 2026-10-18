@@ -27,6 +27,7 @@ export interface Account {
   signUp: () => void;
   signOut: () => void;
   saveSettings: (settings: Partial<AccountSettings>) => Promise<void>;
+  twoStep: boolean; // learners can set up an authenticator app (Cognito; review S18)
 }
 
 const noop = () => undefined;
@@ -38,6 +39,7 @@ const AccountContext = createContext<Account>({
   signUp: noop,
   signOut: noop,
   saveSettings: async () => undefined,
+  twoStep: false,
 });
 
 export function useAccount(): Account {
@@ -64,7 +66,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       client_id={auth.client_id}
       redirect_uri={`${window.location.origin}/auth/callback`}
       post_logout_redirect_uri={window.location.origin}
-      scope="openid email profile"
+      // Cognito's own scope lets the app set up two-step sign-in for the learner's account
+      // (and only theirs: the token authorizes it). Keycloak has no such scope.
+      scope={`openid email profile${auth.two_step ? " aws.cognito.signin.user.admin" : ""}`}
       // Remember the sign-in across tabs and restarts, like the provider's own session does.
       // With per-tab storage, closing the tab made the app forget it was signed in while the
       // provider remembered, leaving no way to sign out or switch accounts.
@@ -110,6 +114,7 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
         }
       }}
       identity={token}
+      twoStep={config.two_step ?? false}
     >
       {children}
     </Learner>
@@ -123,6 +128,7 @@ function Learner({
   signUp = noop,
   signOut = noop,
   identity,
+  twoStep = false,
 }: {
   children: ReactNode;
   canSignIn: boolean;
@@ -130,6 +136,7 @@ function Learner({
   signUp?: () => void;
   signOut?: () => void;
   identity?: string; // changes when the learner signs in or out
+  twoStep?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
 
@@ -157,8 +164,8 @@ function Learner({
   }, []);
 
   const value = useMemo(
-    () => ({ canSignIn, me, refresh, signIn, signUp, signOut, saveSettings }),
-    [canSignIn, me, refresh, signIn, signUp, signOut, saveSettings],
+    () => ({ canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep }),
+    [canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep],
   );
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }

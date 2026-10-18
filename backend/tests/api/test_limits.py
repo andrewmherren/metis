@@ -124,8 +124,28 @@ def test_production_refuses_unsafe_settings():
         Settings(**base, auth_provider="none", cookie_secure=False, allowed_hosts="*")
     assert "COOKIE_SECURE" in str(refused.value) and "ALLOWED_HOSTS" in str(refused.value)
     assert "SECRETS_KEY" in str(refused.value)  # dashboard secrets need a real key (D42)
+    assert "APP_URL isn't https" in str(refused.value)  # every address is https (S18)
+
+    https = {
+        "app_url": "https://tutor.example.com",
+        "oidc_issuer": "https://cognito-idp.us-east-1.amazonaws.com/pool",
+        "oidc_jwks_url": "",
+        "smtp_host": "email-smtp.us-east-1.amazonaws.com",
+        "smtp_starttls": True,
+    }
+    with pytest.raises(ValidationError, match="OPENAI_BASE_URL isn't https"):
+        Settings(
+            **base,
+            **https,
+            auth_provider="cognito",
+            cookie_secure=True,
+            allowed_hosts="api.example.com",
+            secrets_key=SecretStr("a long random value"),
+            openai_base_url="http://models.internal/v1",
+        )
     safe = Settings(
         **base,
+        **https,
         auth_provider="cognito",
         cookie_secure=True,
         allowed_hosts="api.example.com",

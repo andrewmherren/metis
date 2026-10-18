@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.accounts import IdentityProvider, Unauthorized, public_auth_config
-from app.api.deps import FeedbackDep, PrincipalDep, get_identity
+from app.api.deps import FeedbackDep, PrincipalDep, get_identity, get_two_step
 from app.api.schemas import Out
 from app.config import get_settings
 from app.domain import AuthProviderName, FeedbackContext, LearnerKind
@@ -24,6 +24,7 @@ class AuthConfigOut(Out):
     authority: str
     client_id: str
     logout_url: str | None = None  # Cognito: its /logout, as discovery doesn't name one
+    two_step: bool = False  # learners can set up an authenticator app here (review S18)
 
 
 class ClientConfig(Out):
@@ -58,7 +59,8 @@ class FeedbackOut(Out):
 @router.get("/config")
 def client_config() -> ClientConfig:
     auth = public_auth_config(get_settings())
-    return ClientConfig(auth=AuthConfigOut(**asdict(auth)) if auth else None)
+    two_step = get_two_step().available
+    return ClientConfig(auth=AuthConfigOut(**asdict(auth), two_step=two_step) if auth else None)
 
 
 @router.post("/feedback", status_code=status.HTTP_201_CREATED)

@@ -31,6 +31,7 @@ export type AuthConfig = NonNullable<ClientConfig["auth"]>;
 export type Me = Schemas["MeOut"]; // the learner: anonymous or signed in (TECH_SPEC D27)
 export type AccountSettings = Me["settings"];
 export type AuditLevel = AccountSettings["audit_level"];
+export type TwoStepStart = Schemas["TwoStepStartOut"]; // an authenticator secret (review S18)
 // The admin dashboard (TECH_SPEC D38)
 export type Knob = Schemas["KnobOut"];
 export type ModelKey = Schemas["SecretOut"]; // write-only: a hint, never the value (D42)
@@ -130,6 +131,10 @@ export const api = {
   updateMe: (settings: Partial<AccountSettings>) => request<Me>("PUT", "/me/settings", settings),
   signIn: () => request<Me>("POST", "/session"),
   sendVerification: () => request<void>("POST", "/me/verify-email"),
+  twoStep: () => request<Schemas["TwoStepOut"]>("GET", "/me/two-step"),
+  startTwoStep: () => request<TwoStepStart>("POST", "/me/two-step"),
+  confirmTwoStep: (code: string) =>
+    request<Schemas["TwoStepOut"]>("POST", "/me/two-step/confirm", { code }),
   verifyEmail: (token: string) => request<void>("POST", "/verify-email", { token }), // after signing in: bring over anonymous maps
   sendFeedback: (note: Feedback) => request<Schemas["FeedbackOut"]>("POST", "/feedback", note),
   admin: {

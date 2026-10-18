@@ -108,6 +108,18 @@ _ERRORS: dict[ErrorCode, str] = {
     ),
     ErrorCode.INVITE_ONLY: "We're invite only right now. Check back soon.",
     ErrorCode.ADMINS_ONLY: "That's for admins only.",
+    ErrorCode.ANONYMOUS_BUDGET_REACHED: (
+        "Lots of people are learning without an account today. Create a free account to keep going."
+    ),
+    ErrorCode.TOO_MANY_NEW_LEARNERS: (
+        "Too many new learners from your connection today. Create a free account, or try "
+        "again tomorrow."
+    ),
+    ErrorCode.ADMIN_NEEDS_MFA: (
+        "Admin tools need two-step sign-in. Set up an authenticator app in your account menu, "
+        "then sign out and back in."
+    ),
+    ErrorCode.MFA_CODE_WRONG: "That code didn't match. Check the app and try again.",
     ErrorCode.BAD_SETTING: "Not saved: {reason}",
     ErrorCode.NOTHING_TO_SAVE: "There's nothing to save settings for yet.",
     ErrorCode.GENERATION_FAILED: "Something went wrong drawing the map. Please try again.",
