@@ -31,7 +31,7 @@ const LEVELS: { value: ContextLevel; title: string; detail: string }[] = [
   },
 ];
 
-/** Everyone can tell us what went well or could be better, from any page. */
+/** Signed-in learners can tell us what went well or could be better, from any page. */
 export default function FeedbackButton() {
   const location = useLocation();
   const account = useAccount();
@@ -64,6 +64,9 @@ export default function FeedbackButton() {
     }
     setTimeout(() => setStatus(null), 4000);
   }
+
+  // Accounts only, when accounts exist (TECH_SPEC D40); without sign-in, anyone.
+  if (account.canSignIn && !account.me?.signed_in) return null;
 
   return (
     <div className="feedback-widget">

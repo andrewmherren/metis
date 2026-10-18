@@ -240,3 +240,11 @@ def test_invites_are_emailed_and_can_be_revoked(session, clock):
     assert invites.is_invited("FRIEND@example.test")
     invites.revoke("friend@example.test", None)
     assert not invites.is_invited("friend@example.test")
+
+
+def test_feedback_needs_an_account_when_accounts_exist(accounts):
+    """TECH_SPEC D40: no anonymous notes once sign-in is available."""
+    note = {"text": "hi", "page": "/"}
+    response = accounts.post("/api/feedback", json=note)
+    assert response.status_code == 401 and response.json()["code"] == "sign_in_first"
+    assert signed_in(accounts).post("/api/feedback", json=note).status_code == 201

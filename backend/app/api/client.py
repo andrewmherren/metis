@@ -2,15 +2,17 @@
 
 import uuid
 from dataclasses import asdict
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.accounts import public_auth_config
-from app.api.deps import FeedbackDep
+from app.accounts import IdentityProvider, Unauthorized, public_auth_config
+from app.api.deps import FeedbackDep, PrincipalDep, get_identity
 from app.api.schemas import Out
 from app.config import get_settings
-from app.domain import AuthProviderName, FeedbackContext
+from app.domain import AuthProviderName, FeedbackContext, LearnerKind
+from app.errors import ErrorCode
 
 router = APIRouter(prefix="/api")
 
@@ -59,8 +61,19 @@ def client_config() -> ClientConfig:
 
 
 @router.post("/feedback", status_code=status.HTTP_201_CREATED)
-def add_feedback(body: FeedbackRequest, feedback: FeedbackDep) -> FeedbackOut:
-    """A learner's note about what went well or could be better, with the context they chose."""
+def add_feedback(
+    body: FeedbackRequest,
+    feedback: FeedbackDep,
+    principal: PrincipalDep,
+    identity: Annotated[IdentityProvider | None, Depends(get_identity)],
+) -> FeedbackOut:
+    """A learner's note about what went well or could be better, with the context they chose.
+
+    Accounts only, whenever accounts exist (D40): notes from anyone at all invite spam, and
+    an account lets us follow up. With sign-in off (local development, e2e) anyone may.
+    """
+    if identity is not None and principal.kind is not LearnerKind.ACCOUNT:
+        raise Unauthorized(ErrorCode.SIGN_IN_FIRST)
     note_id = feedback.submit(
         body.text,
         body.page,

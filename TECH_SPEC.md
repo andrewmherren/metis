@@ -294,7 +294,7 @@ From Drew's ToDo. Rule added to the architecture style the same day: trusted, op
 ### D28. Lesson depth per map: Easy, Medium, Hard: **Decided** (2026-10-18)
 Drew found lessons simple. A `Level` profile per `Complexity` sets the tutor's audience and style, lesson length (~150 / 250 / 350 words), the example, the kind of check question (explain it / apply it to a new situation / analyze a trade-off or edge case) and what the grader expects. Easy is the original pitch and the default. It's a map setting and applies from the next lesson or question. Map design, scoring and routing aren't pitched to a level.
 
-### D29. Feedback for everyone, with chosen context: **Decided** (2026-10-18)
+### D29. Feedback for everyone, with chosen context: **Decided** (2026-10-18); accounts only since D40
 The dev-note button becomes a permanent "Feedback" button ("Tell us what we did well or could improve"). The learner chooses what context comes with it (hover explains each; Anonymous is the default):
 - *None:* just the note.
 - *Anonymous:* the client state and a snapshot of their map with everything they typed reduced to a length, and no identity or ids.
@@ -428,6 +428,9 @@ Drew's request: signed-in learners get a dedicated page in the account menu inst
 - "Courses" rather than "curricula": plainer for non-AI people.
 
 Also (feedback #14): in the "Follow my place" map view the zoom now happens before the pan (animating both cut the pan short, leaving the idea off-center). The view centers the idea across, and up and down only as far as the map allows, so an idea at the bottom sits near the bottom edge.
+
+### D40. Feedback needs an account: **Decided** (2026-10-18)
+Drew's request: no Feedback button for learners without an account. It's enforced by the API too (401 `sign_in_first`), whenever sign-in is available: notes from anyone at all invite spam, and an account lets us follow up. With sign-in off (local development without Keycloak, the e2e stack) anyone may still send one. *Changes D29's "feedback for everyone".*
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
