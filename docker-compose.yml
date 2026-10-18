@@ -29,9 +29,14 @@ services:
       APP_NAME: ${APP_NAME:?Set APP_NAME in .env}
       # A shell variable wins over .env, e.g. `LLM_PROVIDER=fake docker compose up -d backend`
       LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
-      # Development: record everything and show the dev-note button (TECH_SPEC D20)
-      AUDIT_LEVEL: ${AUDIT_LEVEL:-full}
+      # Development: show the dev-note button (TECH_SPEC D20). What the audit trail records
+      # is each learner's own setting (D27).
       DEV_NOTES_ENABLED: ${DEV_NOTES_ENABLED:-true}
+      # Sign-in through the local Keycloak (TECH_SPEC D27)
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-keycloak}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8080/realms/teacher}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-teacher-web}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/teacher/protocol/openid-connect/certs}
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
       WATCHFILES_FORCE_POLLING: "true" # file events don't cross Windows bind mounts
     ports:
@@ -58,6 +63,28 @@ services:
     depends_on:
       - backend
 
+  # Sign-in for local development and testing (TECH_SPEC D27): Keycloak with the "teacher"
+  # realm imported from keycloak/. Its own data (accounts, events) lives in a dev-mode file
+  # store in the keycloak volume. Admin console: http://localhost:8080 (set
+  # KEYCLOAK_ADMIN_PASSWORD in .env to enable the admin user).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.5
+    # Keycloak refuses an admin user without a password, so skip it until one is set.
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - '[ -n "$$KC_BOOTSTRAP_ADMIN_PASSWORD" ] || unset KC_BOOTSTRAP_ADMIN_USERNAME KC_BOOTSTRAP_ADMIN_PASSWORD;
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm'
+    environment:
+      KC_HOSTNAME: http://localhost:8080 # what the browser sees; tokens carry this issuer
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true" # the backend reaches it as http://keycloak:8080
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realm-teacher.json:/opt/keycloak/data/import/realm-teacher.json:ro
+      - keycloak:/opt/keycloak/data # owned by the keycloak user in the image
+
   # End-to-end tests (e2e/README.md): `docker compose --profile e2e run --rm e2e`
   e2e:
     profiles: ["e2e"]
@@ -74,3 +101,4 @@ services:
 
 volumes:
   pgdata:
+  keycloak:

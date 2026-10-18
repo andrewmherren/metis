@@ -1,6 +1,8 @@
 import { Link, Route, Routes } from "react-router";
 
+import AccountMenu from "./components/AccountMenu";
 import DevNoteButton from "./components/DevNoteButton";
+import ThemeSwitch from "./components/ThemeSwitch";
 import CurriculumPage from "./pages/CurriculumPage";
 import HomePage from "./pages/HomePage";
 
@@ -11,14 +13,18 @@ export default function App() {
         <Link to="/" className="brand">
           {import.meta.env.VITE_APP_NAME}
         </Link>
+        <AccountMenu />
       </header>
       <main className="app-main">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/learn/:id" element={<CurriculumPage />} />
+          {/* The sign-in provider returns here; the account layer finishes and moves on. */}
+          <Route path="/auth/callback" element={<p className="muted">Signing you in…</p>} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
+      <ThemeSwitch />
       <DevNoteButton />
     </div>
   );

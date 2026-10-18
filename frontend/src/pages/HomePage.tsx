@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { api, type CurriculumSummary } from "../api";
+import { useAccount } from "../account";
+import { api, ApiError, type CurriculumSummary } from "../api";
 
 const STATUS_NOTES: Record<CurriculumSummary["status"], string> = {
   generating: "Building map…",
@@ -15,6 +16,8 @@ export default function HomePage() {
   const [topic, setTopic] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [atLimit, setAtLimit] = useState(false); // the plan's map limit (TECH_SPEC D27)
+  const account = useAccount();
   const [curricula, setCurricula] = useState<CurriculumSummary[]>([]);
 
   useEffect(() => {
@@ -29,9 +32,11 @@ export default function HomePage() {
     try {
       // Returns at once; the map is built in the background and grows on the next page.
       const curriculum = await api.createCurriculum(topic);
+      void account.refresh(); // a visitor is now a learner (or has one more map)
       navigate(`/learn/${curriculum.id}`);
     } catch (err) {
       setError((err as Error).message);
+      setAtLimit(err instanceof ApiError && err.status === 403);
       setCreating(false);
     }
   }
@@ -58,6 +63,11 @@ export default function HomePage() {
           </button>
         </form>
         {error && <p className="error">{error}</p>}
+        {atLimit && account.canSignIn && !account.me?.signed_in && (
+          <button type="button" onClick={account.signUp}>
+            Create a free account
+          </button>
+        )}
       </section>
 
       {curricula.length > 0 && (

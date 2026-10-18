@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { api, type Curriculum, type LinkSource } from "../api";
-import { setThemeChoice, type ThemeChoice, themeChoice } from "../theme";
 import BranchModePicker from "./BranchModePicker";
 
 const LINK_SOURCES: { value: LinkSource; title: string; description: string }[] = [
@@ -22,7 +21,8 @@ interface Props {
   onChanged: () => void;
 }
 
-/** Settings: how branches are chosen, resource links, appearance (and, later, refreshing). */
+/** This map's settings: how branches are chosen and where resource links come from.
+ * Account-wide settings (theme, activity log) are in the account menu. */
 export default function SettingsFlyout({ curriculum, onChanged }: Props) {
   const [open, setOpen] = useState(false);
 
@@ -64,44 +64,13 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
               </label>
             ))}
           </div>
-          <h2>Appearance</h2>
-          <ThemePicker />
+
 
           <button className="secondary" disabled title="Coming soon">
             Refresh curriculum (coming soon)
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-const THEMES: { value: ThemeChoice; title: string }[] = [
-  { value: "system", title: "Match my device" },
-  { value: "light", title: "Light" },
-  { value: "dark", title: "Dark" },
-];
-
-/** Light or dark colors; remembered in this browser, for every map (dev note #205). */
-function ThemePicker() {
-  const [choice, setChoice] = useState(themeChoice);
-  return (
-    <div className="mode-switch" role="radiogroup" aria-label="Theme">
-      {THEMES.map((theme) => (
-        <button
-          key={theme.value}
-          type="button"
-          role="radio"
-          aria-checked={choice === theme.value}
-          className={choice === theme.value ? "active" : ""}
-          onClick={() => {
-            setThemeChoice(theme.value);
-            setChoice(theme.value);
-          }}
-        >
-          {theme.title}
-        </button>
-      ))}
     </div>
   );
 }

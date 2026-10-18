@@ -25,6 +25,7 @@ class SettingsOut(Out):
 class MeOut(Out):
     kind: LearnerKind
     signed_in: bool
+    saved: bool  # there's a learner to save settings for (a visitor has none until a map)
     email: str | None
     settings: SettingsOut
     maps: int  # how many maps they have
@@ -37,6 +38,7 @@ class MeOut(Out):
         return cls(
             kind=principal.kind,
             signed_in=account,
+            saved=principal.learner_id is not None,
             email=principal.email,
             settings=SettingsOut(
                 theme=principal.settings.theme, audit_level=principal.settings.audit_level
@@ -48,7 +50,7 @@ class MeOut(Out):
         )
 
 
-class SettingsRequest(BaseModel):
+class AccountSettingsRequest(BaseModel):
     theme: ThemeChoice | None = None
     audit_level: AuditLevel | None = None
 
@@ -69,7 +71,7 @@ def me(principal: PrincipalDep, session: SessionDep) -> MeOut:
 
 @router.put("/me/settings")
 def update_settings(
-    body: SettingsRequest, principal: PrincipalDep, learners: LearnersDep, session: SessionDep
+    body: AccountSettingsRequest, principal: PrincipalDep, learners: LearnersDep, session: SessionDep
 ) -> MeOut:
     updated = learners.update_settings(principal, body.theme, body.audit_level)
     return MeOut.of(updated, _maps(session, updated))

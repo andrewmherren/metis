@@ -73,3 +73,17 @@ def audit_events():
     audit.configure(sink, audit.AuditLevel.FULL)
     yield sink
     audit.configure(audit.NullSink(), audit.AuditLevel.OFF)
+
+
+@pytest.fixture(autouse=True)
+def accounts_off_unless_a_test_says(monkeypatch):
+    """Tests don't depend on the container's sign-in settings (compose turns Keycloak on)."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "auth_provider", "none")
+    monkeypatch.setattr(settings, "oidc_issuer", "")
+    monkeypatch.setattr(settings, "oidc_client_id", "")
+    from app.api.deps import get_identity
+
+    get_identity.cache_clear()
+    yield
+    get_identity.cache_clear()

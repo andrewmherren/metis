@@ -1,0 +1,149 @@
+// Who's learning, for the whole app (TECH_SPEC D27). Sign-in is OpenID Connect through
+// react-oidc-context (oidc-client-ts): the identity provider (Keycloak in dev, Cognito on AWS)
+// hosts the sign-in pages, and the browser holds only the access token it sends to the API.
+// Without sign-in configured, everyone is anonymous and the same context is provided.
+
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { AuthProvider, useAuth } from "react-oidc-context";
+import { useNavigate } from "react-router";
+
+import { type AccountSettings, api, type AuthConfig, type Me, setAccessTokenSource } from "./api";
+import { setThemeChoice, themeChoice } from "./theme";
+
+export interface Account {
+  canSignIn: boolean; // accounts are configured
+  me: Me | null;
+  refresh: () => Promise<void>;
+  signIn: () => void;
+  signUp: () => void;
+  signOut: () => void;
+  saveSettings: (settings: Partial<AccountSettings>) => Promise<void>;
+}
+
+const noop = () => undefined;
+const AccountContext = createContext<Account>({
+  canSignIn: false,
+  me: null,
+  refresh: async () => undefined,
+  signIn: noop,
+  signUp: noop,
+  signOut: noop,
+  saveSettings: async () => undefined,
+});
+
+export function useAccount(): Account {
+  return useContext(AccountContext);
+}
+
+/** Loads the client config, then provides the account with or without sign-in. */
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const [auth, setAuth] = useState<AuthConfig | null | undefined>(undefined);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    api.config().then(
+      (config) => setAuth(config.auth),
+      () => setAuth(null), // the API is down: carry on anonymously
+    );
+  }, []);
+
+  if (auth === undefined) return null;
+  if (auth === null) return <Learner canSignIn={false}>{children}</Learner>;
+  return (
+    <AuthProvider
+      authority={auth.authority}
+      client_id={auth.client_id}
+      redirect_uri={`${window.location.origin}/auth/callback`}
+      post_logout_redirect_uri={window.location.origin}
+      scope="openid email profile"
+      onSigninCallback={async (user) => {
+        // Back from the sign-in page: bring over the anonymous maps, then tidy the URL. The
+        // token comes from `user`: the context won't have it until the next render.
+        const token = user?.access_token;
+        setAccessTokenSource(() => token);
+        await api.signIn().catch(noop);
+        navigate("/", { replace: true });
+      }}
+    >
+      <SignedInLearner>{children}</SignedInLearner>
+    </AuthProvider>
+  );
+}
+
+function SignedInLearner({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const token = auth.user?.access_token;
+  // Requests carry the token from the first render that has it.
+  setAccessTokenSource(() => token);
+
+  if (auth.isLoading) return null; // don't load anything as the wrong learner
+  return (
+    <Learner
+      canSignIn
+      signIn={() => void auth.signinRedirect()}
+      signUp={() => void auth.signinRedirect({ prompt: "create" })}
+      signOut={() => {
+        setAccessTokenSource(() => undefined);
+        void auth.signoutRedirect();
+      }}
+      identity={token}
+    >
+      {children}
+    </Learner>
+  );
+}
+
+function Learner({
+  children,
+  canSignIn,
+  signIn = noop,
+  signUp = noop,
+  signOut = noop,
+  identity,
+}: {
+  children: ReactNode;
+  canSignIn: boolean;
+  signIn?: () => void;
+  signUp?: () => void;
+  signOut?: () => void;
+  identity?: string; // changes when the learner signs in or out
+}) {
+  const [me, setMe] = useState<Me | null>(null);
+
+  const applyMe = useCallback((loaded: Me | null) => {
+    setMe(loaded);
+    // A saved learner's theme follows them across devices.
+    if (loaded?.saved && loaded.settings.theme !== themeChoice()) {
+      setThemeChoice(loaded.settings.theme);
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    applyMe(await api.me().catch(() => null));
+  }, [applyMe]);
+
+  useEffect(() => {
+    api.me().then(applyMe, () => applyMe(null));
+  }, [identity, applyMe]);
+
+  const saveSettings = useCallback(async (settings: Partial<AccountSettings>) => {
+    if (settings.theme) setThemeChoice(settings.theme); // at once, saved or not
+    // Saved for a learner; a visitor (no maps yet) is refused, and keeps it in this browser.
+    const saved = await api.updateMe(settings).catch(() => null);
+    if (saved) setMe(saved);
+  }, []);
+
+  const value = useMemo(
+    () => ({ canSignIn, me, refresh, signIn, signUp, signOut, saveSettings }),
+    [canSignIn, me, refresh, signIn, signUp, signOut, saveSettings],
+  );
+  return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
+}

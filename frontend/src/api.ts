@@ -23,6 +23,11 @@ export type LessonResources = Schemas["LessonResources"];
 export type Assessment = Schemas["AssessmentOut"];
 export type LoadReading = Schemas["LoadOut"]; // the learning gauge (TECH_SPEC D26)
 export type DevNote = Schemas["DevNoteRequest"];
+export type ClientConfig = Schemas["ClientConfig"];
+export type AuthConfig = NonNullable<ClientConfig["auth"]>;
+export type Me = Schemas["MeOut"]; // the learner: anonymous or signed in (TECH_SPEC D27)
+export type AccountSettings = Me["settings"];
+export type AuditLevel = AccountSettings["audit_level"];
 type SettingsRequest = Schemas["SettingsRequest"];
 
 // The API guarantees a lesson exactly when kind is "lesson"; this narrowing says so.
@@ -30,18 +35,36 @@ type NextOut = Schemas["NextOut"];
 export type NextStep = Omit<NextOut, "kind" | "lesson"> &
   ({ kind: "lesson"; lesson: Lesson } | { kind: "choice" | "done"; lesson: null });
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+// The signed-in learner's access token, provided by the auth layer (src/account.tsx).
+let accessToken: () => string | undefined = () => undefined;
+
+export function setAccessTokenSource(source: () => string | undefined): void {
+  accessToken = source;
+}
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = accessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     const detail = typeof data?.detail === "string" ? data.detail : null;
-    throw new ApiError(detail ?? `Something went wrong (error ${response.status}).`);
+    throw new ApiError(detail ?? `Something went wrong (error ${response.status}).`, response.status);
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
@@ -80,7 +103,10 @@ export const api = {
     request<Assessment>("POST", `/assessments/${assessmentId}/reply`, { message }),
   finishAssessment: (assessmentId: string) =>
     request<Assessment>("POST", `/assessments/${assessmentId}/finish`),
-  config: () => request<{ dev_notes_enabled: boolean }>("GET", "/config"),
+  config: () => request<ClientConfig>("GET", "/config"),
+  me: () => request<Me>("GET", "/me"),
+  updateMe: (settings: Partial<AccountSettings>) => request<Me>("PUT", "/me/settings", settings),
+  signIn: () => request<Me>("POST", "/session"), // after signing in: bring over anonymous maps
   addDevNote: (note: DevNote) => request<{ recorded: boolean }>("POST", "/dev-notes", note),
   ask: (id: string, question: string) =>
     request<QuestionResult>("POST", `/curricula/${id}/questions`, { question }),

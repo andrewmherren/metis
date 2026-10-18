@@ -165,3 +165,17 @@ def test_the_audit_trail_records_only_what_the_learner_allows(client, audit_even
     reply(client, current["id"], GOOD)
     [result] = audit_events.of_kind("result")
     assert result.data["round"] != [] and GOOD not in str(result.data["round"])  # no text
+
+
+def test_the_client_config_says_how_to_sign_in(client, monkeypatch):
+    from app.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "auth_provider", "keycloak")
+    monkeypatch.setattr(settings, "oidc_issuer", ISSUER)
+    monkeypatch.setattr(settings, "oidc_client_id", CLIENT)
+    assert client.get("/api/config").json()["auth"] == {
+        "provider": "keycloak",
+        "authority": ISSUER,
+        "client_id": CLIENT,
+    }

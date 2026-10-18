@@ -1,6 +1,7 @@
 """Development support: client config and dev notes (TECH_SPEC D20)."""
 
 import uuid
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -44,7 +45,7 @@ def client_config() -> ClientConfig:
     auth = public_auth_config(settings)
     return ClientConfig(
         dev_notes_enabled=settings.dev_notes_enabled,
-        auth=AuthConfigOut(**vars(auth)) if auth else None,
+        auth=AuthConfigOut(**asdict(auth)) if auth else None,
     )
 
 
