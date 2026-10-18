@@ -14,7 +14,7 @@ from app import audit
 from app.accounts import Unauthorized
 from app.api import account, client
 from app.api.routes import router
-from app.audit.context import bind
+from app.audit.context import AuditContext, bind, use
 from app.audit.retention import purge_expired
 from app.config import ConfigError, get_settings
 from app.db import database_is_reachable, session_factory
@@ -69,9 +69,10 @@ app.include_router(account.router)
 async def audit_requests(request: Request, call_next):
     """Tag everything a request does with one id; record state-changing calls."""
     request_id = str(uuid.uuid4())
-    request.state.request_id = request_id
     started = time.perf_counter()
-    with bind(request_id=request_id):
+    with bind(request_id=request_id) as ctx:
+        # Kept on the request too: the 500 handler runs outside this block (review B2).
+        request.state.audit = ctx
         response = await call_next(request)
         if request.url.path.startswith("/api/") and request.method != "GET":
             audit.record(
@@ -102,7 +103,8 @@ def _error(status_code: int, detail: str) -> JSONResponse:
 
 
 def _audit_error(request: Request, exc: Exception, code: int) -> None:
-    with bind(request_id=getattr(request.state, "request_id", None)):
+    ctx = getattr(request.state, "audit", None) or AuditContext()
+    with use(ctx):
         audit.record(
             audit.Kind.ERROR,
             f"{type(exc).__name__} on {request.method} {request.url.path} → {code}",

@@ -2,8 +2,13 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from fastapi.testclient import TestClient
+
+from app import audit
 from app.audit.retention import purge_expired
 from app.llm import LLMError
+from app.main import app
 from app.models import AuditEventRow, LearnerRow
 
 from .test_learning_flow import GOOD, lesson, reply, start
@@ -75,3 +80,39 @@ def test_a_learner_assigned_a_profile_gets_its_models(client, full_audit, sessio
     lesson(client, start(client))
     calls = audit_events.of_kind("llm_call")
     assert calls and {c.data["model"] for c in calls} == {"f"}  # the fast tier, everywhere
+
+
+# --- the learner's level reaches every event (review B1, B2) ---
+
+
+@pytest.fixture
+def default_off(audit_events):
+    """Like production: the recorder records nothing unless the learner's level says so."""
+    audit.configure(audit_events, audit.AuditLevel.OFF)
+    return audit_events
+
+
+def test_request_events_follow_the_learners_level(client, full_audit, default_off):
+    start(client)
+    requests = default_off.of_kind("request")
+    assert requests and requests[0].summary.startswith("POST /api/curricula")
+
+
+def test_unexpected_errors_are_recorded_at_the_learners_level(
+    client, full_audit, default_off, llm, monkeypatch
+):
+    cid = start(client)
+
+    def broken(**kwargs):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(llm, "generate", broken)
+    quiet = TestClient(app, raise_server_exceptions=False, cookies=client.cookies)
+    assert quiet.post(f"/api/curricula/{cid}/next").status_code == 500
+    [error] = default_off.of_kind("error")
+    assert error.data["error"] == "RuntimeError" and error.request_id is not None
+
+
+def test_nothing_is_recorded_for_a_learner_who_chose_off(client, default_off):
+    start(client)  # an anonymous learner: off by default
+    assert default_off.events == []

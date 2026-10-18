@@ -1,19 +1,23 @@
-"""Correlation ids carried implicitly through a request (or background job).
+"""The context of one request (or background job): its ids and the learner's audit level.
 
-Context variables follow the call into FastAPI's threadpool, so deep code (like the LLM
-wrapper) can tag events with the request and curriculum without passing ids around.
+One mutable `AuditContext` per request (review A3). The middleware binds it; dependencies
+and use cases fill it in with `set_ids` (the learner's level, the curriculum, the lesson).
+Context variables are copied into child tasks and FastAPI's threadpool, but the copy still
+points at the same object, so what the endpoint learns is visible to the middleware and
+the error handlers afterwards (review B1, B2). Deep code (like the LLM wrapper) reads it
+to tag events without passing ids around.
 """
 
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 from app.domain import AuditLevel
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class AuditContext:
     request_id: str | None = None
     curriculum_id: uuid.UUID | None = None
@@ -23,24 +27,46 @@ class AuditContext:
     level: AuditLevel | None = None
 
 
-# AuditContext is frozen, so sharing one default instance is safe.
-_current: ContextVar[AuditContext] = ContextVar("audit_context", default=AuditContext())  # noqa: B039
+_EMPTY = AuditContext()  # stand-in outside any bound context; never mutated
+_current: ContextVar[AuditContext | None] = ContextVar("audit_context", default=None)
 
 
 def current() -> AuditContext:
-    return _current.get()
+    return _current.get() or _EMPTY
 
 
 @contextmanager
 def bind(**ids) -> Iterator[AuditContext]:
-    """Add ids to the audit context for the duration of the block."""
-    token = _current.set(replace(_current.get(), **ids))
+    """A new context for a request or job: the current one's ids plus these.
+
+    Changes made inside it with `set_ids`, from any task or thread the work runs in, land
+    on the object yielded here."""
+    ctx = replace(current(), **ids)
+    token = _current.set(ctx)
     try:
-        yield _current.get()
+        yield ctx
+    finally:
+        _current.reset(token)
+
+
+@contextmanager
+def use(ctx: AuditContext) -> Iterator[AuditContext]:
+    """Re-enter a context bound earlier (e.g. an error handler outside the middleware)."""
+    token = _current.set(ctx)
+    try:
+        yield ctx
     finally:
         _current.reset(token)
 
 
 def set_ids(**ids) -> None:
-    """Add ids for the rest of the current context (e.g. once a curriculum is known)."""
-    _current.set(replace(_current.get(), **ids))
+    """Fill in ids for the rest of the request or job (e.g. once a curriculum is known)."""
+    unknown = set(ids) - {f.name for f in fields(AuditContext)}
+    if unknown:
+        raise TypeError(f"Unknown audit context fields: {sorted(unknown)}")
+    ctx = _current.get()
+    if ctx is None:  # outside any bound context: start one, for this context only
+        _current.set(AuditContext(**ids))
+        return
+    for name, value in ids.items():
+        setattr(ctx, name, value)
