@@ -7,7 +7,6 @@ import {
   type Lesson,
   type NextStep,
   type ReplyResult,
-  type UpNext,
 } from "../api";
 import { setDevContext } from "../devContext";
 import AskQuestion from "./AskQuestion";
@@ -15,6 +14,7 @@ import AssessmentPanel from "./AssessmentPanel";
 import ConceptGraph from "./ConceptGraph";
 import LessonChat from "./LessonChat";
 import LoadGauge from "./LoadGauge";
+import { lessons, upNextText } from "../lib/wording";
 import ResourcesButton from "./ResourcesButton";
 import SettingsFlyout from "./SettingsFlyout";
 
@@ -25,6 +25,17 @@ type Phase =
   | { kind: "assessment" }
   | { kind: "done" }
   | { kind: "error"; message: string };
+
+type Layout = "chat" | "map";
+
+const DEFAULT_LAYOUT: Record<Phase["kind"], Layout> = {
+  loading: "chat",
+  lesson: "chat",
+  assessment: "chat",
+  error: "chat",
+  choice: "map",
+  done: "map",
+};
 
 const REASON_LABELS: Record<Lesson["reason"], string> = {
   new: "New idea",
@@ -42,22 +53,25 @@ interface Props {
 }
 
 export default function LearnView({ curriculum, onProgress, startWithAssessment }: Props) {
-  const [phase, setPhase] = useState<Phase>({ kind: "loading", message: "Getting ready…" });
-  // Two layouts (dev note #74): the conversation in focus while learning, the map in focus
-  // when choosing where to go. Switches automatically; the learner can flip it any time.
-  const [layout, setLayout] = useState<"chat" | "map">("chat");
+  const [phase, setPhaseState] = useState<Phase>(() =>
+    startWithAssessment ? { kind: "assessment" } : { kind: "loading", message: "Getting ready…" },
+  );
   const [hoveredOption, setHoveredOption] = useState<string | null>(null); // dev note #68
   const [showSuggestion, setShowSuggestion] = useState(false); // dev note #66
   const [pointAt, setPointAt] = useState<string | null>(null); // hovered "where next" (#203)
   const [activity, setActivity] = useState(0); // bumps after each answer: re-read the gauge
-  useEffect(() => {
+  // Two layouts (dev note #74): the conversation in focus while learning, the map in focus
+  // when choosing where to go. The learner can flip it; their choice lasts for this phase.
+  const [layoutChoice, setLayoutChoice] = useState<{ kind: Phase["kind"]; layout: Layout }>();
+  const layout =
+    layoutChoice?.kind === phase.kind ? layoutChoice.layout : DEFAULT_LAYOUT[phase.kind];
+
+  // A new phase starts with nothing hovered or suggested.
+  const setPhase = useCallback((next: Phase) => {
+    setPhaseState(next);
     setShowSuggestion(false);
     setPointAt(null);
-  }, [phase]);
-  useEffect(() => {
-    if (phase.kind === "lesson" || phase.kind === "assessment") setLayout("chat");
-    else if (phase.kind === "choice" || phase.kind === "done") setLayout("map");
-  }, [phase.kind]);
+  }, []);
   const titles = new Map(curriculum.concepts.map((c) => [c.key, c.title]));
 
   const show = useCallback(
@@ -74,7 +88,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       setActivity((n) => n + 1);
       onProgress();
     },
-    [onProgress],
+    [onProgress, setPhase],
   );
 
   const run = useCallback(
@@ -86,7 +100,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
         setPhase({ kind: "error", message: (err as Error).message });
       }
     },
-    [show],
+    [show, setPhase],
   );
 
   const loadNext = useCallback(
@@ -94,15 +108,17 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
     [run, curriculum.id],
   );
 
-  // Load once per curriculum; later steps are driven by the learner. The ref stops React
-  // StrictMode's double effect from requesting (and paying for) two lessons in development.
-  const loadedFor = useRef<string | null>(null);
+  // Load once (the page keys this view by curriculum); later steps are driven by the learner.
+  // The ref stops React StrictMode's double effect from requesting (and paying for) two
+  // lessons in development. The initial phase is already "loading", so only the result is set.
+  const loaded = useRef(false);
   useEffect(() => {
-    if (loadedFor.current === curriculum.id) return;
-    loadedFor.current = curriculum.id;
-    if (startWithAssessment) setPhase({ kind: "assessment" });
-    else loadNext();
-  }, [curriculum.id, loadNext, startWithAssessment]);
+    if (loaded.current || startWithAssessment) return;
+    loaded.current = true;
+    api.next(curriculum.id).then(show, (err: Error) => {
+      setPhase({ kind: "error", message: err.message });
+    });
+  }, [curriculum.id, show, setPhase, startWithAssessment]);
 
   function selectConcept(concept: Concept) {
     setDevContext({ lastAction: `clicked ${concept.key} (${concept.status})` });
@@ -140,7 +156,9 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           <div className="actions">
             <button
               className="secondary icon"
-              onClick={() => setLayout(layout === "chat" ? "map" : "chat")}
+              onClick={() =>
+                setLayoutChoice({ kind: phase.kind, layout: layout === "chat" ? "map" : "chat" })
+              }
               title={layout === "chat" ? "Make the map bigger" : "Make the conversation bigger"}
               aria-label={layout === "chat" ? "Expand map" : "Shrink map"}
             >
@@ -289,6 +307,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
               </div>
               {!lessonPhase.lesson.is_quick_check && (
                 <ResourcesButton
+                  key={`${lessonPhase.lesson.id}:${curriculum.resource_links}`}
                   lessonId={lessonPhase.lesson.id}
                   source={curriculum.resource_links}
                 />
@@ -375,27 +394,6 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       </div>
     </div>
   );
-}
-
-function lessons(count: number): string {
-  return `${count} ${count === 1 ? "lesson" : "lessons"}`;
-}
-
-/** "Emergency fund", for "Up next" under the map and the Next button's tooltip (dev note #203). */
-function upNextText(next: UpNext, titles: Map<string, string>): string {
-  if (next.kind === "done") return "nothing left for now; you've covered the map";
-  if (next.kind === "choice") {
-    const names = next.options.map((key) => titles.get(key) ?? key);
-    return `you choose a direction (${names.join(" or ")})`;
-  }
-  const title = titles.get(next.concept_key ?? "") ?? "";
-  const kinds: Partial<Record<Lesson["reason"], string>> = {
-    review: " (a quick review)",
-    verify: " (a quick check on something you skipped)",
-    probe: " (a quick question first)",
-    retrieval: " (a quick refresher)",
-  };
-  return `${title}${kinds[next.reason ?? "new"] ?? ""}`;
 }
 
 function QuickCheckOutcome({

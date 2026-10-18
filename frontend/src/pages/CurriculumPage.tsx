@@ -24,8 +24,15 @@ export default function CurriculumPage() {
   }, [id]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let current = true;
+    api.getCurriculum(id!).then(
+      (loaded) => current && setCurriculum(loaded),
+      (err: Error) => current && setError(err.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [id]);
 
   // While the map is being built, poll so new concepts appear as they're generated.
   const generating = curriculum?.status === "generating";
@@ -77,6 +84,11 @@ export default function CurriculumPage() {
     );
   }
   return (
-    <LearnView curriculum={curriculum} onProgress={refresh} startWithAssessment={assessFirst} />
+    <LearnView
+      key={curriculum.id}
+      curriculum={curriculum}
+      onProgress={refresh}
+      startWithAssessment={assessFirst}
+    />
   );
 }

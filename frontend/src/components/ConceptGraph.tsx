@@ -53,7 +53,8 @@ export default function ConceptGraph({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods<NodeObject<GraphNode>> | undefined>(undefined);
-  const nodesRef = useRef(new Map<string, NodeObject<GraphNode>>());
+  // Node objects are reused across updates so nodes keep their positions as the map grows.
+  const [nodeCache] = useState(() => new Map<string, NodeObject<GraphNode>>());
   const [width, setWidth] = useState(600);
   const [fillHeight, setFillHeight] = useState(400);
 
@@ -72,20 +73,20 @@ export default function ConceptGraph({
   const data = useMemo(() => {
     const keys = new Set(concepts.map((c) => c.key));
     const nodes = concepts.map((concept) => {
-      const existing = nodesRef.current.get(concept.key);
+      const existing = nodeCache.get(concept.key);
       if (existing) {
         existing.concept = concept;
         return existing;
       }
       const node: NodeObject<GraphNode> = { id: concept.key, concept };
-      nodesRef.current.set(concept.key, node);
+      nodeCache.set(concept.key, node);
       return node;
     });
     const links: GraphLink[] = concepts.flatMap((c) =>
       c.prerequisites.filter((p) => keys.has(p)).map((p) => ({ source: p, target: c.key })),
     );
     return { nodes, links };
-  }, [concepts]);
+  }, [concepts, nodeCache]);
 
   // Spread nodes out: push them apart and stop labels from overlapping within a row.
   useEffect(() => {

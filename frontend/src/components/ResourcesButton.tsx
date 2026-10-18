@@ -11,17 +11,15 @@ export default function ResourcesButton({
   source,
 }: {
   lessonId: string;
-  source: LinkSource; // refetch when the link setting changes
+  source: LinkSource; // the parent re-keys on change, which refetches
 }) {
   const [resources, setResources] = useState<LessonResources | null>(null);
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);
 
+  // Keyed by lesson and link source by the parent, so state starts fresh for each.
   useEffect(() => {
     let cancelled = false;
-    setResources(null);
-    setSeen(false);
-    setOpen(false);
     api
       .lessonResources(lessonId)
       .then((loaded) => !cancelled && setResources(loaded))

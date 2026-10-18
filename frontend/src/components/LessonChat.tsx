@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
+import { arrange } from "../lib/conversation";
 
 interface LessonControls {
   onAdvance: () => void;
@@ -22,33 +23,11 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
   ask: "Ask the tutor anything about this lesson… (Enter to send)",
 };
 
-/**
- * Order the conversation for display (dev note #218). A check question waits until the
- * learner answers it: questions they ask meanwhile show before it, so the asking follows on
- * from the tutor's last reply and the question comes back just as they return to answering.
- */
-function arrange(messages: Message[]): { shown: Message[]; waiting: Message | null } {
-  const shown: Message[] = [];
-  let waiting: Message | null = null;
-  for (const m of messages) {
-    if (m.mode === "ask") {
-      shown.push(m);
-    } else if (m.role === "tutor") {
-      if (waiting) shown.push(waiting); // feedback on an answer, not a question
-      waiting = m;
-    } else {
-      if (waiting) shown.push(waiting);
-      shown.push(m);
-      waiting = null;
-    }
-  }
-  return { shown, waiting };
-}
-
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
 export default function LessonChat({ lesson, intro, controls, onReply }: Props) {
   const [mode, setMode] = useState<ChatMode>("answer");
-  const [messages, setMessages] = useState(lesson.messages);
+  const [sending, setSending] = useState<Message | null>(null); // shown until the reply lands
+  const messages = sending ? [...lesson.messages, sending] : lesson.messages;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,29 +44,27 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
     if (!busy) inputRef.current?.focus();
   }, [busy]);
 
-  useEffect(() => setMessages(lesson.messages), [lesson.messages]);
-
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [messages, busy, mode]);
+  }, [lesson.messages, sending, busy, mode]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
     if (!draft.trim()) return;
     const text = draft;
     const latencyMs = mode === "answer" ? latency.take() : null;
-    setMessages([...messages, { role: "learner", text, mode }]);
+    setSending({ role: "learner", text, mode });
     setDraft("");
     setBusy(true);
     setError(null);
     try {
       onReply(await api.reply(lesson.id, text, mode, latencyMs));
     } catch (err) {
-      setMessages(messages);
       setDraft(text);
       setError((err as Error).message);
     } finally {
+      setSending(null);
       setBusy(false);
     }
   }
