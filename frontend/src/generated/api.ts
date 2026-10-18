@@ -477,6 +477,12 @@ export interface components {
             dev_notes_enabled: boolean;
             auth: components["schemas"]["AuthConfigOut"] | null;
         };
+        /**
+         * Complexity
+         * @description How demanding lessons are, per map (TECH_SPEC D28). Easy was the original level.
+         * @enum {string}
+         */
+        Complexity: "easy" | "medium" | "hard";
         /** ConceptKeyRequest */
         ConceptKeyRequest: {
             /** Concept Key */
@@ -546,6 +552,7 @@ export interface components {
              * @enum {string}
              */
             resource_links: "search" | "model";
+            complexity: components["schemas"]["Complexity"];
             /** Focus Concept */
             focus_concept: string | null;
             /** Current Concept */
@@ -818,6 +825,7 @@ export interface components {
             branch_mode?: ("branch" | "fork") | null;
             /** Resource Links */
             resource_links?: ("search" | "model") | null;
+            complexity?: components["schemas"]["Complexity"] | null;
         };
         /**
          * UpNextOut

@@ -5,7 +5,7 @@ from typing import get_args
 
 from app.accounts import SecurityKind, record_security
 from app.audit.context import set_ids
-from app.domain import CurriculumStatus, LinkSource
+from app.domain import Complexity, CurriculumStatus, LinkSource
 from app.engine import BranchMode
 from app.learning.background import fail_stale_generation
 from app.learning.base import UseCase
@@ -79,6 +79,7 @@ class Curricula(UseCase):
         curriculum_id: uuid.UUID,
         branch_mode: str | None = None,
         resource_links: str | None = None,
+        complexity: str | None = None,
     ) -> CurriculumView:
         curriculum = self._map(curriculum_id, active=False).curriculum
         if branch_mode is not None:
@@ -87,6 +88,10 @@ class Curricula(UseCase):
             if resource_links not in get_args(LinkSource):
                 raise InvalidInput(f"Unknown resource link source {resource_links!r}")
             curriculum.resource_links = resource_links
+        if complexity is not None:
+            if complexity not in set(Complexity):
+                raise InvalidInput(f"Unknown complexity {complexity!r}")
+            curriculum.complexity = complexity  # applies to the next lesson or question
         self._session.commit()
         return self.get(curriculum_id)
 

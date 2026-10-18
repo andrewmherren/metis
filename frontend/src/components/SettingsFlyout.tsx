@@ -3,6 +3,25 @@ import { useState } from "react";
 import { api, type Curriculum, type LinkSource } from "../api";
 import BranchModePicker from "./BranchModePicker";
 
+// How demanding lessons are (TECH_SPEC D28).
+const COMPLEXITIES: { value: Curriculum["complexity"]; title: string; description: string }[] = [
+  {
+    value: "easy",
+    title: "Easy",
+    description: "Plain words and everyday examples. Short lessons, gentle questions.",
+  },
+  {
+    value: "medium",
+    title: "Medium",
+    description: "The subject's real terms, more detail per lesson, questions that apply the idea.",
+  },
+  {
+    value: "hard",
+    title: "Hard",
+    description: "University level: dense and precise, questions about trade-offs and edge cases.",
+  },
+];
+
 const LINK_SOURCES: { value: LinkSource; title: string; description: string }[] = [
   {
     value: "search",
@@ -42,6 +61,29 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
             }}
           />
           <p className="muted small">You can always click any idea on the map to go there.</p>
+
+          <h2>Lesson depth</h2>
+          <div className="mode-picker" role="radiogroup" aria-label="Lesson depth">
+            {COMPLEXITIES.map((option) => (
+              <label
+                key={option.value}
+                className={`mode ${curriculum.complexity === option.value ? "selected" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="complexity"
+                  checked={curriculum.complexity === option.value}
+                  onChange={async () => {
+                    await api.updateSettings(curriculum.id, { complexity: option.value });
+                    onChanged();
+                  }}
+                />
+                <strong>{option.title}</strong>
+                <span className="muted small">{option.description}</span>
+              </label>
+            ))}
+          </div>
+          <p className="muted small">Applies from the next lesson or question.</p>
 
           <h2>Links in "Resources"</h2>
           <div className="mode-picker" role="radiogroup">

@@ -110,6 +110,8 @@ class CurriculumRow(Base):
     # Where lesson resource links come from: "search" (built search links) or "model"
     # (specific URLs the model suggests). TECH_SPEC D23.
     resource_links: Mapped[str] = mapped_column(String(16), default="search")
+    # How demanding lessons are (TECH_SPEC D28): domain.Complexity
+    complexity: Mapped[str] = mapped_column(String(8), default="easy", server_default="easy")
     focus_concept: Mapped[str | None] = mapped_column(String(100))
     focus_area: Mapped[str | None] = mapped_column(String(100))
     # Prerequisites probed before teaching the focus concept: key -> known? (TECH_SPEC D19)

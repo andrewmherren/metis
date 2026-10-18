@@ -17,6 +17,14 @@ class CurriculumStatus(StrEnum):
     FAILED = "failed"  # generation failed (see the curriculum's error)
 
 
+class Complexity(StrEnum):
+    """How demanding lessons are, per map (TECH_SPEC D28). Easy was the original level."""
+
+    EASY = "easy"  # plain words for adult beginners, ~150-word lessons
+    MEDIUM = "medium"  # the field's terms, denser lessons, questions that apply the idea
+    HARD = "hard"  # university level: precise, dense, questions about trade-offs and edge cases
+
+
 class AuditLevel(StrEnum):
     FULL = "full"  # development: prompts, model output and learner text, verbatim
     STANDARD = "standard"  # decisions and metadata; free text reduced to its length

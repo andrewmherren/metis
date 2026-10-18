@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from app.domain import ConceptStatus, CurriculumStatus
+from app.domain import Complexity, ConceptStatus, CurriculumStatus
 from app.engine import (
     ConceptGraph,
     LearnerModel,
@@ -87,6 +87,7 @@ def curriculum_view(
         error=curriculum.error,
         branch_mode=curriculum.branch_mode,  # type: ignore[arg-type]
         resource_links=curriculum.resource_links,  # type: ignore[arg-type]
+        complexity=Complexity(curriculum.complexity),
         focus_concept=curriculum.focus_concept,
         current_concept=current_concept,
         concepts=concepts,

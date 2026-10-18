@@ -71,7 +71,10 @@ def me(principal: PrincipalDep, session: SessionDep) -> MeOut:
 
 @router.put("/me/settings")
 def update_settings(
-    body: AccountSettingsRequest, principal: PrincipalDep, learners: LearnersDep, session: SessionDep
+    body: AccountSettingsRequest,
+    principal: PrincipalDep,
+    learners: LearnersDep,
+    session: SessionDep,
 ) -> MeOut:
     updated = learners.update_settings(principal, body.theme, body.audit_level)
     return MeOut.of(updated, _maps(session, updated))

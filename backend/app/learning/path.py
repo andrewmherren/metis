@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.exc import IntegrityError
 
 from app import audit
-from app.domain import Message
+from app.domain import Complexity, Message
 from app.engine import (
     Choice,
     Concept,
@@ -195,17 +195,17 @@ class Path(UseCase):
         """Have the tutor write the session. Reads first, then calls the model with no
         transaction open (code review #3)."""
         graph, learner, key = ctx.graph, ctx.learner, step.concept_id
-        cleared = learner.cleared()
+        cleared, level = learner.cleared(), Complexity(ctx.curriculum.complexity)
         if is_quick_check(step.reason):
             self._end_read()
-            question = self._tutor.write_check_question(graph, key, cleared)
+            question = self._tutor.write_check_question(graph, key, cleared, level)
             return _Prepared(step, why, question)
         parked = self._repo.parked_questions(ctx.id, key)
         missing = uncovered_prerequisites(graph, learner, key)
         questions = [p.question for p in parked]
         released = tuple(p.id for p in parked)
         self._end_read()
-        content = self._tutor.write_lesson(graph, key, cleared, questions, missing)
+        content = self._tutor.write_lesson(graph, key, cleared, questions, missing, level)
         return _Prepared(
             step,
             why,

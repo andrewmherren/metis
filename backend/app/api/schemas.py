@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import wording
-from app.domain import ChatMode, ConceptStatus, CurriculumStatus, LinkSource, Role
+from app.domain import ChatMode, Complexity, ConceptStatus, CurriculumStatus, LinkSource, Role
 from app.domain import Message as DomainMessage
 from app.engine import BranchMode, LoadReading, Reason, RouteTag
 from app.learning import (
@@ -42,6 +42,7 @@ class ApproveRequest(BaseModel):
 class SettingsRequest(BaseModel):
     branch_mode: BranchMode | None = None
     resource_links: LinkSource | None = None
+    complexity: Complexity | None = None  # how demanding lessons are (D28)
 
 
 class ConceptKeyRequest(BaseModel):
@@ -114,6 +115,7 @@ class CurriculumOut(CurriculumSummary):
     error: str | None
     branch_mode: BranchMode
     resource_links: LinkSource
+    complexity: Complexity
     focus_concept: str | None
     current_concept: str | None
     lessons_to_goal: int | None  # fewest lessons to an idea serving the learner's goal
@@ -130,6 +132,7 @@ class CurriculumOut(CurriculumSummary):
             error=view.error,
             branch_mode=view.branch_mode,
             resource_links=view.resource_links,
+            complexity=view.complexity,
             focus_concept=view.focus_concept,
             current_concept=view.current_concept,
             lessons_to_goal=view.lessons_to_goal,

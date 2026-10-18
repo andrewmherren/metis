@@ -84,7 +84,9 @@ def update_settings(
     curriculum_id: uuid.UUID, body: SettingsRequest, curricula: CurriculaDep
 ) -> CurriculumOut:
     return CurriculumOut.of_view(
-        curricula.update_settings(curriculum_id, body.branch_mode, body.resource_links)
+        curricula.update_settings(
+            curriculum_id, body.branch_mode, body.resource_links, body.complexity
+        )
     )
 
 

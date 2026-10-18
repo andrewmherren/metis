@@ -11,7 +11,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from app.domain import ConceptStatus, CurriculumStatus, LinkSource, Message
+from app.domain import Complexity, ConceptStatus, CurriculumStatus, LinkSource, Message
 from app.engine import BranchMode, Reason, RouteTag
 
 
@@ -59,6 +59,7 @@ class CurriculumView(CurriculumSummaryView):
     error: str | None
     branch_mode: BranchMode
     resource_links: LinkSource
+    complexity: Complexity
     focus_concept: str | None
     current_concept: str | None
     concepts: list[ConceptView]

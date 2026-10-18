@@ -344,3 +344,32 @@ def test_discuss_sets_aside_the_check_question_the_learner_hasnt_answered(graph)
     conversation, waiting = prompt.split("Waiting until they're ready to answer")
     assert "who sets prices" not in conversation  # their questions follow the last reply
     assert "TUTOR (check): Good. Now: who sets prices?" in waiting
+
+
+def test_lessons_and_checks_are_pitched_at_the_maps_complexity(graph):
+    from app.domain import Complexity
+    from app.tutor.schemas import CheckTurn, Lesson
+
+    llm = FakeLLM(
+        [
+            Lesson(explanation="E", example="X", new_terms=[], check_question="Q?"),
+            CheckTurn(done=True, score=0.9, reply="Good.", misconceptions=[]),
+        ]
+    )
+    tutor = make_tutor(llm)
+    tutor.write_lesson(graph, "markets", {"shares"}, complexity=Complexity.HARD)
+    tutor.continue_check(
+        graph, "markets", [Turn("tutor", "Q?"), Turn("learner", "A")], False, Complexity.HARD
+    )
+
+    lesson, check = llm.calls
+    assert "university" in lesson.system and "About 350 words" in lesson.prompt
+    assert "trade-off" in lesson.prompt
+    assert "precise, complete reasoning" in check.system
+
+
+def test_easy_is_the_original_pitch(graph):
+    from app.tutor import prompts
+
+    assert "adult beginners" in prompts.TUTOR_SYSTEM
+    assert "About 150 words" in prompts.lesson_prompt(graph["markets"], [], [], [])

@@ -655,3 +655,14 @@ def test_a_retrieval_check_is_woven_in_after_a_few_lessons(client):
     result = reply(client, check["id"], WEAK)
     assert result["lesson"]["finished"]
     assert statuses(client, cid)["foundations"] == "passed"  # a miss never undoes a pass
+
+
+def test_lesson_complexity_is_a_map_setting(client):
+    cid = start(client)
+    assert curriculum(client, cid)["complexity"] == "easy"
+    response = client.put(f"/api/curricula/{cid}/settings", json={"complexity": "hard"})
+    assert response.json()["complexity"] == "hard"
+    assert (
+        client.put(f"/api/curricula/{cid}/settings", json={"complexity": "extreme"}).status_code
+        == 422
+    )

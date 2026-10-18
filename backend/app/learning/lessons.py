@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from app import audit
 from app.audit.context import set_ids
-from app.domain import ChatMode, Message
+from app.domain import ChatMode, Complexity, Message
 from app.engine import ConceptGraph, LearnerModel, LoadReading, Reason, Standing, is_quick_check
 from app.learning.base import MapContext, UseCase
 from app.learning.curricula import MAX_TEXT_LENGTH, clean
@@ -40,6 +40,7 @@ class _Read:
     round_start: int
     follow_ups: int
     mastered_before: bool
+    complexity: Complexity  # how lessons on this map are pitched (D28)
     reading: LoadReading  # the gauge before this message, for validation (D26)
 
 
@@ -89,8 +90,9 @@ class Lessons(UseCase):
         if cached is not None and cached.source == source:
             return cached
         key, graph, cleared = lesson.concept_key, ctx.graph, ctx.learner.cleared()
+        level = Complexity(ctx.curriculum.complexity)
         self._end_read()
-        resources = self._tutor.suggest_resources(graph, key, cleared, source)  # type: ignore[arg-type]
+        resources = self._tutor.suggest_resources(graph, key, cleared, source, level)  # type: ignore[arg-type]
         self._repo.lesson(lesson_id, for_update=True).resources = resources.model_dump()
         self._session.commit()
         return resources
@@ -106,7 +108,7 @@ class Lessons(UseCase):
         learner_before = copy.deepcopy(read.ctx.learner)
         self._end_read()
 
-        turn = self._tutor.continue_check(graph, key, transcript, must_finish)
+        turn = self._tutor.continue_check(graph, key, transcript, must_finish, read.complexity)
         if not turn.done:
             lesson = self._lock(read)
             self._append(lesson, Message("learner", answer), Message("tutor", turn.reply))
@@ -134,7 +136,9 @@ class Lessons(UseCase):
         policy.grade_round(graph, preview, key, read.reason, turn.score, now)
         next_question = None
         if not is_quick_check(read.reason):
-            next_question = self._tutor.write_check_question(graph, key, preview.cleared())
+            next_question = self._tutor.write_check_question(
+                graph, key, preview.cleared(), read.complexity
+            )
 
         lesson = self._lock(read)
         read.ctx.forget_learner()  # re-read the learner in this transaction, then grade it
@@ -204,7 +208,9 @@ class Lessons(UseCase):
         history = [Turn(m.role, m.text, m.mode) for m in read.messages]
         cleared = learner.cleared()
         self._end_read()
-        reply = self._tutor.discuss(graph, key, question, cleared, read.explanation, history)
+        reply = self._tutor.discuss(
+            graph, key, question, cleared, read.explanation, history, read.complexity
+        )
 
         lesson = self._lock(read)
         self._append(
@@ -251,6 +257,7 @@ class Lessons(UseCase):
             round_start=lesson.round_start,
             follow_ups=lesson.follow_ups,
             mastered_before=ctx.learner.standing(lesson.concept_key) is Standing.PASSED,
+            complexity=Complexity(ctx.curriculum.complexity),
             reading=self._gauge.reading(),
         )
 

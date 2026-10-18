@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+from app.domain import Complexity
 from app.engine import (
     MAX_PRIORITY_ADJUSTMENT,
     MIN_PRIORITY_ADJUSTMENT,
@@ -85,6 +86,7 @@ class Tutor:
         known: Iterable[str],
         parked_questions: Iterable[str] = (),
         gaps: Iterable[str] = (),
+        complexity: Complexity = Complexity.EASY,
     ) -> Lesson:
         """Write a lesson that builds only on what the learner knows.
 
@@ -97,9 +99,14 @@ class Tutor:
         gap_concepts = [c for c in graph if c.id in gap_ids]
         not_yet = [c for c in graph if c.id not in known_ids | gap_ids and c.id != concept_id]
         lesson = self._llm.generate(
-            system=prompts.TUTOR_SYSTEM,
+            system=prompts.tutor_system(complexity),
             prompt=prompts.lesson_prompt(
-                graph[concept_id], known_concepts, not_yet, parked_questions, gap_concepts
+                graph[concept_id],
+                known_concepts,
+                not_yet,
+                parked_questions,
+                gap_concepts,
+                complexity,
             ),
             output_type=Lesson,
             model=self._tutor_model,
@@ -110,14 +117,18 @@ class Tutor:
         return lesson
 
     def write_check_question(
-        self, graph: ConceptGraph, concept_id: str, known: Iterable[str]
+        self,
+        graph: ConceptGraph,
+        concept_id: str,
+        known: Iterable[str],
+        complexity: Complexity = Complexity.EASY,
     ) -> str:
         """A standalone question for placement, review or verification (no lesson first)."""
         known_ids = set(known)
         check = self._llm.generate(
-            system=prompts.TUTOR_SYSTEM,
+            system=prompts.tutor_system(complexity),
             prompt=prompts.check_question_prompt(
-                graph[concept_id], [c for c in graph if c.id in known_ids]
+                graph[concept_id], [c for c in graph if c.id in known_ids], complexity
             ),
             output_type=CheckQuestion,
             model=self._tutor_model,
@@ -133,6 +144,7 @@ class Tutor:
         concept_id: str,
         transcript: Sequence[Turn],
         must_finish: bool,
+        complexity: Complexity = Complexity.EASY,
     ) -> CheckTurn:
         """The tutor's next move in a knowledge-check conversation: follow up, or finish."""
         if not transcript or transcript[-1].role != "learner":
@@ -140,7 +152,7 @@ class Tutor:
         if not transcript[-1].text.strip():
             return CheckTurn(done=True, score=0.0, reply="No answer was given.", misconceptions=[])
         turn = self._llm.generate(
-            system=prompts.CHECKER_SYSTEM,
+            system=prompts.checker_system(complexity),
             prompt=prompts.check_turn_prompt(graph[concept_id], transcript, must_finish),
             output_type=CheckTurn,
             model=self._grader_model,
@@ -163,11 +175,12 @@ class Tutor:
         known: Iterable[str],
         explanation: str | None = None,
         history: Sequence[Turn] = (),
+        complexity: Complexity = Complexity.EASY,
     ) -> Discussion:
         """Answer a question the learner asks during a lesson, keeping them on track."""
         known_ids = set(known)
         reply = self._llm.generate(
-            system=prompts.TUTOR_SYSTEM,
+            system=prompts.tutor_system(complexity),
             prompt=prompts.discuss_prompt(
                 graph[concept_id],
                 explanation,
@@ -219,13 +232,18 @@ class Tutor:
         )
 
     def suggest_resources(
-        self, graph: ConceptGraph, concept_id: str, known: Iterable[str], source: LinkSource
+        self,
+        graph: ConceptGraph,
+        concept_id: str,
+        known: Iterable[str],
+        source: LinkSource,
+        complexity: Complexity = Complexity.EASY,
     ) -> LessonResources:
         """Practice ideas and further-reading links for a lesson (TECH_SPEC D23)."""
         strategy = link_strategy(source)
         known_ids = set(known)
         suggestions = self._llm.generate(
-            system=prompts.TUTOR_SYSTEM,
+            system=prompts.tutor_system(complexity),
             prompt=prompts.resources_prompt(
                 graph[concept_id], [c for c in graph if c.id in known_ids], strategy.asks_for_urls
             ),
