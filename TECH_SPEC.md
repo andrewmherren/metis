@@ -89,8 +89,9 @@ All model calls go through one internal interface (e.g. `generate_graph`, `gener
 ### D11. Agent guardrails for secrets and git: **Decided** (2026-10-17)
 AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.
 
-### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Proposed** (2026-10-17)
+### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Decided** (2026-10-18)
 Playwright MCP was rejected as too token-heavy (it streams page snapshots and screenshots into context). Automated e2e tests cost no tokens and are a portfolio asset; Claude in Chrome covers occasional "look at it" checks.
+- *Built 2026-10-18:* `docker compose --profile e2e run --rm e2e` (see `e2e/README.md`) drives Chromium against the dev stack. The tests refuse to run unless `/api/health` reports the fake model, so they never spend money, and each one deletes the map it made. The e2e service has no `depends_on`: starting dependencies would recreate the backend on the real model.
 
 ### D13. Engine design (Stage 1): **Decided** (2026-10-17)
 Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no LLM calls, and callers pass `now` instead of the engine reading the clock.
@@ -178,7 +179,7 @@ Supersedes D17's "start anywhere". Drew's feedback: a learner clicks a concept b
   - Changing direction abandons all open sessions.
   - The frontend loads once per curriculum.
 
-### D20. Audit trail and dev notes: **Decided** (2026-10-17)
+### D20. Audit trail and dev notes: **Decided** (2026-10-17); detail level and dev notes **Superseded** by D27 and D29 (2026-10-18)
 Goal: when the app does something odd, the reason can be reconstructed and discussed.
 - **What's recorded** (table `audit_events`, linked by request id, curriculum id and lesson id):
   - Every LLM call: task, provider, model, effort, timing, and at full detail the prompt and output. Captured by an `AuditedLLM` decorator around the provider.
@@ -272,13 +273,50 @@ From dev note #253 and Drew's minimal spec. The gauge is advisory: it never stop
 - **Validation:** each row stores the gauge reading at the time. `python -m app.learning.load_report` compares next-day and one-week check results for ideas learned in each zone. If green doesn't retain better, retune the gauge or replace it.
 - **Mastery exit:** already covered by D21. "Next lesson" unlocks at mastery, and passed concepts get spaced reviews.
 
+### D27. Accounts: anonymous learners, OIDC sign-in, limits, security log: **Decided** (2026-10-18)
+From Drew's ToDo. Rule added to the architecture style the same day: trusted, openly licensed packages, and no hand-built security code.
+- **Who's learning.** Every map belongs to a learner (`learners`):
+  - *Anonymous:* a random HttpOnly cookie, created when they first make a map; only its SHA-256 is stored. They may make 2 maps (`ANONYMOUS_MAX_CURRICULA`). Clearing cookies resets that, which is acceptable while it only guards against casual overuse.
+  - *Account:* signs in through an OpenID Connect provider; they may make 20 maps (`ACCOUNT_MAX_CURRICULA`), with no other usage limits.
+  - Signing in (`POST /api/session`) moves the anonymous learner's maps into the account. The first account claims maps made before accounts existed.
+- **Sign-in is someone else's job.** The app never sees a password. The provider hosts sign-up and sign-in; the browser runs the PKCE flow with react-oidc-context / oidc-client-ts (MIT / Apache-2.0) and sends only the access token. The backend verifies it with PyJWT (MIT) against the provider's JWKS: issuer, expiry, signature, and the client the token was issued to.
+- **Modular provider** (`IdentityProvider`, `AUTH_PROVIDER`). Keycloak 26.7.5 (Apache-2.0) runs in Compose for development and testing, with the realm imported from `keycloak/` (email + password, brute-force protection, login and admin events, a seeded dev test account). AWS Cognito is the planned option on AWS. Both are plain OIDC presets of one `OidcIdentityProvider`, differing in the claim naming the client (`azp` vs `client_id`) and the JWKS path. Considered: fastapi-users (rejected: reportedly maintenance-only, and we'd store passwords), Auth0/Clerk (proprietary), Authentik/Ory (heavier for the same result).
+- **Privacy:** every lookup is scoped to the owner; anyone else gets 404, never a hint that it exists. The learning gauge is per learner.
+- **Plans and payments, not built yet:** `UsagePolicy` (`PlanLimits` today) is where tiers or pay-as-you-go credits will plug in, and `PaymentProvider` (`NoPayments` today) where a processor will. Stripe or similar with hosted checkout keeps card data off the app and out of PCI scope.
+- **Security log** (`security_events`, always recorded): accounts created, sign-ins, rejected tokens, merges, claims, limits reached, audit-setting changes and map deletions. It never holds tokens or secrets. Keycloak keeps its own login events.
+- **Audit level is each learner's own setting** (Off by default; Off / Anonymous (= standard) / Full in account settings). It travels in the audit context, including to background jobs. `AUDIT_LEVEL` is gone; outside any learner's request nothing is recorded. *Supersedes D20's detail level.*
+
+### D28. Lesson depth per map: Easy, Medium, Hard: **Decided** (2026-10-18)
+Drew found lessons simple. A `Level` profile per `Complexity` sets the tutor's audience and style, lesson length (~150 / 250 / 350 words), the example, the kind of check question (explain it / apply it to a new situation / analyze a trade-off or edge case) and what the grader expects. Easy is the original pitch and the default. It's a map setting and applies from the next lesson or question. Map design, scoring and routing aren't pitched to a level.
+
+### D29. Feedback for everyone, with chosen context: **Decided** (2026-10-18)
+The dev-note button becomes a permanent "Feedback" button ("Tell us what we did well or could improve"). The learner chooses what context comes with it (hover explains each; Anonymous is the default):
+- *None:* just the note.
+- *Anonymous:* the client state and a snapshot of their map with everything they typed reduced to a length, and no identity or ids.
+- *Full:* everything, with learner, map and lesson ids, so the audit trail can be replayed and we can follow up.
+It's a one-time payload in its own `feedback` table (product data, not purged with the audit trail), and snapshots only ever cover the learner's own maps. The review CLI's `notes` / `note` / `resolve` read it. *Supersedes D20's dev notes* (`DEV_NOTES_ENABLED` is gone).
+
+### D30. Start screen: a living network brain: **Decided** (2026-10-18)
+Above "What do you want to learn?": about 300 linked nodes shaped like a brain on a branching stem, a hint of the knowledge graph. It turns slowly; the mouse moves through it with a little weight and the nodes spring back; each drifts slightly on its own. It's drawn on a plain canvas with a little 3D math (no 3D library for one decoration), seeded so it's the same every visit, still for reduced motion. Login is top right, and a light/dark switch sits in the lower corner on every page.
+
+### D31. Code review restructure: **Decided** (2026-10-18)
+From a review of the codebase (Drew's ToDo):
+- *Session rules in the engine:* `engine/session.py` (`SessionPolicy`) holds quick checks, follow-up limits, practice rounds, when a session ends, confidence, and when advance and move-on are open. The API sends `is_quick_check` / `can_move_on`.
+- *Use cases, not one service:* `app/learning/{curricula, path, lessons, assessments, tangents, gauge, feedback, background}.py` over a `Repository`. They return plain views (no ORM rows cross into the API) and load a per-request `MapContext` once.
+- *No transaction during a model call:* read, end the read, call the LLM, write in a short new transaction.
+- *No lost replies:* the write locks the lesson (`SELECT ... FOR UPDATE`) and checks a `version` column; a racing reply gets 409.
+- *No stuck maps:* generation always ends in draft or failed and keeps a heartbeat; quiet "generating" maps are failed at startup and when viewed. Scoring claims the map in the database.
+- *One factory for policies* (`LearningPolicies`), shared types in `app/domain.py`, a lazy database engine, and codes from the engine phrased at the edge (`app/api/wording.py`).
+- *A typed contract:* the frontend's types are generated from OpenAPI (`npm run gen:api`; `check:api` fails if stale).
+- *Tooling:* pyright over the backend (it caught the fake LLM not matching its protocol), ESLint with React hooks rules plus Vitest on the frontend, and the D12 e2e tests.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
 ### D9. Evals are a first-class deliverable: **Decided** (2026-10-17)
 Planned evals: grader agreement with a hand-graded answer set (top quality risk: lenient grading marks shaky answers as mastered), concept-graph sanity (no cycles, plausible prerequisites), and vocabulary adherence in lessons.
 
-### D10. Python tooling: **Proposed** (2026-10-17)
+### D10. Python tooling: **Decided** (2026-10-17; pyright added 2026-10-18)
 `uv` for dependency management, `pytest` for tests, `ruff` for lint/format. The engine (graph, learner model, picker) gets thorough unit tests, since it's deterministic and it's the core of the project.
 
 ## 5. Known risks

@@ -34,16 +34,21 @@ Rules below are specific to this project and take precedence where they're more 
 ## Development rules (project-specific)
 
 - The "core logic" ARCHITECTURE_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
-- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`).
+- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), session rules (`app/engine/session.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`), sign-in providers (`app/accounts/identity.py`), usage limits and payments (`app/accounts/plans.py`, `payments.py`); all built from settings in `app/learning/policies.py` and `app/api/deps.py`.
+- Checks before committing (all in Docker):
+  - backend: `ruff check .`, `pyright`, `pytest -q`
+  - frontend: `npx tsc --noEmit -p .`, `npx eslint .`, `npx vitest run`; after changing API schemas, `npm run gen:api`
+  - UI flows: the e2e suite (`e2e/README.md`), which only runs against the fake model
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
 - Host shell is Windows (PowerShell / Git Bash).
 
 ## Investigating odd behavior
 
-When Drew reports odd behavior or asks you to "check the dev notes", use the audit trail (TECH_SPEC D20) before guessing:
-- `docker compose exec backend python -m app.audit.review notes` lists open dev notes.
-- `... review note <id>` shows a note with its snapshot and the timeline leading up to it (add `--full` for complete prompts and output).
+When Drew reports odd behavior or asks you to "check the notes" (the Feedback button, TECH_SPEC D29), use them and the audit trail (D20) before guessing:
+- `docker compose exec backend python -m app.audit.review notes` lists open feedback.
+- `... review note <id>` shows a note with its context; full-context notes also show the timeline leading up to them (add `--full` for complete prompts and output).
 - `... review recent --minutes 30` shows what just happened when there's no note.
+- The trail only holds what each learner allows (account settings > Activity log, D27; off by default). For debugging, Drew sets his own account to Full.
 - Explain what happened and why, propose a fix if one is needed, and mark notes resolved (`... review resolve <id>`) once they've been dealt with.
 
 ## Git: local only
