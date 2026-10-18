@@ -76,11 +76,12 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_flows                  = ["code"]
   # aws.cognito.signin.user.admin: the learner's token may manage their own account, which
   # is how the app sets up two-step sign-in (backend app/accounts/two_step.py, review S18).
-  allowed_oauth_scopes          = ["openid", "email", "profile", "aws.cognito.signin.user.admin"]
-  supported_identity_providers  = ["COGNITO"]
-  callback_urls                 = ["${local.site_url}/auth/callback"]
-  logout_urls                   = [local.site_url]
-  explicit_auth_flows           = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_SRP_AUTH"]
+  allowed_oauth_scopes         = ["openid", "email", "profile", "aws.cognito.signin.user.admin"]
+  supported_identity_providers = ["COGNITO"]
+  callback_urls                = ["${local.site_url}/auth/callback"]
+  logout_urls                  = [local.site_url]
+  # No ALLOW_REFRESH_TOKEN_AUTH: with rotation on, refreshing is part of rotation itself.
+  explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH"]
   prevent_user_existence_errors = "ENABLED"
   enable_token_revocation       = true
 

@@ -160,7 +160,7 @@ resource "aws_cloudwatch_event_target" "guardduty" {
 
 resource "aws_cloudwatch_event_rule" "root_sign_in" {
   name        = "${var.name}-root-sign-in"
-  description = "The account's root user signed in"
+  description = "The account root user signed in"
   event_pattern = jsonencode({
     "detail-type" = ["AWS Console Sign In via CloudTrail"]
     detail        = { userIdentity = { type = ["Root"] } }
