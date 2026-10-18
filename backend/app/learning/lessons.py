@@ -14,6 +14,7 @@ from app import audit
 from app.audit.context import set_ids
 from app.domain import ChatMode, Complexity, Message
 from app.engine import ConceptGraph, LearnerModel, LoadReading, Reason, Standing, is_quick_check
+from app.errors import ErrorCode
 from app.learning.base import MapContext, UseCase
 from app.learning.curricula import MAX_TEXT_LENGTH, clean
 from app.learning.errors import Conflict, InvalidInput
@@ -62,14 +63,14 @@ class Lessons(UseCase):
         and a fresh question follows. Quick checks are one round that finishes the session.
         """
         if mode not in ("answer", "ask"):
-            raise InvalidInput(f"Unknown mode {mode!r}")
+            raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="mode")
         read = self._read(lesson_id)
         if mode == "ask":
             return self._ask(read, clean(message, "Question", MAX_TEXT_LENGTH))
         if read.finished:
-            raise Conflict("This session is already finished")
+            raise Conflict(ErrorCode.SESSION_FINISHED)
         if not read.question_open:
-            raise Conflict("Choose more questions or the next lesson first")
+            raise Conflict(ErrorCode.CHOOSE_WHAT_NEXT)
         answer = clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
         return self._answer(read, answer, latency_ms)
 
@@ -77,7 +78,7 @@ class Lessons(UseCase):
         """ "More questions" on a passed lesson: a fresh question from a new angle."""
         read = self._read(lesson_id)
         if read.finished:
-            raise Conflict("This session is already finished")
+            raise Conflict(ErrorCode.SESSION_FINISHED)
         if read.question_open:
             return self._result(read.ctx, self._repo.lesson(lesson_id), round_done=False)
         graph, key, cleared = read.ctx.graph, read.key, read.ctx.learner.cleared()
@@ -96,7 +97,7 @@ class Lessons(UseCase):
         ctx = self._map(lesson.curriculum_id)
         standing = ctx.learner.standing(lesson.concept_key)
         if not self._policies.session.can_advance(Reason(lesson.reason), standing):
-            raise Conflict("Keep going until the tutor is confident, or move on anyway")
+            raise Conflict(ErrorCode.NOT_CONFIDENT_YET)
         if lesson.finished_at is None:
             lesson.finished_at = self._clock()
             lesson.passed = True
@@ -318,7 +319,7 @@ class Lessons(UseCase):
         finished = lesson.finished_at is not None
         if lesson.version != read.version or finished != read.finished:
             self._session.rollback()
-            raise Conflict("This lesson changed in the meantime. Reload to see the latest.")
+            raise Conflict(ErrorCode.CHANGED_MEANWHILE)
         lesson.version += 1
         return lesson
 

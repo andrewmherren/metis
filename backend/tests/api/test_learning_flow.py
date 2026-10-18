@@ -135,7 +135,8 @@ def test_generation_failure_is_reported_on_the_curriculum(client, llm, monkeypat
     monkeypatch.setattr(llm, "generate_streaming", broken)
     data = curriculum(client, create(client))
     assert data["status"] == "failed"
-    assert "upstream exploded" in data["error"]
+    assert data["error"] == "Something went wrong drawing the map. Please try again."
+    assert "exploded" not in str(data)  # the provider's text stays in the logs (review S6)
 
 
 @pytest.mark.parametrize("topic", ["", "   ", "x" * 201])
@@ -453,7 +454,10 @@ def test_llm_failures_become_502_with_a_friendly_message(client, llm, monkeypatc
     monkeypatch.setattr(llm, "generate", broken)
     response = client.post(f"/api/curricula/{cid}/next")
     assert response.status_code == 502
-    assert response.json() == {"detail": "The AI service failed. Please try again."}
+    assert response.json() == {
+        "detail": "The AI service failed. Please try again.",
+        "code": "ai_failed",
+    }
 
 
 def test_delete_and_unknown_ids(client):

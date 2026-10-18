@@ -49,7 +49,7 @@ export default function HomePage() {
       navigate(`/learn/${curriculum.id}`);
     } catch (err) {
       setError((err as Error).message);
-      setAtLimit(err instanceof ApiError && err.status === 403);
+      setAtLimit(err instanceof ApiError && err.code === "map_limit_anonymous");
       setCreating(false);
     }
   }

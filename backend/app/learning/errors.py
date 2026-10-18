@@ -1,17 +1,20 @@
-"""Use-case errors; the API turns them into 404, 409 and 422 responses."""
+"""Use-case errors, each with an ErrorCode (app/errors.py); the API maps the class to a
+status (404, 409, 422, 403) and the code to wording."""
+
+from app.errors import AppError
 
 
-class NotFound(LookupError):
+class NotFound(AppError):
     pass
 
 
-class Conflict(RuntimeError):
+class Conflict(AppError):
     """The request doesn't fit the current state (e.g. replying to a finished check)."""
 
 
-class InvalidInput(ValueError):
+class InvalidInput(AppError):
     pass
 
 
-class LimitReached(PermissionError):
-    """The learner's plan doesn't allow this (e.g. more maps); the message says why."""
+class LimitReached(AppError):
+    """The learner's plan doesn't allow this (e.g. more maps)."""

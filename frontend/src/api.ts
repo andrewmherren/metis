@@ -37,10 +37,12 @@ type NextOut = Schemas["NextOut"];
 export type NextStep = Omit<NextOut, "kind" | "lesson"> &
   ({ kind: "lesson"; lesson: Lesson } | { kind: "choice" | "done"; lesson: null });
 
+/** A failed request: the sentence to show, and the code to act on (backend app/errors.py). */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code: string | null = null,
   ) {
     super(message);
   }
@@ -66,7 +68,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     const detail = typeof data?.detail === "string" ? data.detail : null;
-    throw new ApiError(detail ?? `Something went wrong (error ${response.status}).`, response.status);
+    const code = typeof data?.code === "string" ? data.code : null;
+    throw new ApiError(
+      detail ?? `Something went wrong (error ${response.status}).`,
+      response.status,
+      code,
+    );
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }

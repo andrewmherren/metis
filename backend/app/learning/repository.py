@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.domain import CurriculumStatus, Message
 from app.engine import LearnerModel, Reason, StudyEvent
+from app.errors import ErrorCode
 from app.learning.errors import Conflict, NotFound
 from app.learning.mapping import apply_state, learner_from_rows
 from app.models import (
@@ -35,13 +36,13 @@ class Repository:
         it exists."""
         curriculum = self.session.get(CurriculumRow, curriculum_id)
         if curriculum is None or owner is None or curriculum.owner_id != owner:
-            raise NotFound("Curriculum not found")
+            raise NotFound(ErrorCode.MAP_NOT_FOUND)
         return curriculum
 
     def active_curriculum(self, curriculum_id: uuid.UUID, owner: uuid.UUID | None) -> CurriculumRow:
         curriculum = self.curriculum(curriculum_id, owner)
         if curriculum.status is not CurriculumStatus.ACTIVE:
-            raise Conflict("Approve the concept map before starting lessons")
+            raise Conflict(ErrorCode.MAP_NOT_APPROVED)
         return curriculum
 
     def curricula(self, owner: uuid.UUID | None) -> list[CurriculumRow]:
@@ -82,7 +83,7 @@ class Repository:
             LessonRow, lesson_id, with_for_update=for_update, populate_existing=for_update
         )
         if lesson is None:
-            raise NotFound("Lesson not found")
+            raise NotFound(ErrorCode.LESSON_NOT_FOUND)
         return lesson
 
     def pending_lesson(self, curriculum_id: uuid.UUID) -> LessonRow | None:
@@ -189,7 +190,7 @@ class Repository:
             AssessmentRow, assessment_id, with_for_update=for_update, populate_existing=for_update
         )
         if row is None:
-            raise NotFound("Assessment not found")
+            raise NotFound(ErrorCode.ASSESSMENT_NOT_FOUND)
         return row
 
     def open_assessment(self, curriculum_id: uuid.UUID) -> AssessmentRow | None:

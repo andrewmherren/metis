@@ -23,13 +23,14 @@ from sqlalchemy.orm import Session
 from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
+from app.errors import AppError, ErrorCode
 from app.models import CurriculumRow, LearnerRow
 
 COOKIE = "learner"  # the anonymous learner's token
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # a year
 
 
-class Unauthorized(PermissionError):
+class Unauthorized(AppError):
     """A token was sent but isn't valid (expired, forged, or for another app)."""
 
 
@@ -88,7 +89,7 @@ class Learners:
         """After signing in: bring over the anonymous learner's maps, and claim maps from
         before accounts existed."""
         if principal.kind is not LearnerKind.ACCOUNT or principal.learner_id is None:
-            raise Unauthorized("Sign in first")
+            raise Unauthorized(ErrorCode.SIGN_IN_FIRST)
         account, now = principal.learner_id, self._clock()
         anonymous = self.resolve(None, anonymous_cookie) if anonymous_cookie else VISITOR
         if anonymous.learner_id is not None and anonymous.kind is LearnerKind.ANONYMOUS:
@@ -120,10 +121,10 @@ class Learners:
         audit_level: AuditLevel | None = None,
     ) -> Principal:
         if principal.learner_id is None:
-            raise Unauthorized("Nothing to save settings for yet")
+            raise Unauthorized(ErrorCode.NOTHING_TO_SAVE)
         row = self._session.get(LearnerRow, principal.learner_id)
         if row is None:
-            raise Unauthorized("Unknown learner")
+            raise Unauthorized(ErrorCode.NOTHING_TO_SAVE)
         settings = LearnerSettings.from_json(row.settings)
         if theme is not None:
             settings = replace(settings, theme=theme)
@@ -151,7 +152,7 @@ class Learners:
                 self._session, SecurityKind.TOKEN_REJECTED, None, self._clock(), error=str(exc)
             )
             self._session.commit()
-            raise Unauthorized("Your sign-in has expired. Please sign in again.") from exc
+            raise Unauthorized(ErrorCode.SIGN_IN_EXPIRED) from exc
         query = select(LearnerRow).where(
             LearnerRow.oidc_issuer == identity.issuer, LearnerRow.oidc_subject == identity.subject
         )

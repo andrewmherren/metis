@@ -91,9 +91,10 @@ services:
   backend-e2e:
     profiles: ["e2e"]
     build: ./backend
-    command: sh -c "python -m app.ensure_database && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "python -m app.ensure_database && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     environment:
       APP_NAME: ${APP_NAME:?Set APP_NAME in .env}
+      WATCHFILES_FORCE_POLLING: "true" # it stays up between runs: reload on code changes
       LLM_PROVIDER: fake
       AUTH_PROVIDER: none
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app_e2e

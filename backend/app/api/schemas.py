@@ -131,7 +131,7 @@ class CurriculumOut(CurriculumSummary):
             topic=view.topic,
             status=view.status,
             created_at=view.created_at,
-            error=view.error,
+            error=wording.map_error(view.error),
             branch_mode=view.branch_mode,
             resource_links=view.resource_links,
             complexity=view.complexity,

@@ -27,6 +27,7 @@ from app.engine import (
     suggest,
 )
 from app.engine import gaps as uncovered_prerequisites
+from app.errors import ErrorCode
 from app.learning.base import MapContext, UseCase
 from app.learning.curricula import Curricula
 from app.learning.errors import NotFound
@@ -329,7 +330,7 @@ def concept(curriculum: CurriculumRow, key: str) -> Concept:
     for row in curriculum.concepts:
         if row.key == key:
             return concept_from_row(row)
-    raise NotFound(f"No concept {key!r} in this curriculum")
+    raise NotFound(ErrorCode.CONCEPT_NOT_FOUND)
 
 
 def _audit_decision(

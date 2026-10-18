@@ -24,11 +24,12 @@ from app import audit
 from app.audit.context import bind
 from app.domain import AuditLevel, CurriculumStatus
 from app.engine import Concept, GraphError, place
+from app.errors import ErrorCode
 from app.learning.base import Clock, SessionFactory
 from app.learning.mapping import concept_row, concept_rows, graph_from_rows
 from app.learning.presenters import needs_scoring
 from app.learning.repository import Repository
-from app.llm import LLMError
+from app.llm import LLMError, LLMRefusalError
 from app.models import CurriculumRow, LessonRow
 from app.tutor import SessionEvidence, Tutor
 
@@ -36,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(minutes=3)  # no streamed concept for this long: generation died
 SCORING_CLAIM = timedelta(minutes=5)  # a claim older than this is abandoned
-INTERRUPTED = "Drawing the map was interrupted. Please try again."
+INTERRUPTED = ErrorCode.GENERATION_INTERRUPTED
 RECENT_SESSIONS = 6  # evidence for a reassessment: the latest sessions taken part in
 
 
@@ -63,12 +64,22 @@ class CurriculumGenerator:
                 self._generate(session, curriculum, topic)
             except Exception as exc:
                 session.rollback()
-                _fail(session, curriculum_id, str(exc) or type(exc).__name__)
+                code = (
+                    ErrorCode.GENERATION_DECLINED
+                    if isinstance(exc, LLMRefusalError)
+                    else ErrorCode.GENERATION_FAILED
+                )
+                _fail(session, curriculum_id, code)
                 audit.record(
-                    audit.Kind.GENERATION, "Map generation failed", data={"error": str(exc)}
+                    audit.Kind.GENERATION,
+                    "Map generation failed",
+                    data={"error": type(exc).__name__, "code": code.value},
+                    sensitive={"message": str(exc)},
                 )
                 if not isinstance(exc, LLMError | GraphError):  # expected failures
                     logger.exception("Map generation failed unexpectedly")
+                else:
+                    logger.warning("Map generation failed: %s", exc)
 
     def _generate(self, session: Session, curriculum: CurriculumRow, topic: str) -> None:
         streamed: set[str] = set()
@@ -112,14 +123,14 @@ class CurriculumGenerator:
         )
 
 
-def _fail(session: Session, curriculum_id: uuid.UUID, error: str) -> None:
+def _fail(session: Session, curriculum_id: uuid.UUID, error: ErrorCode) -> None:
     session.execute(
         update(CurriculumRow)
         .where(
             CurriculumRow.id == curriculum_id,
             CurriculumRow.status == CurriculumStatus.GENERATING,
         )
-        .values(status=CurriculumStatus.FAILED, error=error)
+        .values(status=CurriculumStatus.FAILED, error=error.value)
     )
     session.commit()
 
@@ -145,7 +156,7 @@ def fail_stale_generation(session: Session, now: datetime) -> int:
                     CurriculumRow.generation_heartbeat_at < now - STALE_AFTER,
                 ),
             )
-            .values(status=CurriculumStatus.FAILED, error=INTERRUPTED)
+            .values(status=CurriculumStatus.FAILED, error=INTERRUPTED.value)
         ),
     )
     session.commit()

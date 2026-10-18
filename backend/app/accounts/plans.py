@@ -12,6 +12,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from app.domain import LearnerKind
+from app.errors import ErrorCode
 
 
 class Plan(StrEnum):
@@ -22,7 +23,7 @@ class Plan(StrEnum):
 class Limit:
     allowed: bool
     limit: float | None  # None: unlimited
-    reason: str = ""  # learner-facing, when not allowed
+    code: ErrorCode | None = None  # why not, when not allowed (phrased in app/api/wording.py)
     scope: str = "learner"  # whose limit: "learner", or "everyone" (the app's daily budget)
 
 
@@ -49,42 +50,21 @@ class PlanLimits:
     ) -> Limit:
         if everyone_today >= self.daily_budget_usd:
             return Limit(
-                False,
-                self.daily_budget_usd,
-                "The tutor is resting for the day. Please come back tomorrow.",
-                scope="everyone",
+                False, self.daily_budget_usd, ErrorCode.DAILY_BUDGET_REACHED, scope="everyone"
             )
         if kind is LearnerKind.ANONYMOUS:
             if spent_today < self.anonymous_daily_usd:
                 return Limit(True, self.anonymous_daily_usd)
-            return Limit(
-                False,
-                self.anonymous_daily_usd,
-                "That's today's free tutoring without an account. Create a free account to "
-                "keep going, or come back tomorrow.",
-            )
+            return Limit(False, self.anonymous_daily_usd, ErrorCode.SPEND_LIMIT_ANONYMOUS)
         if spent_today < self.account_daily_usd:
             return Limit(True, self.account_daily_usd)
-        return Limit(
-            False,
-            self.account_daily_usd,
-            "That's today's tutoring for your account. It resets at midnight (UTC).",
-        )
+        return Limit(False, self.account_daily_usd, ErrorCode.SPEND_LIMIT_ACCOUNT)
 
     def may_create_curriculum(self, kind: LearnerKind, plan: str, existing: int) -> Limit:
         if kind is LearnerKind.ANONYMOUS:
             if existing < self.anonymous_max:
                 return Limit(True, self.anonymous_max)
-            return Limit(
-                False,
-                self.anonymous_max,
-                f"You've made {self.anonymous_max} maps without an account. Create a free "
-                "account to make more, and to keep your progress on any device.",
-            )
+            return Limit(False, self.anonymous_max, ErrorCode.MAP_LIMIT_ANONYMOUS)
         if existing < self.account_max:
             return Limit(True, self.account_max)
-        return Limit(
-            False,
-            self.account_max,
-            f"You've reached the limit of {self.account_max} maps. Delete one to make room.",
-        )
+        return Limit(False, self.account_max, ErrorCode.MAP_LIMIT_ACCOUNT)

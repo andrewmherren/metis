@@ -20,8 +20,10 @@ from limits import RateLimitItemPerMinute
 from limits.storage import MemoryStorage
 from limits.strategies import MovingWindowRateLimiter
 
+from app.errors import AppError, ErrorCode
 
-class Busy(Exception):
+
+class Busy(AppError):
     """The learner already has as many model requests running as allowed."""
 
 
@@ -38,7 +40,7 @@ class InFlight:
             return
         with self._lock:
             if self._running[learner_id] >= self._per_learner:
-                raise Busy("Still working on your last request. One moment, then try again.")
+                raise Busy(ErrorCode.BUSY)
             self._running[learner_id] += 1
         try:
             yield

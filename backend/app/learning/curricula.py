@@ -8,6 +8,7 @@ from app.accounts import SecurityKind, record_security
 from app.audit.context import set_ids
 from app.domain import Complexity, CurriculumStatus, LinkSource
 from app.engine import BranchMode
+from app.errors import ErrorCode
 from app.learning.background import INTERRUPTED, generation_stalled
 from app.learning.base import UseCase
 from app.learning.errors import Conflict, InvalidInput, LimitReached
@@ -25,7 +26,7 @@ class Curricula(UseCase):
         topic = clean(topic, "Topic", MAX_TOPIC_LENGTH)
         owner, now = self._owner, self._clock()
         if owner is None:
-            raise InvalidInput("A learner is needed to make a map")
+            raise InvalidInput(ErrorCode.LEARNER_NEEDED)
         limit = self._policies.usage.may_create_curriculum(
             self._principal.kind, self._principal.plan, self._repo.count_curricula(owner)
         )
@@ -34,7 +35,7 @@ class Curricula(UseCase):
                 self._session, SecurityKind.LIMIT_REACHED, owner, now, limit=limit.limit
             )
             self._session.commit()
-            raise LimitReached(limit.reason)
+            raise LimitReached(limit.code or ErrorCode.MAP_LIMIT_ACCOUNT, limit=limit.limit)
         curriculum = CurriculumRow(
             owner_id=owner,
             topic=topic,
@@ -56,7 +57,7 @@ class Curricula(UseCase):
             view = curriculum_view(ctx.curriculum, None, None, None, self._clock())
             if generation_stalled(ctx.curriculum, self._clock()):
                 # Shown as failed; the row is marked at the next startup sweep.
-                view = replace(view, status=CurriculumStatus.FAILED, error=INTERRUPTED)
+                view = replace(view, status=CurriculumStatus.FAILED, error=INTERRUPTED.value)
             return view
         pending = self._repo.pending_lesson(curriculum_id)
         return curriculum_view(
@@ -70,7 +71,7 @@ class Curricula(UseCase):
     def approve(self, curriculum_id: uuid.UUID, branch_mode: str) -> CurriculumView:
         curriculum = self._map(curriculum_id, active=False).curriculum
         if curriculum.status is not CurriculumStatus.DRAFT:
-            raise Conflict("Only a finished, unapproved map can be approved")
+            raise Conflict(ErrorCode.MAP_NOT_READY_TO_APPROVE)
         curriculum.branch_mode = branch_mode_of(branch_mode)
         curriculum.status = CurriculumStatus.ACTIVE
         self._session.commit()
@@ -88,11 +89,11 @@ class Curricula(UseCase):
             curriculum.branch_mode = branch_mode_of(branch_mode)
         if resource_links is not None:
             if resource_links not in get_args(LinkSource):
-                raise InvalidInput(f"Unknown resource link source {resource_links!r}")
+                raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="link source")
             curriculum.resource_links = resource_links
         if complexity is not None:
             if complexity not in set(Complexity):
-                raise InvalidInput(f"Unknown complexity {complexity!r}")
+                raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="lesson depth")
             curriculum.complexity = complexity  # applies to the next lesson or question
         self._session.commit()
         return self.get(curriculum_id)
@@ -139,14 +140,14 @@ class Curricula(UseCase):
 
 def branch_mode_of(mode: str) -> str:
     if mode not in get_args(BranchMode):
-        raise InvalidInput(f"Unknown branch mode {mode!r}")
+        raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="branching")
     return mode
 
 
 def clean(text: str, field: str, max_length: int, allow_empty: bool = False) -> str:
     text = text.strip()
     if not text and not allow_empty:
-        raise InvalidInput(f"{field} must not be empty")
+        raise InvalidInput(ErrorCode.EMPTY_TEXT, field=field)
     if len(text) > max_length:
-        raise InvalidInput(f"{field} must be at most {max_length} characters")
+        raise InvalidInput(ErrorCode.TEXT_TOO_LONG, field=field, max_length=max_length)
     return text

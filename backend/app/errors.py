@@ -1,0 +1,62 @@
+"""Errors as codes, phrased at the edge (review S6, A11).
+
+Domain code raises an `AppError` with an `ErrorCode` and the facts the wording needs (a
+limit, a field name). The API turns the code into a learner-facing sentence
+(app/api/wording.py) and sends both, so internal detail (provider errors, SQL, setting
+names) never reaches the browser, and another UI or language can phrase codes its own way.
+Detail for operators goes to the logs and the audit trail.
+"""
+
+from enum import StrEnum
+from typing import Any
+
+
+class ErrorCode(StrEnum):
+    # not found (404): never says whether someone else's thing exists
+    MAP_NOT_FOUND = "map_not_found"
+    LESSON_NOT_FOUND = "lesson_not_found"
+    ASSESSMENT_NOT_FOUND = "assessment_not_found"
+    CONCEPT_NOT_FOUND = "concept_not_found"
+    # doesn't fit the current state (409)
+    MAP_NOT_APPROVED = "map_not_approved"
+    MAP_NOT_READY_TO_APPROVE = "map_not_ready_to_approve"
+    SESSION_FINISHED = "session_finished"
+    CHOOSE_WHAT_NEXT = "choose_what_next"  # passed at 100%: More questions or Next lesson
+    NOT_CONFIDENT_YET = "not_confident_yet"
+    CHANGED_MEANWHILE = "changed_meanwhile"
+    ASSESSMENT_FINISHED = "assessment_finished"
+    # bad input (422)
+    EMPTY_TEXT = "empty_text"  # params: field
+    TEXT_TOO_LONG = "text_too_long"  # params: field, max_length
+    UNKNOWN_OPTION = "unknown_option"  # params: field
+    LEARNER_NEEDED = "learner_needed"
+    # limits (403 for maps, 429 for spend and load)
+    MAP_LIMIT_ANONYMOUS = "map_limit_anonymous"  # params: limit
+    MAP_LIMIT_ACCOUNT = "map_limit_account"  # params: limit
+    SPEND_LIMIT_ANONYMOUS = "spend_limit_anonymous"
+    SPEND_LIMIT_ACCOUNT = "spend_limit_account"
+    DAILY_BUDGET_REACHED = "daily_budget_reached"
+    BUSY = "busy"
+    RATE_LIMITED = "rate_limited"
+    # accounts (401)
+    SIGN_IN_FIRST = "sign_in_first"
+    SIGN_IN_EXPIRED = "sign_in_expired"
+    NOTHING_TO_SAVE = "nothing_to_save"
+    # a map that couldn't be drawn (stored on the curriculum, shown on its page)
+    GENERATION_FAILED = "generation_failed"
+    GENERATION_INTERRUPTED = "generation_interrupted"
+    GENERATION_DECLINED = "generation_declined"
+    # the service (5xx)
+    AI_DECLINED = "ai_declined"
+    AI_FAILED = "ai_failed"
+    MISCONFIGURED = "misconfigured"
+    INTERNAL = "internal"
+
+
+class AppError(Exception):
+    """An error the learner may see, as a code plus the facts its wording needs."""
+
+    def __init__(self, code: ErrorCode, **params: Any) -> None:
+        super().__init__(code.value if not params else f"{code.value} {params}")
+        self.code = code
+        self.params = params

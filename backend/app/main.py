@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from app import audit
 from app.accounts import Unauthorized
 from app.accounts.usage import SpendLimitReached
-from app.api import account, client
+from app.api import account, client, wording
 from app.api.deps import get_write_limit
 from app.api.limits import Busy
 from app.api.routes import router
@@ -21,6 +21,7 @@ from app.audit.context import AuditContext, bind, use
 from app.audit.retention import purge_expired
 from app.config import ConfigError, get_settings
 from app.db import database_is_reachable, session_factory
+from app.errors import AppError, ErrorCode
 from app.learning import Conflict, InvalidInput, LimitReached, NotFound, fail_stale_generation
 from app.llm import LLMError, LLMRefusalError
 
@@ -75,7 +76,7 @@ async def audit_requests(request: Request, call_next):
     started = time.perf_counter()
     writing = request.url.path.startswith("/api/") and request.method not in _READS
     if writing and not get_write_limit().allow(_client_ip(request)):
-        return _error(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests. Please slow down.")
+        return _error(status.HTTP_429_TOO_MANY_REQUESTS, ErrorCode.RATE_LIMITED)
     with bind(request_id=request_id) as ctx:
         # Kept on the request too: the 500 handler runs outside this block (review B2).
         request.state.audit = ctx
@@ -113,8 +114,12 @@ def health() -> dict[str, str]:
     }
 
 
-def _error(status_code: int, detail: str) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"detail": detail})
+def _error(status_code: int, code: ErrorCode, params: dict | None = None) -> JSONResponse:
+    """The learner-facing sentence for a code, plus the code for clients to act on."""
+    return JSONResponse(
+        status_code=status_code,
+        content={"detail": wording.error(code, params), "code": code.value},
+    )
 
 
 def _audit_error(request: Request, exc: Exception, code: int) -> None:
@@ -128,33 +133,45 @@ def _audit_error(request: Request, exc: Exception, code: int) -> None:
         )
 
 
-# Domain and LLM errors become clear HTTP responses; messages are written for the UI to show.
-_ERRORS: list[tuple[type[Exception], int, str | None]] = [
-    (NotFound, status.HTTP_404_NOT_FOUND, None),
-    (Unauthorized, status.HTTP_401_UNAUTHORIZED, None),
-    (LimitReached, status.HTTP_403_FORBIDDEN, None),
-    (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS, None),
-    (Busy, status.HTTP_429_TOO_MANY_REQUESTS, None),
-    (Conflict, status.HTTP_409_CONFLICT, None),
-    (InvalidInput, status.HTTP_422_UNPROCESSABLE_CONTENT, None),
-    (ConfigError, status.HTTP_503_SERVICE_UNAVAILABLE, None),
-    (LLMRefusalError, status.HTTP_502_BAD_GATEWAY, "The AI declined this request."),
-    (LLMError, status.HTTP_502_BAD_GATEWAY, "The AI service failed. Please try again."),
+# Domain errors carry their own code; the status comes from their class.
+_APP_ERRORS: list[tuple[type[AppError], int]] = [
+    (NotFound, status.HTTP_404_NOT_FOUND),
+    (Unauthorized, status.HTTP_401_UNAUTHORIZED),
+    (LimitReached, status.HTTP_403_FORBIDDEN),
+    (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS),
+    (Busy, status.HTTP_429_TOO_MANY_REQUESTS),
+    (Conflict, status.HTTP_409_CONFLICT),
+    (InvalidInput, status.HTTP_422_UNPROCESSABLE_CONTENT),
 ]
 
-for _exc_type, _code, _message in _ERRORS:
+for _exc_type, _status in _APP_ERRORS:
 
-    def _handler(request: Request, exc: Exception, code=_code, message=_message) -> JSONResponse:
-        if code >= 500:
-            logger.warning("%s on %s: %s", type(exc).__name__, request.url.path, exc)
-            _audit_error(request, exc, code)
-        return _error(code, message or str(exc))
+    def _app_error(request: Request, exc: Exception, code=_status) -> JSONResponse:
+        assert isinstance(exc, AppError)
+        return _error(code, exc.code, exc.params)
 
-    app.add_exception_handler(_exc_type, _handler)
+    app.add_exception_handler(_exc_type, _app_error)
+
+# Service errors: a fixed code each. Their text (provider errors, setting names) only goes
+# to the log and the audit trail, never to the browser (review S6).
+_SERVICE_ERRORS: list[tuple[type[Exception], int, ErrorCode]] = [
+    (ConfigError, status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.MISCONFIGURED),
+    (LLMRefusalError, status.HTTP_502_BAD_GATEWAY, ErrorCode.AI_DECLINED),
+    (LLMError, status.HTTP_502_BAD_GATEWAY, ErrorCode.AI_FAILED),
+]
+
+for _exc_type, _status, _code in _SERVICE_ERRORS:
+
+    def _service_error(request: Request, exc: Exception, http=_status, code=_code) -> JSONResponse:
+        logger.warning("%s on %s: %s", type(exc).__name__, request.url.path, exc)
+        _audit_error(request, exc, http)
+        return _error(http, code)
+
+    app.add_exception_handler(_exc_type, _service_error)
 
 
 @app.exception_handler(Exception)
 def _unexpected(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error on %s", request.url.path)
     _audit_error(request, exc, status.HTTP_500_INTERNAL_SERVER_ERROR)
-    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "Something went wrong on our side.")
+    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL)

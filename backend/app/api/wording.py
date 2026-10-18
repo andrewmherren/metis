@@ -4,7 +4,10 @@ All the sentences live here, at the edge, so another UI (or language) can phrase
 way from the same codes. The API sends both: the code to act on, the text to show.
 """
 
+from typing import Any
+
 from app.engine import LoadReading, LoadReason, RouteTag
+from app.errors import ErrorCode
 from app.learning import WhyCode
 
 ROUTE_TAGS: dict[RouteTag, str] = {
@@ -60,3 +63,69 @@ def load_reason(reading: LoadReading) -> str:
             hours, minutes = divmod(round(reading.today_minutes), 60)
             spent = f"{hours}h {minutes}m" if hours else f"{minutes} minutes"
             return f"You've studied about {spent} today"
+
+
+# Errors (review S6, A11). Nothing internal reaches this text: only the code and its params.
+_ERRORS: dict[ErrorCode, str] = {
+    ErrorCode.MAP_NOT_FOUND: "We couldn't find that map.",
+    ErrorCode.LESSON_NOT_FOUND: "We couldn't find that lesson.",
+    ErrorCode.ASSESSMENT_NOT_FOUND: "We couldn't find that assessment.",
+    ErrorCode.CONCEPT_NOT_FOUND: "That idea isn't on this map.",
+    ErrorCode.MAP_NOT_APPROVED: "Approve the concept map before starting lessons.",
+    ErrorCode.MAP_NOT_READY_TO_APPROVE: "Only a finished, unapproved map can be approved.",
+    ErrorCode.SESSION_FINISHED: "This session is already finished.",
+    ErrorCode.CHOOSE_WHAT_NEXT: "Choose More questions or Next lesson first.",
+    ErrorCode.NOT_CONFIDENT_YET: "Keep going until the tutor is confident, or move on anyway.",
+    ErrorCode.CHANGED_MEANWHILE: "This changed in the meantime. Reload to see the latest.",
+    ErrorCode.ASSESSMENT_FINISHED: "This assessment is already finished.",
+    ErrorCode.EMPTY_TEXT: "{field} can't be empty.",
+    ErrorCode.TEXT_TOO_LONG: "{field} can be at most {max_length} characters.",
+    ErrorCode.UNKNOWN_OPTION: "That isn't one of the choices for {field}.",
+    ErrorCode.LEARNER_NEEDED: "Something went wrong starting your map. Please try again.",
+    ErrorCode.MAP_LIMIT_ANONYMOUS: (
+        "You've made {limit:g} maps without an account. Create a free account to make more, "
+        "and to keep your progress on any device."
+    ),
+    ErrorCode.MAP_LIMIT_ACCOUNT: (
+        "You've reached the limit of {limit:g} maps. Delete one to make room."
+    ),
+    ErrorCode.SPEND_LIMIT_ANONYMOUS: (
+        "That's today's free tutoring without an account. Create a free account to keep "
+        "going, or come back tomorrow."
+    ),
+    ErrorCode.SPEND_LIMIT_ACCOUNT: (
+        "That's today's tutoring for your account. It resets at midnight (UTC)."
+    ),
+    ErrorCode.DAILY_BUDGET_REACHED: "The tutor is resting for the day. Please come back tomorrow.",
+    ErrorCode.BUSY: "Still working on your last request. One moment, then try again.",
+    ErrorCode.RATE_LIMITED: "That's a lot of requests at once. Please slow down a little.",
+    ErrorCode.SIGN_IN_FIRST: "Please sign in first.",
+    ErrorCode.SIGN_IN_EXPIRED: "Your sign-in has expired. Please sign in again.",
+    ErrorCode.NOTHING_TO_SAVE: "There's nothing to save settings for yet.",
+    ErrorCode.GENERATION_FAILED: "Something went wrong drawing the map. Please try again.",
+    ErrorCode.GENERATION_INTERRUPTED: "Drawing the map was interrupted. Please try again.",
+    ErrorCode.GENERATION_DECLINED: "The AI declined to draw a map for this topic.",
+    ErrorCode.AI_DECLINED: "The AI declined this request.",
+    ErrorCode.AI_FAILED: "The AI service failed. Please try again.",
+    ErrorCode.MISCONFIGURED: "The service isn't set up correctly yet. Please try again later.",
+    ErrorCode.INTERNAL: "Something went wrong on our side.",
+}
+
+
+def error(code: ErrorCode, params: dict[str, Any] | None = None) -> str:
+    """The sentence for an error code; never fails, whatever the params."""
+    template = _ERRORS.get(code, _ERRORS[ErrorCode.INTERNAL])
+    try:
+        return template.format(**(params or {}))
+    except (KeyError, ValueError, IndexError):
+        return template.split("{")[0].strip() or _ERRORS[ErrorCode.INTERNAL]
+
+
+def map_error(stored: str | None) -> str | None:
+    """Why a map couldn't be drawn. Maps from before codes stored raw text: not shown."""
+    if stored is None:
+        return None
+    try:
+        return error(ErrorCode(stored))
+    except ValueError:
+        return error(ErrorCode.GENERATION_FAILED)

@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app import audit
 from app.domain import Message
 from app.engine import place
+from app.errors import ErrorCode
 from app.learning.base import UseCase
 from app.learning.curricula import MAX_TEXT_LENGTH, clean
 from app.learning.errors import Conflict
@@ -61,7 +62,7 @@ class Assessments(UseCase):
         row = self._repo.assessment(assessment_id)
         self._map(row.curriculum_id)  # not theirs: "not found"
         if row.finished_at is not None:
-            raise Conflict("This assessment is already finished")
+            raise Conflict(ErrorCode.ASSESSMENT_FINISHED)
         return row
 
     def _assess(
@@ -76,7 +77,7 @@ class Assessments(UseCase):
         row = self._repo.assessment(row.id, for_update=True)
         if len(row.messages) != seen or row.finished_at is not None:
             self._session.rollback()
-            raise Conflict("This assessment changed in the meantime. Reload to see the latest.")
+            raise Conflict(ErrorCode.CHANGED_MEANWHILE)
         row.messages = [m.to_json() for m in [*conversation, Message("tutor", turn.reply)]]
         if turn.done:
             ctx.forget_learner()

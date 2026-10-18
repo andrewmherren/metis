@@ -23,6 +23,7 @@ from app.accounts.plans import UsagePolicy
 from app.accounts.security import SecurityKind, record_security
 from app.audit.context import current
 from app.domain import LearnerKind
+from app.errors import AppError, ErrorCode
 from app.llm.client import Effort, PartialCallback, StructuredLLM, T, Usage, UsageCallback
 from app.llm.pricing import cost
 from app.llm.research import Researcher, Source
@@ -31,8 +32,8 @@ from app.models import ModelUsageRow
 logger = logging.getLogger(__name__)
 
 
-class SpendLimitReached(Exception):
-    """No more model calls for this learner today, or for anyone (the message says which)."""
+class SpendLimitReached(AppError):
+    """No more model calls for this learner today, or for anyone (the code says which)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +71,7 @@ class UsageMeter:
                 return
             if limit.scope == "everyone":
                 self._log_kill_switch(session, today, everyone)
-        raise SpendLimitReached(limit.reason)
+        raise SpendLimitReached(limit.code or ErrorCode.SPEND_LIMIT_ACCOUNT)
 
     def record(self, payer: Payer, task: str, model: str, usage: Usage) -> None:
         """Write one call's usage. Never raises: metering mustn't break learning."""

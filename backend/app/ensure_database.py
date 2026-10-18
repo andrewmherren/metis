@@ -17,6 +17,8 @@ from app.config import get_settings
 def main() -> None:
     url = make_url(get_settings().database_url)
     name = url.database
+    if not name:
+        raise SystemExit("DATABASE_URL names no database")
     server = url.set(drivername="postgresql", database="postgres")
     conninfo = server.render_as_string(hide_password=False)
     with psycopg.connect(conninfo, autocommit=True) as connection:
