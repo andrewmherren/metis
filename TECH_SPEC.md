@@ -250,8 +250,27 @@ From dev notes #66 and #68 and Drew's answers.
 From dev notes #203, #212 and #218.
 - **Up next is a preview, not a decision.** The engine's `peek_after` runs the picker as if the learner had just left the lesson: the concept cleared, any focus on it ended, and the lesson counted toward verification. It changes nothing. The real pick still happens when the learner leaves, so a preview can't lock in a stale choice. The map rings the previewed idea, and hovering "Next lesson" points at it.
 - **Shortest path to your goal** (`lessons_to_goal`): the nearest goal-relevant concept (goal relevance ≥ 4) not yet covered, plus its uncovered prerequisites. This is the same definition of "goal" as the route tag.
+- **Recommended path to your goal** (`recommended_lessons_to_goal`): lessons to cover the essentials for the goal. These are goal-relevant concepts with importance ≥ 3 that aren't electives for this learner (personal priority ≥ 40, so assessment nudges can drop one), plus their uncovered prerequisites.
 - **The waiting question:** while the learner asks questions, an unanswered check question is set aside. In the UI it becomes a pill in the corner; in the tutor's prompt it moves after the conversation, with "don't answer it for them". The questions they ask then follow on from the tutor's last reply. Display order is derived from the stored messages, so nothing is reordered in the database.
 - **Theme:** Match my device / Light / Dark is a per-browser preference in `localStorage`, applied as `<html data-theme>`.
+
+### D26. The learning gauge and retrieval checks: **Decided** (2026-10-17)
+From dev note #253 and Drew's minimal spec. The gauge is advisory: it never stops the learner. It's expected to be replaced or offered in variants, so it sits behind the `LoadGauge` protocol, chosen with `LOAD_GAUGE` (`app/engine/load.py`).
+- **Research basis (no hard number exists):** working memory holds only a few new items at once, spaced study beats massed study, and sleep consolidates new learning. The gauge therefore watches signals rather than counting concepts.
+- **Default `SignalLoadGauge`:** the scope is across all maps, since there's one learner per install until accounts exist.
+  - *Primary signal:* errors on already-mastered ideas over the last 10 graded answers, above the learner's own baseline. It needs at least 3 such answers (trends, not single answers). The baseline is a 15% prior until 3 sessions exist.
+  - *Secondary signal:* time to start answering drifting slower, or becoming erratic, against the learner's baseline. It's judged only after 3 sessions, and alone it can reach yellow but never red.
+  - *Daily reserve:* active minutes against a 180-minute prior (`DAILY_STUDY_MINUTES`). Gaps count at most 5 minutes each. A pause of 6 hours or more (sleep) refills it, which avoids needing time zones.
+  - *Zones and actions:* load is the larger of session and daily load. Green is below 75, yellow from 75, red at 100. Red recommends a 10-minute break, or stopping for the day if the reserve is low.
+  - *Sessions* are split by 30-minute pauses.
+  - *Self-reported sleep and attention probes* are left out for now (Drew).
+- **Latency** is measured by the client: from the question appearing to the first keystroke, not counting time the page was hidden. Time to start reflects thinking; total time mostly reflects how much was written.
+- **Retrieval checks** (`Reason.RETRIEVAL`, the `RetrievalPolicy` protocol): a quick refresher on a passed concept, the one closest to its review, never the one just learned.
+  - They're woven in every 4 lessons (`RETRIEVE_EVERY_N_LESSONS`), which also feeds the primary signal. When the gauge leaves green, they come every 2 lessons as an attention reset.
+  - A miss brings the next review forward, but never undoes the pass: a tired miss isn't forgetting.
+- **Data:** `study_events`, one row per learner message, kept apart from the audit trail because it's product data with its own lifetime. Deleting a map deletes its rows.
+- **Validation:** each row stores the gauge reading at the time. `python -m app.learning.load_report` compares next-day and one-week check results for ideas learned in each zone. If green doesn't retain better, retune the gauge or replace it.
+- **Mastery exit:** already covered by D21. "Next lesson" unlocks at mastery, and passed concepts get spaced reviews.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

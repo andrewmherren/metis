@@ -34,7 +34,8 @@ Rules below are specific to this project and take precedence where they're more 
 ## Development rules (project-specific)
 
 - The "core logic" ARCHITECTURE_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
-- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch and verification policies (`app/engine/policies.py`).
+- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`).
+- Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
 - Host shell is Windows (PowerShell / Git Bash).
 
 ## Investigating odd behavior
