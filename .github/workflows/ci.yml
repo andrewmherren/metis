@@ -50,6 +50,14 @@ jobs:
              && uvx pip-audit --strict -r /tmp/req.txt"
           docker compose exec -T frontend npm audit --audit-level=high
 
+      - name: Terraform format and validity (no AWS access)
+        run: |
+          docker compose run --rm -T -w /work/terraform terraform fmt -check -recursive
+          for stack in bootstrap app; do
+            docker compose run --rm -T -w /work/terraform/$stack terraform init -backend=false -input=false
+            docker compose run --rm -T -w /work/terraform/$stack terraform validate
+          done
+
       - name: End-to-end tests (fake model, own database)
         run: docker compose --profile e2e run --rm e2e
 

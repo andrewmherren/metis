@@ -64,3 +64,11 @@ The same round answered the newest feedback. Drew was asked to re-check an idea 
 
 **Next:** set `ADMIN_EMAIL`, look around the dashboard, then the deployment checklist.
 
+**Leaving the laptop.** With the app usable end to end, Drew turned to putting it online for himself and a few friends, and named cost as the constraint. The obvious "proper" shape, containers on Fargate with a managed database behind a load balancer, costs around $50 a month before anyone logs in. Plain EC2 with Docker Compose costs a third of that but leaves the ECS setup for later. Drew wondered about Fargate with Postgres in a container, but Fargate has no lasting disk, so the database would sit on network storage, and a rolling deploy could briefly run two Postgres processes over the same files. The compromise was ECS on a single small server. It's real ECS from the first day: task definitions, immutable images, rollbacks. Postgres sits on its own disk with nightly snapshots, all for about $21 a month. Growing later means moving the database to RDS and the API to Fargate, with no change to the app.
+
+Most of the design went into closing the one server to everyone except CloudFront. The firewall admits only CloudFront's addresses. The proxy wants a secret header CloudFront adds, and gets its own certificate from Let's Encrypt, so even that hop is encrypted. Because the containers share the server's network, a firewall rule keeps everything but the ECS agent away from the server's credentials. And since every request now arrives from CloudFront, the per-address write limit reads the learner's real address from CloudFront's header, or everyone would have shared one.
+
+The other request was to run the deployed app without touching its configuration: paste a model key into the admin dashboard and go. Keys are stored encrypted under a key that lives outside the database, never shown again, and merged into the live settings like any other knob. Two small changes followed from the move: Cognito's tokens carry no email, so the backend now asks Cognito who the user is, and migrations run under a database lock, so two servers starting at once can't trip over each other.
+
+**Next:** the first real deployment, from the step-by-step guide.
+

@@ -1,0 +1,59 @@
+# The site's own hosted zone. The parent domain (in another account) delegates to it with
+# one NS record: the only manual DNS step (docs/DEPLOY.md). Everything else is created here.
+
+locals {
+  origin_domain = "origin.${var.domain}" # the server, behind CloudFront
+}
+
+resource "aws_route53_zone" "site" {
+  name = var.domain
+}
+
+# The site's certificate (CloudFront requires us-east-1).
+resource "aws_acm_certificate" "site" {
+  provider          = aws.us_east_1
+  domain_name       = var.domain
+  validation_method = "DNS"
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_route53_record" "site_validation" {
+  for_each = {
+    for o in aws_acm_certificate.site.domain_validation_options : o.domain_name => o
+  }
+  zone_id         = aws_route53_zone.site.zone_id
+  name            = each.value.resource_record_name
+  type            = each.value.resource_record_type
+  records         = [each.value.resource_record_value]
+  ttl             = 300
+  allow_overwrite = true
+}
+
+# Waits until the delegation is in place and the certificate is issued.
+resource "aws_acm_certificate_validation" "site" {
+  provider                = aws.us_east_1
+  certificate_arn         = aws_acm_certificate.site.arn
+  validation_record_fqdns = [for r in aws_route53_record.site_validation : r.fqdn]
+}
+
+resource "aws_route53_record" "site" {
+  for_each = toset(["A", "AAAA"])
+  zone_id  = aws_route53_zone.site.zone_id
+  name     = var.domain
+  type     = each.key
+  alias {
+    name                   = aws_cloudfront_distribution.site.domain_name
+    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+resource "aws_route53_record" "origin" {
+  zone_id = aws_route53_zone.site.zone_id
+  name    = local.origin_domain
+  type    = "A"
+  ttl     = 300
+  records = [aws_eip.server.public_ip]
+}

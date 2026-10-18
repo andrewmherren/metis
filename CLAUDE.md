@@ -21,7 +21,7 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 - **Frontend:** React (proposed: TypeScript + Vite)
 - **DB:** Postgres (proposed, from Stage 1)
 - **LLM:** all model calls go through the internal provider interface; Claude is the default. Never call an SDK directly from feature code.
-- **Hosting:** AWS via Terraform in `terraform/`. **Don't create this until Stage 2 (deployment).**
+- **Hosting:** AWS via Terraform in `terraform/` (ECS on one server behind CloudFront, TECH_SPEC D41); deploys with `deploy/deploy.sh`. How to run it: [docs/DEPLOY.md](docs/DEPLOY.md). Keep it current when the infrastructure changes.
 
 ## Shared style guides (required)
 
@@ -40,6 +40,7 @@ Rules below are specific to this project and take precedence where they're more 
   - backend: `ruff check .`, `pyright`, `pytest -q` (CI adds `--cov`: 85% floor)
   - frontend: `npx tsc --noEmit -p .`, `npx eslint .`, `npx vitest run`; after changing API schemas, `npm run gen:api`
   - UI flows: the e2e suite (`docker compose --profile e2e run --rm e2e`; its own fake-model stack, `e2e/README.md`)
+  - Terraform: `terraform fmt -check -recursive` and `terraform validate` (in the `terraform` compose service). Never run `apply`, `destroy` or anything else that changes AWS: Drew runs those.
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
 - How the code fits together, with checklists for common changes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Keep it current when the structure changes.
 - Setup, configuration and routine maintenance: [docs/SETUP.md](docs/SETUP.md). Keep it current when setup steps or settings change.

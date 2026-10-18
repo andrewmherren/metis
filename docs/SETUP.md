@@ -1,12 +1,12 @@
 # Setup and Maintenance
 
-How to run the app locally and keep it healthy. Everything runs in Docker; nothing is installed on the host except Docker and git.
+How to run the app locally and keep it healthy. Everything runs in Docker; nothing is installed on the host except Docker and git. Running it on AWS: [DEPLOY.md](DEPLOY.md).
 
 ## First-time setup
 
 1. Copy `env.example` to `.env` and fill in:
    - `APP_NAME`: the display name (shown in the app and on the sign-in pages).
-   - `ANTHROPIC_API_KEY`: your Claude API key.
+   - `ANTHROPIC_API_KEY`: your Claude API key (or add it later in the admin dashboard, under Model keys).
    - The rest have working defaults; each is explained in `env.example`.
 2. Start everything: `docker compose up -d --build`
 3. Open http://localhost:5173.
@@ -24,7 +24,8 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 - **Mailpit** (http://localhost:8025) catches every email the app sends locally: invites and verification links. Nothing leaves your machine. In production, set the `SMTP_*` settings to Amazon SES (see `env.example`).
 - **The dashboard** (`/admin`):
   - Feedback review, invites, usage and dev options.
-  - **Settings:** changes most limits and teaching knobs live. A setting changed there overrides `.env` until you reset it.
+  - **Settings:** changes most limits and teaching knobs live, including the model provider and models. A setting changed there overrides `.env` until you reset it.
+  - **Model keys:** an API key saved here replaces the one in `.env`. It's stored encrypted under `SECRETS_KEY` and never shown again; locally a fixed development key is used, so nothing needs setting.
 - **Invite only:** turn it on in the dashboard's Settings. Then invite people under Invites. They sign up with the invited email and confirm it.
 
 ## Accounts and Keycloak

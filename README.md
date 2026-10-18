@@ -7,4 +7,5 @@ An AI tutor that teaches any topic in prerequisite order. It maps the subject, p
 - **Stack:** FastAPI + SQLAlchemy + Postgres, React + TypeScript + Vite, Claude (behind a provider interface), Keycloak for sign-in locally. Everything runs in Docker.
 - **Run it:** see [docs/SETUP.md](docs/SETUP.md).
 - **How the code fits together:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Run it on AWS:** [docs/DEPLOY.md](docs/DEPLOY.md) (ECS on one server behind CloudFront, about $21/month).
 - **Design and decisions:** [TECH_SPEC.md](TECH_SPEC.md). **How it evolved:** [History/Timeline.md](History/Timeline.md).

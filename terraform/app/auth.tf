@@ -1,0 +1,101 @@
+# Sign-in (TECH_SPEC D27, D41): a Cognito user pool with its hosted sign-in pages, and a
+# public PKCE client for the web app. Sign-up is open; invite-only mode (D38) decides who may
+# use the app. Cognito verifies emails itself, which is what lets invites and ADMIN_EMAIL
+# trust them. Free up to 10,000 monthly users.
+
+resource "random_string" "cognito_domain" {
+  length  = 6
+  special = false
+  upper   = false
+}
+
+resource "aws_cognito_user_pool" "main" {
+  name                     = var.name
+  username_attributes      = ["email"]
+  auto_verified_attributes = ["email"]
+  deletion_protection      = "ACTIVE" # the accounts: delete by hand, deliberately
+  mfa_configuration        = "OPTIONAL"
+
+  software_token_mfa_configuration {
+    enabled = true
+  }
+
+  password_policy {
+    minimum_length                   = 10
+    require_lowercase                = false
+    require_uppercase                = false
+    require_numbers                  = false
+    require_symbols                  = false
+    temporary_password_validity_days = 7
+  }
+
+  account_recovery_setting {
+    recovery_mechanism {
+      name     = "verified_email"
+      priority = 1
+    }
+  }
+
+  user_attribute_update_settings {
+    attributes_require_verification_before_update = ["email"] # a changed email isn't proven
+  }
+
+  admin_create_user_config {
+    allow_admin_create_user_only = false
+  }
+
+  # Cognito's own sender: 50 emails a day, plenty for sign-up codes in the alpha. Switch to
+  # SES (email_sending_account = "DEVELOPER") when that's too few.
+  email_configuration {
+    email_sending_account = "COGNITO_DEFAULT"
+  }
+
+  verification_message_template {
+    default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = "Your ${var.app_name} code"
+    email_message        = "Your ${var.app_name} verification code is {####}."
+  }
+}
+
+resource "aws_cognito_user_pool_domain" "main" {
+  domain                = "${var.name}-${random_string.cognito_domain.result}"
+  user_pool_id          = aws_cognito_user_pool.main.id
+  managed_login_version = 1 # the classic hosted pages; no branding to set up
+}
+
+resource "aws_cognito_user_pool_client" "web" {
+  name                                 = "${var.name}-web"
+  user_pool_id                         = aws_cognito_user_pool.main.id
+  generate_secret                      = false # a browser can't keep one: PKCE instead
+  allowed_oauth_flows_user_pool_client = true
+  allowed_oauth_flows                  = ["code"]
+  allowed_oauth_scopes                 = ["openid", "email", "profile"]
+  supported_identity_providers         = ["COGNITO"]
+  callback_urls                        = ["${local.site_url}/auth/callback"]
+  logout_urls                          = [local.site_url]
+  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_SRP_AUTH"]
+  prevent_user_existence_errors        = "ENABLED"
+  enable_token_revocation              = true
+
+  # Short access tokens, like the local realm: a stolen one is soon useless.
+  access_token_validity  = 5
+  id_token_validity      = 5
+  refresh_token_validity = 30
+  token_validity_units {
+    access_token  = "minutes"
+    id_token      = "minutes"
+    refresh_token = "days"
+  }
+
+  # A used refresh token is replaced; a stolen one stops working once the learner refreshes.
+  refresh_token_rotation {
+    feature                    = "ENABLED"
+    retry_grace_period_seconds = 10
+  }
+}
+
+locals {
+  cognito_issuer      = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com/${aws_cognito_user_pool.main.id}"
+  cognito_issuer_host = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com"
+  cognito_url         = "https://${aws_cognito_user_pool_domain.main.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
+}

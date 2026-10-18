@@ -145,6 +145,28 @@ services:
     depends_on:
       - frontend-e2e
 
+  # Deploying to AWS (docs/DEPLOY.md, TECH_SPEC D41): Terraform and the AWS CLI, with your
+  # AWS profile from ~/.aws (sign in with `docker compose run --rm aws sso login`).
+  terraform:
+    profiles: ["deploy"]
+    image: hashicorp/terraform:1.14.3
+    working_dir: /work/terraform/app
+    environment:
+      AWS_PROFILE: ${AWS_PROFILE:-teacher}
+    volumes:
+      - .:/work
+      - ~/.aws:/root/.aws
+
+  aws:
+    profiles: ["deploy"]
+    image: amazon/aws-cli:2.31.0
+    working_dir: /work
+    environment:
+      AWS_PROFILE: ${AWS_PROFILE:-teacher}
+    volumes:
+      - .:/work
+      - ~/.aws:/root/.aws
+
 volumes:
   pgdata:
   keycloak:

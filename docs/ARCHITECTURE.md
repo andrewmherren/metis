@@ -35,7 +35,9 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `accounts/` | Sign-in (`IdentityProvider`), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
 | `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, feedback review (D38). |
-| `runtime.py` | Settings an admin can change while the app runs, over `.env`; what's built from them is rebuilt when they change. |
+| `runtime.py` | Settings an admin can change while the app runs, over `.env`, including model keys; what's built from them is rebuilt when they change. |
+| `vault.py` | Encrypts the secrets entered in the dashboard, under `SECRETS_KEY` (D42). |
+| `migrate.py` | Runs migrations under a Postgres advisory lock; the production image runs it on start (D41). |
 | `api/` | Routes, request and response schemas, learner-facing wording for codes, dependency wiring, load limits. |
 
 **Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, the learning gauge, priority, sign-in provider, usage policy, payments, the job queue.
@@ -107,6 +109,10 @@ Things worth knowing from that trace:
 **Add a migration**
 1. Change `models.py`.
 2. `docker compose exec backend alembic revision --autogenerate -m "what changed"`, review the file, then `alembic upgrade head` (the dev server also runs it on start).
+
+## Deployment
+
+`terraform/bootstrap` holds Terraform's state bucket; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app. How it fits together and how to run it: [DEPLOY.md](DEPLOY.md) (D41).
 
 ## Glossary
 

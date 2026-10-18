@@ -41,3 +41,7 @@ Thumbs.db
 # Playwright output
 e2e/test-results/
 e2e/playwright-report/
+
+# Terraform plans (deploy/deploy.sh)
+*.tfplan
+terraform/app/backend.hcl
