@@ -17,6 +17,12 @@ interface GraphLink {
 }
 
 const MAX_HIGHLIGHT_ZOOM = 2.5;
+const FOCUS_ZOOM = 1.6; // "Follow my place": close enough to read the labels
+const LABEL_CHARS = 26;
+const READABLE_SCALE = 0.6; // below this, only key labels are drawn (the rest are a blur)
+
+/** How the map frames itself (feedback #8): everything, or the learner's place in it. */
+export type MapView = "fit" | "focus";
 
 // How essential a concept is to the subject (TECH_SPEC D24); like required vs elective courses.
 const IMPORTANCE_LABELS: Record<number, string> = {
@@ -36,6 +42,7 @@ interface Props {
   // its branch stays bright, everything else dims, and the view zooms to the branch.
   highlightKey?: string | null;
   nextKey?: string | null; // where "Next lesson" leads: a dashed ring (TECH_SPEC D25)
+  view?: MapView;
 }
 
 /**
@@ -50,6 +57,7 @@ export default function ConceptGraph({
   height,
   highlightKey,
   nextKey,
+  view = "fit",
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -79,7 +87,17 @@ export default function ConceptGraph({
         existing.concept = concept;
         return existing;
       }
-      const node: NodeObject<GraphNode> = { id: concept.key, concept };
+      // Start a new concept beside what it builds on, so it glides in instead of flying
+      // across the map and setting everything bouncing (feedback #11).
+      const parent = concept.prerequisites.map((p) => nodeCache.get(p)).find((p) => p?.x);
+      const node: NodeObject<GraphNode> = parent
+        ? {
+            id: concept.key,
+            concept,
+            x: (parent.x ?? 0) + spread(concept.key),
+            y: (parent.y ?? 0) - 60,
+          }
+        : { id: concept.key, concept };
       nodeCache.set(concept.key, node);
       return node;
     });
@@ -93,9 +111,13 @@ export default function ConceptGraph({
   useEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
-    graph.d3Force("charge")?.strength(-220);
+    graph.d3Force("charge")?.strength(-200);
     graph.d3Force("link")?.distance(60);
-    graph.d3Force("collide", forceCollide(48));
+    // Room for each label, not just its dot, so neighbors' titles don't overlap.
+    graph.d3Force(
+      "collide",
+      forceCollide<NodeObject<GraphNode>>((node) => labelWidth(node.concept.title) / 2 + 6),
+    );
     graph.d3ReheatSimulation();
   }, []);
 
@@ -112,7 +134,15 @@ export default function ConceptGraph({
     const graph = graphRef.current;
     if (!graph) return;
     if (!highlighted || !highlightKey) {
-      const timer = setTimeout(() => graph.zoomToFit(400, 70 /* room for labels */), 600);
+      const timer = setTimeout(() => {
+        const current = currentKey ? nodeCache.get(currentKey) : undefined;
+        if (view === "focus" && current?.x !== undefined && current.y !== undefined) {
+          graph.centerAt(current.x, current.y, 500);
+          graph.zoom(FOCUS_ZOOM, 500);
+        } else {
+          graph.zoomToFit(400, 70 /* room for labels */);
+        }
+      }, 600);
       return () => clearTimeout(timer);
     }
     const target = concepts.find((c) => c.key === highlightKey);
@@ -127,7 +157,17 @@ export default function ConceptGraph({
     );
     graph.centerAt((box.x[0] + box.x[1]) / 2, (box.y[0] + box.y[1]) / 2, 400);
     graph.zoom(zoom, 400);
-  }, [concepts, concepts.length, width, graphHeight, highlighted, highlightKey]);
+  }, [
+    concepts,
+    concepts.length,
+    width,
+    graphHeight,
+    highlighted,
+    highlightKey,
+    view,
+    currentKey,
+    nodeCache,
+  ]);
 
   return (
     <div className={`graph ${height === undefined ? "fill" : ""}`} ref={containerRef}>
@@ -141,10 +181,13 @@ export default function ConceptGraph({
         dagLevelDistance={70}
         onDagError={() => undefined}
         cooldownTicks={150}
+        // Settle quickly and damp the motion: the map grows while concepts stream in, and
+        // each arrival reheats the layout (feedback #11).
+        d3AlphaDecay={0.05}
         // Keep redrawing: colors come from CSS variables at draw time, so a theme switch
         // shows at once, and the current idea's pulse animates (TECH_SPEC D25).
         autoPauseRedraw={false}
-        d3VelocityDecay={0.3}
+        d3VelocityDecay={0.5}
         linkColor={() => cssVar("--edge")}
         linkDirectionalArrowLength={4}
         linkDirectionalArrowRelPos={1}
@@ -194,12 +237,23 @@ export default function ConceptGraph({
           ctx.strokeStyle = node.id === currentKey ? cssVar("--accent") : cssVar("--edge");
           ctx.stroke();
 
-          const fontSize = Math.max(11 / scale, 3);
-          ctx.font = `${fontSize}px system-ui, sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-          ctx.fillStyle = cssVar("--text");
-          ctx.fillText(truncate(node.concept.title, 28), x, y + radius + 2);
+          // Zoomed far out, labels are an unreadable blur: show only the ones that matter.
+          const key = node.id === currentKey || node.id === nextKey || node.id === highlightKey;
+          if (scale >= READABLE_SCALE || key) {
+            const fontSize = Math.max(11 / scale, 3);
+            ctx.font = `${fontSize}px system-ui, sans-serif`;
+            ctx.textAlign = "center";
+            ctx.fillStyle = cssVar("--text");
+            // Neighbors in a row alternate above and below, so long titles don't collide.
+            const above = stagger(String(node.id));
+            ctx.textBaseline = above ? "bottom" : "top";
+            const offset = radius + 2;
+            ctx.fillText(
+              truncate(node.concept.title, LABEL_CHARS),
+              x,
+              above ? y - offset : y + offset,
+            );
+          }
           ctx.globalAlpha = 1;
         }}
         nodePointerAreaPaint={(node, color, ctx) => {
@@ -244,6 +298,27 @@ function drawPulse(ctx: CanvasRenderingContext2D, x: number, y: number, radius: 
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
+}
+
+/** Roughly how wide a label is at scale 1 (11px system-ui), for collision spacing. */
+function labelWidth(title: string): number {
+  return Math.min(title.length, LABEL_CHARS) * 5.6;
+}
+
+function hash(id: string): number {
+  let value = 0;
+  for (const ch of id) value = (value * 31 + ch.charCodeAt(0)) | 0;
+  return value;
+}
+
+/** A stable half of the nodes put their label above (by id), the rest below. */
+function stagger(id: string): boolean {
+  return (hash(id) & 1) === 1;
+}
+
+/** A small, stable sideways offset (-20..20), so siblings don't start on top of each other. */
+function spread(id: string): number {
+  return (Math.abs(hash(id)) % 41) - 20;
 }
 
 function truncate(text: string, length: number): string {

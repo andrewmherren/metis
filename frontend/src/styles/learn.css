@@ -37,7 +37,7 @@
   flex-direction: column;
   min-height: 0;
   margin: 0;
-  overflow-y: auto; /* short windows: scroll the info under the map, don't crush the map */
+  overflow: hidden; /* never scrolls: the map shrinks to leave room for what's under it */
 }
 
 .learn-main {
@@ -159,7 +159,7 @@
 /* --- full-height panels in the learn view --- */
 
 .graph.fill {
-  flex: 1 0 auto;
+  flex: 1 1 0; /* takes what the facts below leave */
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -167,7 +167,7 @@
 
 .graph.fill .graph-canvas {
   flex: 1;
-  min-height: 240px; /* the map stays usable; the panel scrolls on short windows */
+  min-height: 120px;
 }
 
 .learn-main > .lesson .chat {
@@ -214,18 +214,35 @@
 
 /* --- under the map: up next, path to goal (TECH_SPEC D25) --- */
 
-.map-info {
+/* Under the map: each fact on its own labeled row (TECH_SPEC D37). */
+.map-facts {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
 }
 
-.map-info p {
-  margin: 0;
+.map-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--border);
 }
 
-.map-info .pointable {
+.map-fact-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.map-fact.pointable {
   cursor: default;
+}
+
+.map-hint {
+  margin: 0.55rem 0 0;
 }
 
 .next-ring {

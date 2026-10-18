@@ -1,6 +1,6 @@
 import type { Concept, Curriculum } from "../../api";
 import { lessons, mapName } from "../../lib/wording";
-import ConceptGraph from "../ConceptGraph";
+import ConceptGraph, { type MapView } from "../ConceptGraph";
 import LoadGauge from "../LoadGauge";
 import SettingsFlyout from "../SettingsFlyout";
 
@@ -18,6 +18,7 @@ interface Props {
   onPointAt: (key: string | null) => void;
   onSelect: (concept: Concept) => void;
   gaugeRefreshKey: number;
+  mapView?: MapView;
 }
 
 /** The map side of the learn view: the graph, what's next, the learning gauge. */
@@ -35,6 +36,7 @@ export default function MapPanel({
   onPointAt,
   onSelect,
   gaugeRefreshKey,
+  mapView,
 }: Props) {
   return (
     <section className="card map-panel">
@@ -66,30 +68,41 @@ export default function MapPanel({
         onSelect={onSelect}
         highlightKey={highlightKey}
         nextKey={nextKey}
+        view={mapView}
       />
-      <div className="map-info small">
+      {/* Separate labeled rows, so they don't run together (Drew's ToDo, TECH_SPEC D37). */}
+      <div className="map-facts small">
         {nextHint && (
-          <p
-            className={nextKey ? "pointable" : undefined}
+          <div
+            className={`map-fact ${nextKey ? "pointable" : ""}`}
             onMouseEnter={() => onPointAt(nextKey)}
             onMouseLeave={() => onPointAt(null)}
           >
-            <span className="next-ring" aria-hidden /> <strong>Up next:</strong> {nextHint}
-          </p>
+            <span className="map-fact-label">
+              <span className="next-ring" aria-hidden /> Up next
+            </span>
+            <span>{nextHint}</span>
+          </div>
         )}
-        {curriculum.lessons_to_goal !== null && (
-          <p title="The fewest lessons until you learn an idea that serves what you asked about.">
-            <strong>Shortest path to your goal:</strong> {lessons(curriculum.lessons_to_goal)}
-          </p>
+        {(curriculum.lessons_to_goal !== null || curriculum.recommended_to_goal !== null) && (
+          <div className="map-fact">
+            <span className="map-fact-label">Path to your goal</span>
+            {curriculum.lessons_to_goal !== null && (
+              <span title="The fewest lessons until you learn an idea that serves what you asked about.">
+                Shortest: {lessons(curriculum.lessons_to_goal)}
+              </span>
+            )}
+            {curriculum.recommended_to_goal !== null && (
+              <span title="Lessons to cover every important idea that serves what you asked about, plus what they build on.">
+                Recommended: {lessons(curriculum.recommended_to_goal)}
+              </span>
+            )}
+          </div>
         )}
-        {curriculum.recommended_to_goal !== null && (
-          <p title="Lessons to cover every important idea that serves what you asked about, plus what they build on.">
-            <strong>Recommended path to your goal:</strong>{" "}
-            {lessons(curriculum.recommended_to_goal)}
-          </p>
-        )}
-        <LoadGauge refreshKey={gaugeRefreshKey} />
-        <p className="muted">
+        <div className="map-fact">
+          <LoadGauge refreshKey={gaugeRefreshKey} />
+        </div>
+        <p className="muted map-hint">
           Click any idea to learn it or start there, or to look back at one you know.
         </p>
       </div>
