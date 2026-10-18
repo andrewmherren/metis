@@ -16,6 +16,7 @@ from app.engine import (
 )
 from app.llm import LLMError, StructuredLLM
 from app.llm.profiles import Task, TaskModels
+from app.llm.research import NoResearch, Researcher, Source
 from app.tutor import prompts
 from app.tutor.conversation import SessionEvidence, Turn
 from app.tutor.resources import LessonResources, LinkSource, ResourceSuggestions, link_strategy
@@ -34,6 +35,7 @@ from app.tutor.schemas import (
 )
 
 MIN_CONCEPTS = 5
+MAX_SOURCES = 6  # per search: enough to cite, few enough to read
 
 ConceptCallback = Callable[[Concept], None]
 RestartCallback = Callable[[str], None]
@@ -45,11 +47,38 @@ class Tutor:
         llm: StructuredLLM,
         models: TaskModels,  # which model and effort each task gets: the learner's profile
         *,
+        researcher: Researcher | None = None,  # web search for citations; None: no citations
         graph_attempts: int = 2,
     ) -> None:
         self._llm = llm
         self._models = models
+        self._researcher = researcher or NoResearch()
         self._graph_attempts = graph_attempts
+
+    @property
+    def cites(self) -> bool:
+        """Whether lessons find and cite sources (TECH_SPEC D33)."""
+        return not isinstance(self._researcher, NoResearch)
+
+    def find_lesson_sources(
+        self, graph: ConceptGraph, concept_id: str, topic: str, complexity: Complexity
+    ) -> list[Source]:
+        """Search the web for what a lesson on this concept should be written from."""
+        return self._research(prompts.lesson_research_prompt(topic, graph[concept_id], complexity))
+
+    def find_answer_sources(
+        self, graph: ConceptGraph, concept_id: str, question: str, query: str
+    ) -> list[Source]:
+        """Search the web for facts a learner's question needs."""
+        return self._research(prompts.question_research_prompt(graph[concept_id], question, query))
+
+    def _research(self, prompt: str) -> list[Source]:
+        if not self.cites:
+            return []
+        model, _effort = self._models(Task.RESEARCH)
+        return self._researcher.research(
+            system=prompts.RESEARCH_SYSTEM, prompt=prompt, model=model
+        )[:MAX_SOURCES]
 
     @property
     def profile(self) -> str:
@@ -103,6 +132,7 @@ class Tutor:
         parked_questions: Iterable[str] = (),
         gaps: Iterable[str] = (),
         complexity: Complexity = Complexity.EASY,
+        sources: Sequence[Source] = (),
     ) -> Lesson:
         """Write a lesson that builds only on what the learner knows.
 
@@ -124,6 +154,7 @@ class Tutor:
                 parked_questions,
                 gap_concepts,
                 complexity,
+                sources,
             ),
             output_type=Lesson,
         )
@@ -189,8 +220,13 @@ class Tutor:
         explanation: str | None = None,
         history: Sequence[Turn] = (),
         complexity: Complexity = Complexity.EASY,
+        sources: Sequence[Source] = (),
+        may_search: bool = False,
     ) -> Discussion:
-        """Answer a question the learner asks during a lesson, keeping them on track."""
+        """Answer a question the learner asks during a lesson, keeping them on track.
+
+        With `may_search`, the reply may ask for a web search (search_query) when the
+        lesson's sources don't cover the question; the caller searches and asks again."""
         known_ids = set(known)
         reply = self._generate(
             Task.DISCUSSION,
@@ -202,6 +238,8 @@ class Tutor:
                 graph,
                 history,
                 question,
+                sources,
+                may_search and self.cites,
             ),
             output_type=Discussion,
         )
@@ -209,6 +247,8 @@ class Tutor:
             raise LLMError("Tutor returned an empty answer")
         if reply.about_concept_id not in graph:  # tolerate a bad id: treat as on-topic
             reply = reply.model_copy(update={"about_concept_id": concept_id})
+        if not (may_search and self.cites):
+            reply = reply.model_copy(update={"search_query": ""})
         return reply
 
     def assess(

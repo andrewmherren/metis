@@ -171,6 +171,12 @@ class UpNextOut(Out):
         )
 
 
+class SourceOut(Out):
+    number: int  # cited in the text as [number]
+    url: str
+    title: str
+
+
 class LessonOut(Out):
     """A learning session: for new/continue an ongoing lesson with check rounds and Q&A;
     for the quick checks (review, verify, probe, retrieval) a single round."""
@@ -183,6 +189,7 @@ class LessonOut(Out):
     example: str | None
     new_terms: list[str]
     gaps: list[str]  # uncovered prerequisites the lesson bridges
+    sources: list[SourceOut]  # cited as [n] in the explanation, example and replies (D33)
     messages: list[Message]
     finished: bool
     question_open: bool  # a check question waits; if not, "More questions" or "Next lesson"
@@ -203,6 +210,7 @@ class LessonOut(Out):
             example=view.example,
             new_terms=view.new_terms,
             gaps=view.gaps,
+            sources=[SourceOut(number=s.number, url=s.url, title=s.title) for s in view.sources],
             messages=[Message.of(m) for m in view.messages],
             finished=view.finished,
             question_open=view.question_open,

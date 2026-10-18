@@ -21,8 +21,9 @@ from app.learning.path import Path, set_focus
 from app.learning.presenters import status
 from app.learning.repository import messages
 from app.learning.views import NextResult, ReplyResult
+from app.llm.research import Source
 from app.models import LessonRow, ParkedQuestionRow, StudyEventRow
-from app.tutor import Turn
+from app.tutor import Turn, citations
 from app.tutor.resources import LessonResources
 
 
@@ -44,6 +45,7 @@ class _Read:
     question_open: bool  # a check question is waiting for an answer
     complexity: Complexity  # how lessons on this map are pitched (D28)
     reading: LoadReading  # the gauge before this message, for validation (D26)
+    sources: list[Source]  # what the lesson cites so far (D33)
 
 
 class Lessons(UseCase):
@@ -236,16 +238,34 @@ class Lessons(UseCase):
         # The whole lesson conversation: the learner's check answers show what they already
         # understand, which the answer should build on (dev note #94).
         history = [Turn(m.role, m.text, m.mode) for m in read.messages]
-        cleared = learner.cleared()
+        cleared, existing = learner.cleared(), read.sources
         self._end_read()
-        reply = self._tutor.discuss(
-            graph, key, question, cleared, read.explanation, history, read.complexity
-        )
+
+        def discuss(sources: list[Source], may_search: bool):
+            return self._tutor.discuss(
+                graph,
+                key,
+                question,
+                cleared,
+                read.explanation,
+                history,
+                read.complexity,
+                sources=sources,
+                may_search=may_search,
+            )
+
+        reply, found = discuss(existing, may_search=True), []
+        if reply.search_query:  # the lesson's sources don't cover it: look it up (D33)
+            found = citations.unseen(
+                existing, self._tutor.find_answer_sources(graph, key, question, reply.search_query)
+            )
+            if found:
+                reply = discuss([*existing, *found], may_search=False)
+        [answer], sources = citations.cite([reply.answer], existing, found)
 
         lesson = self._lock(read)
-        self._append(
-            lesson, Message("learner", question, "ask"), Message("tutor", reply.answer, "ask")
-        )
+        self._append(lesson, Message("learner", question, "ask"), Message("tutor", answer, "ask"))
+        lesson.sources = [source.to_json() for source in sources]
         about = reply.about_concept_id
         parked = about != key and learner.standing(about) is not Standing.PASSED
         if parked:  # it'll come up properly in that concept's lesson
@@ -254,7 +274,7 @@ class Lessons(UseCase):
                     curriculum_id=read.ctx.id,
                     concept_key=about,
                     question=question,
-                    short_answer=reply.answer,
+                    short_answer=answer,
                     asked_at=self._clock(),
                 )
             )
@@ -264,7 +284,7 @@ class Lessons(UseCase):
             audit.Kind.ACTION,
             f"Asked a question during {key} (about {about})",
             data={"concept": key, "about": about, "parked": parked},
-            sensitive={"question": question, "answer": reply.answer},
+            sensitive={"question": question, "answer": answer},
         )
         return self._result(read.ctx, lesson, round_done=False)
 
@@ -289,6 +309,7 @@ class Lessons(UseCase):
             question_open=lesson.question_open,
             complexity=Complexity(ctx.curriculum.complexity),
             reading=self._gauge.reading(),
+            sources=[Source.from_json(s) for s in lesson.sources],
         )
 
     def _lock(self, read: _Read) -> LessonRow:

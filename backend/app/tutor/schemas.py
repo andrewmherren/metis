@@ -68,6 +68,10 @@ class Discussion(BaseModel):
     about_concept_id: str = Field(
         description="id of the curriculum concept the question is mainly about"
     )
+    search_query: str = Field(
+        description="A short web search query if a good answer needs facts the sources "
+        "given don't cover; otherwise empty"
+    )
 
 
 class PriorityNudge(BaseModel):

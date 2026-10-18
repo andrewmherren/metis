@@ -47,3 +47,14 @@ test("asking a question tucks the tutor's question aside until the learner answe
 
   await deleteMap(page, id);
 });
+
+// Lessons cite the sources they were written from (TECH_SPEC D33; the fake "searches").
+test("a lesson cites its sources inline and lists them", async ({ page }) => {
+  const id = await startMap(page, "e2e: how rainbows form");
+
+  await expect(page.locator(".explanation sup.cite a")).toHaveText("1");
+  await page.getByRole("button", { name: /Sources \(1\)/ }).click();
+  await expect(page.getByRole("dialog", { name: "Sources" }).getByRole("link")).toHaveCount(1);
+
+  await deleteMap(page, id);
+});

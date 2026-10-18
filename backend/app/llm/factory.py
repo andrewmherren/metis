@@ -6,9 +6,11 @@ config.py, and add a branch here.
 
 from app.config import ConfigError, Settings
 from app.llm.anthropic_client import AnthropicLLM
+from app.llm.anthropic_research import AnthropicResearcher
 from app.llm.client import StructuredLLM
 from app.llm.openai_client import OpenAICompatibleLLM
 from app.llm.profiles import TierModels
+from app.llm.research import NoResearch, Researcher
 
 # Providers with obvious default models (smart, fast). Others (OpenAI, Ollama) must name one
 # explicitly, since the right choice depends on the account or on which models were pulled.
@@ -35,6 +37,15 @@ def build_llm(settings: Settings) -> StructuredLLM:
             )
         case "fake":
             raise ConfigError("The fake provider is built by app.tutor.factory.build_tutors")
+
+
+def build_researcher(settings: Settings) -> Researcher:
+    """Web search for citations (TECH_SPEC D33): Claude's tool, or none."""
+    if settings.citations and settings.llm_provider == "anthropic":
+        return AnthropicResearcher(
+            api_key=_require(settings.anthropic_api_key, "ANTHROPIC_API_KEY")
+        )
+    return NoResearch()  # off, or a provider without web search (yet)
 
 
 def tier_models(settings: Settings) -> TierModels:

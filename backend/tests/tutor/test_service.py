@@ -229,7 +229,7 @@ def test_gaps_are_bridged_in_the_lesson_not_forbidden(graph):
 def test_discuss_answers_in_the_context_of_the_lesson(graph):
     from app.tutor import Discussion
 
-    reply = Discussion(answer="Options come later.", about_concept_id="options")
+    reply = Discussion(answer="Options come later.", about_concept_id="options", search_query="")
     llm = FakeLLM([reply])
     result = make_tutor(llm).discuss(
         graph, "markets", "What's an option?", {"shares"}, "Markets are where shares trade."
@@ -245,7 +245,7 @@ def test_discuss_answers_in_the_context_of_the_lesson(graph):
 def test_discuss_treats_an_unknown_concept_id_as_on_topic(graph):
     from app.tutor import Discussion
 
-    llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="nonsense")])
+    llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="nonsense", search_query="")])
     result = make_tutor(llm).discuss(graph, "markets", "Why?", set())
     assert result.about_concept_id == "markets"
 
@@ -278,7 +278,7 @@ def test_assess_keeps_only_real_concepts_and_must_place_when_out_of_questions(gr
 def test_discuss_sees_the_learners_check_answers_not_just_their_questions(graph):
     from app.tutor import Discussion
 
-    llm = FakeLLM([Discussion(answer="Right.", about_concept_id="markets")])
+    llm = FakeLLM([Discussion(answer="Right.", about_concept_id="markets", search_query="")])
     history = [
         Turn("tutor", "What is a market?", "answer"),
         Turn("learner", "Where buyers meet sellers", "answer"),
@@ -331,7 +331,7 @@ def test_assess_clamps_nudges_and_drops_unknown_concepts(graph):
 def test_discuss_sets_aside_the_check_question_the_learner_hasnt_answered(graph):
     from app.tutor import Discussion
 
-    llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="markets")])
+    llm = FakeLLM([Discussion(answer="Sure.", about_concept_id="markets", search_query="")])
     history = [
         Turn("tutor", "What is a market?", "answer"),
         Turn("learner", "Where buyers meet sellers", "answer"),

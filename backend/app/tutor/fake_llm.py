@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from app.llm import Effort
 from app.llm.client import PartialCallback, T
+from app.llm.research import Source
 from app.llm.streaming import consume_json_stream
 from app.tutor.resources import ResourceSuggestions, SuggestedLink
 from app.tutor.schemas import (
@@ -36,6 +37,7 @@ from app.tutor.schemas import (
     Reassessment,
 )
 
+_SOURCE_NUMBER = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
 _LEARNER_INPUT = re.compile(r"<learner_input>\n(.*?)\n</learner_input>", re.DOTALL)
 _CONCEPT_TO_TEACH = re.compile(r"Teach this concept:\n- (.+?):")
 _CONCEPT_CHECKED = re.compile(
@@ -119,8 +121,16 @@ class FakeTutorLLM:
             question = inputs[-1] if inputs else ""
             # Mentioning "later" makes the fake treat the question as about the last concept.
             about = _CATALOG_ID.findall(prompt)[-1] if "later" in question else current.group(1)
+            # "look it up" asks for a search; once sources are given, the answer cites the last.
+            wants_search = "look it up" in question and "query in search_query" in prompt
+            cited = _SOURCE_NUMBER.findall(prompt)
+            answer = f"(Fake answer) About {about}: good question."
+            if cited and "look it up" in question:
+                answer += f" A sourced fact [{cited[-1]}]."
             return Discussion(
-                answer=f"(Fake answer) About {about}: good question.", about_concept_id=about
+                answer=answer,
+                about_concept_id=about,
+                search_query="fake search" if wants_search else "",
             )
         if output_type is QuestionRouting:
             return QuestionRouting(
@@ -187,6 +197,8 @@ def _lesson(prompt: str, parked_questions: list[str]) -> Lesson:
     )
     if parked_questions:
         explanation += " Earlier you asked: " + "; ".join(parked_questions)
+    if "Sources from a web search" in prompt:
+        explanation += " A fact from the first source [1]. A marker to nowhere [99]."
     return Lesson(
         explanation=explanation,
         example=f"(Fake example) An everyday example of {title}.",
@@ -249,3 +261,18 @@ def _assessment(prompt: str, answers: list[str]) -> AssessmentTurn:
         if keen
         else [],
     )
+
+
+class FakeResearcher:
+    """Canned "web search" (TECH_SPEC D33): two made-up pages on example.org per search."""
+
+    def research(self, *, system: str, prompt: str, model: str) -> list[Source]:
+        slug = re.sub(r"[^a-z0-9]+", "-", prompt.splitlines()[-1].lower()).strip("-")[:40]
+        return [
+            Source(
+                url=f"https://example.org/{slug}/{n}",
+                title=f"(Fake source {n}) {slug.replace('-', ' ')}",
+                excerpts=(f"A passage quoted from fake source {n}.",),
+            )
+            for n in (1, 2)
+        ]

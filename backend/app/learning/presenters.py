@@ -17,6 +17,7 @@ from app.engine import (
 from app.learning.repository import messages
 from app.learning.views import (
     AssessmentView,
+    CitedSource,
     ConceptView,
     CurriculumSummaryView,
     CurriculumView,
@@ -144,6 +145,10 @@ def session_view(
         example=lesson.example,
         new_terms=list(lesson.new_terms),
         gaps=list(lesson.gaps),
+        sources=[
+            CitedSource(n, source["url"], source["title"])
+            for n, source in enumerate(lesson.sources, 1)
+        ],
         messages=messages(lesson.messages),
         finished=lesson.finished_at is not None,
         question_open=lesson.finished_at is None and lesson.question_open,

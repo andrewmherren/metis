@@ -688,6 +688,8 @@ export interface components {
             new_terms: string[];
             /** Gaps */
             gaps: string[];
+            /** Sources */
+            sources: components["schemas"]["SourceOut"][];
             /** Messages */
             messages: components["schemas"]["Message"][];
             /** Finished */
@@ -901,6 +903,15 @@ export interface components {
             /** Resource Links */
             resource_links?: ("search" | "model") | null;
             complexity?: components["schemas"]["Complexity"] | null;
+        };
+        /** SourceOut */
+        SourceOut: {
+            /** Number */
+            number: number;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
         };
         /**
          * UpNextOut

@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 
 import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
 import { arrange } from "../lib/conversation";
+import { CitedText } from "./Citations";
 
 interface LessonControls {
   onAdvance: () => void;
@@ -92,9 +93,11 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
       <div className="chat-log" ref={logRef} aria-live="polite">
         {intro && <div className="chat-intro">{intro}</div>}
         {shown.map((m, i) => (
-          <Bubble key={i} message={m} />
+          <Bubble key={i} message={m} sources={lesson.sources} />
         ))}
-        {waiting && mode === "answer" && <Bubble message={waiting} className="returning" />}
+        {waiting && mode === "answer" && (
+          <Bubble message={waiting} sources={lesson.sources} className="returning" />
+        )}
         {busy && <p className="bubble tutor typing">…</p>}
         {choosing && controls && !busy && (
           <div className="next-choice">
@@ -205,13 +208,21 @@ function useAnswerLatency(questionKey: string | null, active: boolean) {
   };
 }
 
-function Bubble({ message: m, className = "" }: { message: Message; className?: string }) {
+function Bubble({
+  message: m,
+  sources,
+  className = "",
+}: {
+  message: Message;
+  sources: Lesson["sources"];
+  className?: string;
+}) {
   return (
     <p className={`bubble ${m.role} ${m.mode} ${className}`}>
       {m.mode === "ask" && (
         <span className="bubble-tag">{m.role === "learner" ? "Your question" : "Tutor"}</span>
       )}
-      {m.text}
+      {m.role === "tutor" ? <CitedText text={m.text} sources={sources} /> : m.text}
     </p>
   );
 }

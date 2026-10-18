@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     fast_model: str | None = None  # provider default if unset, else smart_model
     model_profile: str = "mixed"  # the profile everyone gets
     model_profile_trial: str = ""  # e.g. "fast:10": 10% of learners get "fast"
+    # Lessons cite real sources found by web search (TECH_SPEC D33). Off: no searches and no
+    # citations. Needs a provider with web search (anthropic); others just don't cite.
+    citations: bool = True
 
     anthropic_api_key: SecretStr | None = None
 

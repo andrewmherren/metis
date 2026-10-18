@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { setDevContext } from "../devContext";
 import AskQuestion from "./AskQuestion";
+import { CitedText, SourcesButton } from "./Citations";
 import AssessmentPanel from "./AssessmentPanel";
 import ConceptGraph from "./ConceptGraph";
 import LessonChat from "./LessonChat";
@@ -335,6 +336,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                 <h1>{titles.get(revisitPhase.lesson.concept_key)}</h1>
               </div>
               <div className="actions">
+                <SourcesButton sources={revisitPhase.lesson.sources} />
                 <button
                   className="secondary"
                   onClick={() => {
@@ -391,13 +393,16 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                   </p>
                 )}
               </div>
-              {!lessonPhase.lesson.is_quick_check && (
-                <ResourcesButton
-                  key={`${lessonPhase.lesson.id}:${curriculum.resource_links}`}
-                  lessonId={lessonPhase.lesson.id}
-                  source={curriculum.resource_links}
-                />
-              )}
+              <div className="actions">
+                <SourcesButton sources={lessonPhase.lesson.sources} />
+                {!lessonPhase.lesson.is_quick_check && (
+                  <ResourcesButton
+                    key={`${lessonPhase.lesson.id}:${curriculum.resource_links}`}
+                    lessonId={lessonPhase.lesson.id}
+                    source={curriculum.resource_links}
+                  />
+                )}
+              </div>
             </div>
             {lessonPhase.lesson.why && <p className="muted small why">{lessonPhase.lesson.why}</p>}
             {lessonPhase.lesson.reason === "probe" && curriculum.focus_concept && (
@@ -484,10 +489,12 @@ function LessonIntro({
       )}
       {lesson.explanation && (
         <>
-          <p className="explanation">{lesson.explanation}</p>
+          <p className="explanation">
+            <CitedText text={lesson.explanation} sources={lesson.sources} />
+          </p>
           <p className="example">
             <strong>Example: </strong>
-            {lesson.example}
+            <CitedText text={lesson.example ?? ""} sources={lesson.sources} />
           </p>
           {lesson.new_terms.length > 0 && (
             <p className="muted small">New terms: {lesson.new_terms.join(", ")}</p>

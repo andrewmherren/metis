@@ -87,6 +87,15 @@ class UpNext:
 
 
 @dataclass(frozen=True)
+class CitedSource:
+    """A source a lesson cites as [number]."""
+
+    number: int
+    url: str
+    title: str
+
+
+@dataclass(frozen=True)
 class SessionView:
     """An open (or just finished) session, with what the learner can do next."""
 
@@ -99,6 +108,7 @@ class SessionView:
     example: str | None
     new_terms: list[str]
     gaps: list[str]  # uncovered prerequisites the lesson bridges
+    sources: list[CitedSource]  # what the lesson and its replies cite, by number (D33)
     messages: list[Message]
     finished: bool
     question_open: bool  # a check question waits; False: "More questions" or "Next lesson"

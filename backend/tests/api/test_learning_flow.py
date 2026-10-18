@@ -12,10 +12,14 @@ advances (TECH_SPEC D21).
 
 import pytest
 
-from app.api.deps import get_policies
+from app.api.deps import get_policies, get_tutors
+from app.audit.llm import AuditedLLM
 from app.learning import LearningPolicies
 from app.llm import LLMError
+from app.llm.profiles import TierModels, profile_assignment
 from app.main import app
+from app.tutor.factory import Tutors
+from app.tutor.fake_llm import FakeResearcher
 from app.tutor.schemas import PriorityNudge, Reassessment
 
 GOOD = "a long and thoughtful answer that clearly explains the idea in my own words here"
@@ -777,3 +781,38 @@ def test_continuous_placement_can_be_turned_off(client, llm, monkeypatch):
     )
     learn_foundations(client)
     assert "Reassessment" not in calls
+
+
+# --- citations (TECH_SPEC D33) ---
+
+
+@pytest.fixture
+def citing(client, llm):
+    """The client, with lessons that search (the fake researcher) and cite."""
+    tutors = Tutors(
+        AuditedLLM(llm, "fake"), TierModels("s", "f"), profile_assignment("mixed"), FakeResearcher()
+    )
+    app.dependency_overrides[get_tutors] = lambda: tutors
+    return client
+
+
+def test_a_lesson_cites_only_the_sources_it_used(citing):
+    current = lesson(citing, start(citing))
+    assert current["explanation"].endswith("A fact from the first source [1]. A marker to nowhere.")
+    assert [s["number"] for s in current["sources"]] == [1]  # the uncited source is dropped
+    assert current["sources"][0]["url"].startswith("https://example.org/")
+
+
+def test_a_question_the_sources_dont_cover_is_looked_up_and_cited(citing):
+    current = lesson(citing, start(citing))
+    plain = reply(citing, current["id"], "Why does it matter?", mode="ask")["lesson"]
+    assert len(plain["sources"]) == 1  # no search needed
+
+    looked_up = reply(citing, current["id"], "Can you look it up for me?", mode="ask")["lesson"]
+    assert looked_up["messages"][-1]["text"].endswith("A sourced fact [2].")
+    assert [s["number"] for s in looked_up["sources"]] == [1, 2]
+
+
+def test_without_citations_nothing_is_searched_or_cited(client):
+    current = lesson(client, start(client))
+    assert current["sources"] == [] and "[" not in current["explanation"]

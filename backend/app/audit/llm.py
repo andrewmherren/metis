@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app import audit
 from app.llm.client import Effort, PartialCallback, StructuredLLM, T
+from app.llm.research import Researcher, Source
 
 
 class AuditedLLM:
@@ -72,6 +73,38 @@ class AuditedLLM:
             duration_ms=_ms(started),
         )
         return result
+
+
+class AuditedResearcher:
+    """Records every web search for citations like any other model call (TECH_SPEC D33)."""
+
+    def __init__(self, inner: Researcher, provider: str) -> None:
+        self._inner = inner
+        self._provider = provider
+
+    def research(self, *, system: str, prompt: str, model: str) -> list[Source]:
+        meta = {"task": "Research", "provider": self._provider, "model": model}
+        sent = {"system": system, "prompt": prompt}
+        started = time.perf_counter()
+        try:
+            sources = self._inner.research(system=system, prompt=prompt, model=model)
+        except Exception as exc:
+            audit.record(
+                audit.Kind.LLM_CALL,
+                f"Research via {model} failed: {type(exc).__name__}",
+                data={**meta, "error": f"{type(exc).__name__}: {exc}"},
+                sensitive=sent,
+                duration_ms=_ms(started),
+            )
+            raise
+        audit.record(
+            audit.Kind.LLM_CALL,
+            f"Research via {model}: {len(sources)} sources",
+            data={**meta, "sources": [source.url for source in sources]},
+            sensitive={**sent, "output": [source.to_json() for source in sources]},
+            duration_ms=_ms(started),
+        )
+        return sources
 
 
 def _ms(started: float) -> int:

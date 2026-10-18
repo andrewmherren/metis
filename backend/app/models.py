@@ -199,6 +199,9 @@ class LessonRow(Base):
     # (they choose "More questions" or "Next lesson"; feedback #3).
     question_open: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     why: Mapped[str] = mapped_column(Text, default="")  # learning.WhyCode: why it was picked
+    # Sources the lesson and its replies cite, in citation-number order: [{url, title,
+    # excerpts}] (TECH_SPEC D33). Empty when citations are off.
+    sources: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
     # Practice ideas and links for further reading, generated on first request (TECH_SPEC D23)
     resources: Mapped[dict | None] = mapped_column(JSONB)
     score: Mapped[float | None]

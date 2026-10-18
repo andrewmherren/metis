@@ -43,7 +43,9 @@ from app.learning.views import (
     UpNext,
     WhyCode,
 )
+from app.llm.research import Source
 from app.models import CurriculumRow, LessonRow
+from app.tutor import citations
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,7 @@ class _Prepared:
     new_terms: tuple[str, ...] = ()
     gaps: tuple[str, ...] = ()
     released: tuple[uuid.UUID, ...] = ()  # parked questions this lesson answers
+    sources: tuple[Source, ...] = ()  # what the lesson cites (TECH_SPEC D33)
 
 
 class Path(UseCase):
@@ -240,17 +243,25 @@ class Path(UseCase):
         missing = uncovered_prerequisites(graph, learner, key)
         questions = [p.question for p in parked]
         released = tuple(p.id for p in parked)
+        topic = ctx.curriculum.topic
         self._end_read()
-        content = self._tutor.write_lesson(graph, key, cleared, questions, missing, level)
+        found = self._tutor.find_lesson_sources(graph, key, topic, level)
+        content = self._tutor.write_lesson(
+            graph, key, cleared, questions, missing, level, sources=found
+        )
+        (explanation, example), cited = citations.cite(
+            [content.explanation, content.example], [], found
+        )
         return _Prepared(
             step,
             why,
             content.check_question,
-            content.explanation,
-            content.example,
+            explanation,
+            example,
             tuple(content.new_terms),
             tuple(missing),
             released,
+            tuple(cited),
         )
 
     def _open(self, ctx: MapContext, prepared: _Prepared) -> LessonRow:
@@ -266,6 +277,7 @@ class Path(UseCase):
             example=prepared.example,
             new_terms=list(prepared.new_terms),
             gaps=list(prepared.gaps),
+            sources=[source.to_json() for source in prepared.sources],
             messages=[Message("tutor", prepared.question).to_json()],
             created_at=now,
             follow_ups=0,
