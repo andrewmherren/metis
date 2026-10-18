@@ -1,0 +1,115 @@
+"""Invite-only mode: who may use the app (TECH_SPEC D38).
+
+While `invite_only` is on, the app is for admins and for accounts whose *proven* email is
+on the invite list. Inviting an email also sends it a note with the app's address; the
+person signs up with that email and confirms it. Everyone else sees "invite only right
+now" and can still send feedback.
+"""
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.accounts.email import EmailSender
+from app.accounts.learners import Principal
+from app.accounts.security import SecurityKind, record_security
+from app.domain import LearnerKind
+from app.errors import AppError, ErrorCode
+from app.models import InviteRow, LearnerRow
+
+
+class NotInvited(AppError):
+    pass
+
+
+def may_use(principal: Principal, invite_only: bool, invited: bool) -> bool:
+    if not invite_only or principal.is_admin:
+        return True
+    return principal.kind is LearnerKind.ACCOUNT and principal.email_verified and invited
+
+
+@dataclass(frozen=True, slots=True)
+class Invite:
+    email: str
+    invited_at: datetime
+    sent_at: datetime | None
+    accepted_at: datetime | None  # first used the app
+
+
+class Invites:
+    def __init__(
+        self,
+        session: Session,
+        clock: Callable[[], datetime],
+        mailer: EmailSender,
+        app_url: str,
+        app_name: str,
+    ) -> None:
+        self._session, self._clock, self._mailer = session, clock, mailer
+        self._app_url, self._app_name = app_url, app_name
+
+    def is_invited(self, email: str | None) -> bool:
+        if not email:
+            return False
+        return self._session.get(InviteRow, _key(email)) is not None
+
+    def check(self, principal: Principal, invite_only: bool) -> None:
+        """Refuse a learner who may not use the app now; note an invite's first use."""
+        if not invite_only or principal.is_admin:
+            return
+        invited = self.is_invited(principal.email)
+        if not may_use(principal, invite_only, invited):
+            raise NotInvited(ErrorCode.INVITE_ONLY)
+        row = self._session.get(InviteRow, _key(principal.email or ""))
+        if row is not None and row.accepted_at is None:
+            row.accepted_at = self._clock()
+            self._session.commit()
+
+    def list(self) -> list[Invite]:
+        rows = self._session.scalars(select(InviteRow).order_by(InviteRow.invited_at.desc()))
+        return [Invite(r.email, r.invited_at, r.sent_at, r.accepted_at) for r in rows]
+
+    def add(self, email: str, by: uuid.UUID | None, send: bool = True) -> Invite:
+        key = _key(email)
+        if "@" not in key or len(key) > 320:
+            raise NotInvited(ErrorCode.UNKNOWN_OPTION, field="email")
+        now = self._clock()
+        row = self._session.get(InviteRow, key)
+        if row is None:
+            row = InviteRow(email=key, invited_by=by, invited_at=now)
+            self._session.add(row)
+            record_security(self._session, SecurityKind.INVITED, by, now, email=key)
+        self._session.commit()
+        if send:
+            self._mailer.send(
+                key,
+                f"You're invited to {self._app_name}",
+                f"You're invited to try {self._app_name}, an AI tutor that teaches any topic "
+                "one idea at a time.\n\n"
+                f"Open {self._app_url}, create an account with this email address "
+                f"({key}), and confirm it from the link we send you.",
+            )
+            row.sent_at = self._clock()
+            self._session.commit()
+        return Invite(row.email, row.invited_at, row.sent_at, row.accepted_at)
+
+    def revoke(self, email: str, by: uuid.UUID | None) -> None:
+        row = self._session.get(InviteRow, _key(email))
+        if row is not None:
+            self._session.delete(row)
+            record_security(
+                self._session, SecurityKind.INVITE_REVOKED, by, self._clock(), email=row.email
+            )
+            self._session.commit()
+
+    def accounts_with_email(self, email: str) -> int:
+        query = select(func.count()).where(func.lower(LearnerRow.email) == _key(email))
+        return self._session.scalar(query) or 0
+
+
+def _key(email: str) -> str:
+    return email.strip().lower()

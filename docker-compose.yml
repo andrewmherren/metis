@@ -103,7 +103,7 @@ services:
     # thing: migrations included (a plain --reload would serve new code on an old schema).
     command: >
       watchfiles --filter python
-      "sh -c 'python -m app.ensure_database && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000'"
+      "sh -c 'python -m app.ensure_database && alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000'"
       app migrations
     environment:
       APP_NAME: ${APP_NAME:?Set APP_NAME in .env}

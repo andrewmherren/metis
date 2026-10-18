@@ -826,6 +826,10 @@ export interface components {
             email_verified: boolean;
             /** Is Admin */
             is_admin: boolean;
+            /** Invite Only */
+            invite_only: boolean;
+            /** May Use */
+            may_use: boolean;
             settings: components["schemas"]["SettingsOut"];
             /** Maps */
             maps: number;

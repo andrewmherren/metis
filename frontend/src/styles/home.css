@@ -53,3 +53,8 @@
 .topic-form {
   align-items: flex-start;
 }
+
+.invite-note {
+  max-width: 560px;
+  margin: 0.5rem auto;
+}

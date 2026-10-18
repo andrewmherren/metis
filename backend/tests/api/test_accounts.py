@@ -14,9 +14,10 @@ from fastapi.testclient import TestClient
 
 from app.accounts import COOKIE, Learners, OidcIdentityProvider
 from app.accounts.email import RecordingEmailSender
+from app.accounts.invites import Invites
 from app.api.deps import get_identity, get_mailer, get_settings
 from app.main import app
-from app.models import CurriculumRow, LearnerRow, SecurityEventRow
+from app.models import CurriculumRow, InviteRow, LearnerRow, SecurityEventRow
 
 from .test_learning_flow import GOOD, create, lesson, reply, start
 
@@ -235,3 +236,45 @@ def test_a_link_for_an_old_email_proves_nothing(accounts, mailbox):
     accounts.headers["Authorization"] = f"Bearer {token(email='changed@example.test')}"
     accounts.get("/api/me")  # the provider now says another email
     assert accounts.post("/api/verify-email", json={"token": link_token}).status_code == 400
+
+
+# --- invite only (TECH_SPEC D38) ---
+
+
+@pytest.fixture
+def invite_only(monkeypatch):
+    monkeypatch.setattr(get_settings(), "invite_only", True)
+
+
+def test_invite_only_turns_away_visitors_before_making_a_learner(client, session, invite_only):
+    response = client.post("/api/curricula", json={"topic": "anything"})
+    assert response.status_code == 403 and response.json()["code"] == "invite_only"
+    assert COOKIE not in client.cookies  # no anonymous learner was made
+    me = client.get("/api/me").json()
+    assert (me["invite_only"], me["may_use"]) == (True, False)
+    assert client.post("/api/feedback", json={"text": "hi", "page": "/"}).status_code == 201
+
+
+def test_an_invited_email_gets_in_once_it_is_proven(accounts, session, clock, invite_only):
+    Invites(session, clock, RecordingEmailSender(), "http://app", "T").add(
+        "Learner@Example.test", None
+    )
+    signed_in(accounts)  # the token doesn't vouch for the email yet
+    assert accounts.get("/api/curricula").status_code == 403
+    assert accounts.get("/api/me").json()["may_use"] is False
+
+    accounts.headers["Authorization"] = f"Bearer {token(email_verified=True)}"
+    assert accounts.get("/api/me").json()["may_use"] is True
+    assert accounts.get("/api/curricula").status_code == 200
+    [row] = session.query(InviteRow).all()
+    assert row.accepted_at is not None
+
+
+def test_invites_are_emailed_and_can_be_revoked(session, clock):
+    mail = RecordingEmailSender()
+    invites = Invites(session, clock, mail, "http://app", "Septima")
+    invites.add("friend@example.test", None)
+    assert mail.sent[0][0] == "friend@example.test" and "http://app" in mail.sent[0][2]
+    assert invites.is_invited("FRIEND@example.test")
+    invites.revoke("friend@example.test", None)
+    assert not invites.is_invited("friend@example.test")

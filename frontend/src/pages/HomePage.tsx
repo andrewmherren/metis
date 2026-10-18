@@ -34,6 +34,15 @@ export default function HomePage() {
   const account = useAccount();
   const [curricula, setCurricula] = useState<CurriculumSummary[]>([]);
   const [focused, setFocused] = useState(false);
+  // Invite only (TECH_SPEC D38): why this learner can't start yet, if they can't.
+  const closed = account.me?.may_use === false; // unknown (still loading): open
+  const closedReason = !closed
+    ? null
+    : !account.me?.signed_in
+      ? "We're invite only right now. Have an invite? Log in or create an account with the email it went to."
+      : !account.me.email_verified
+        ? "Confirm your email (account menu, top right) to use your invite."
+        : "We're invite only right now. Check back soon.";
   // Paused while the learner is in the box, or once they've typed something of their own.
   const example = useTypewriter(EXAMPLES, focused || topic.length > 0);
 
@@ -87,7 +96,11 @@ export default function HomePage() {
             }}
             disabled={creating}
           />
-          <button type="submit" disabled={creating || !topic.trim()}>
+          <button
+            type="submit"
+            disabled={creating || !topic.trim() || closed}
+            title={closedReason ?? undefined}
+          >
             {creating ? "Starting…" : "Start"}
           </button>
         </form>
@@ -96,6 +109,7 @@ export default function HomePage() {
             {topic.length} of {MAX_TOPIC} characters
           </p>
         )}
+        {closedReason && <p className="note small invite-note">{closedReason}</p>}
         {error && <p className="error">{error}</p>}
         {atLimit && account.canSignIn && !account.me?.signed_in && (
           <button type="button" onClick={account.signUp}>

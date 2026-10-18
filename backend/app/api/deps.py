@@ -17,6 +17,7 @@ from app.accounts import (
     identity_provider,
 )
 from app.accounts.email import EmailSender, email_sender
+from app.accounts.invites import Invites
 from app.accounts.usage import UsageMeter
 from app.accounts.verification import EmailVerifications
 from app.api.limits import InFlight, WriteRateLimit
@@ -139,6 +140,15 @@ def get_verifications(
     )
 
 
+def get_invites(
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    mailer: Annotated[EmailSender, Depends(get_mailer)],
+) -> Invites:
+    settings = get_settings()
+    return Invites(session, clock, mailer, settings.app_url, settings.app_name)
+
+
 async def get_principal(
     request: Request, learners: Annotated[Learners, Depends(get_learners)]
 ) -> Principal:
@@ -154,12 +164,23 @@ async def get_principal(
     return principal
 
 
+def get_member(
+    principal: Annotated[Principal, Depends(get_principal)],
+    invites: Annotated[Invites, Depends(get_invites)],
+    settings: CurrentSettings,
+) -> Principal:
+    """Like get_principal, for using the app: while it's invite only, only admins and
+    invited, proven emails get past here (D38)."""
+    invites.check(principal, settings.invite_only)
+    return principal
+
+
 async def get_learner(
     response: Response,
-    principal: Annotated[Principal, Depends(get_principal)],
+    principal: Annotated[Principal, Depends(get_member)],
     learners: Annotated[Learners, Depends(get_learners)],
 ) -> Principal:
-    """Like get_principal, but a visitor becomes an anonymous learner (and gets a cookie)."""
+    """Like get_member, but a visitor becomes an anonymous learner (and gets a cookie)."""
     if principal.learner_id is not None:
         return principal
     principal, token = await run_in_threadpool(learners.create_anonymous)
@@ -190,7 +211,7 @@ def bearer_token(request: Request) -> str | None:
     return token if scheme.lower() == "bearer" and token else None
 
 
-def _use_case[T: UseCase](cls: type[T], principal_dep=get_principal):
+def _use_case[T: UseCase](cls: type[T], principal_dep=get_member):
     def build(
         session: Annotated[Session, Depends(get_session)],
         tutors: Annotated[Tutors, Depends(get_tutors)],
@@ -222,6 +243,7 @@ def get_jobs(
 
 ModelCall = Depends(one_model_request_at_a_time)
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
+MemberDep = Annotated[Principal, Depends(get_member)]  # may use the app (invite only, D38)
 LearnerDep = Annotated[Principal, Depends(get_learner)]
 LearnersDep = Annotated[Learners, Depends(get_learners)]
 CurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula))]
@@ -231,5 +253,5 @@ LessonsDep = Annotated[Lessons, Depends(_use_case(Lessons))]
 AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
 TangentsDep = Annotated[Tangents, Depends(_use_case(Tangents))]
 GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
-FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback))]
+FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback, get_principal))]  # open to all
 Jobs = Annotated[JobQueue, Depends(get_jobs)]

@@ -85,6 +85,18 @@ class EmailVerificationRow(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class InviteRow(Base):
+    """An email allowed to use the app while it's invite only (D38). Stored lower-case."""
+
+    __tablename__ = "invites"
+
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    invited_by: Mapped[uuid.UUID | None]  # the admin; no foreign key: the list outlives them
+    invited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class AppSettingRow(Base):
     """A setting the admin changed from its .env value (app/runtime.py, TECH_SPEC D38)."""
 
