@@ -24,6 +24,8 @@
 # Terraform's inputs (domain, app_name, admin_email, ...) come from TF_VAR_* in the
 # workflow, or terraform/app/terraform.tfvars on your machine.
 set -euo pipefail
+# If a command fails, say which: tool errors can scroll out of sight in a long log.
+trap 'echo "::error::deploy.sh stopped: \"$BASH_COMMAND\" failed (line $LINENO)" >&2' ERR
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1 # Git Bash: leave /paths in docker arguments alone
 
