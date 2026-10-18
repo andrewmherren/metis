@@ -59,6 +59,7 @@ class PublicAuthConfig:
     authority: str  # the issuer; the browser discovers endpoints from it
     client_id: str
     logout_url: str | None = None  # when discovery has no end_session_endpoint (Cognito)
+    sign_in_url: str | None = None  # the sign-in pages' own address, over discovery's (D46)
 
 
 class OidcIdentityProvider:
@@ -190,4 +191,5 @@ def public_auth_config(settings: Settings) -> PublicAuthConfig | None:
         settings.oidc_issuer,
         settings.oidc_client_id or "",
         settings.oidc_logout_url or None,
+        settings.oidc_sign_in_url or None,
     )

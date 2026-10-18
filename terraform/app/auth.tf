@@ -3,14 +3,9 @@
 # use the app. Cognito verifies emails itself, which is what lets invites and ADMIN_EMAIL
 # trust them. Free up to 10,000 monthly users.
 
-resource "random_string" "cognito_domain" {
-  length  = 6
-  special = false
-  upper   = false
-}
-
 resource "aws_cognito_user_pool" "main" {
   name                     = var.name
+  user_pool_tier           = "ESSENTIALS" # managed login and refresh rotation; free to 10,000 users
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
   deletion_protection      = "ACTIVE" # the accounts: delete by hand, deliberately
@@ -67,10 +62,22 @@ resource "aws_cognito_user_pool" "main" {
   }
 }
 
+# Sign-in lives at auth.<domain>, beside the app, with Cognito's managed login pages, which
+# take a branding style (TECH_SPEC D46).
 resource "aws_cognito_user_pool_domain" "main" {
-  domain                = "${var.name}-${random_string.cognito_domain.result}"
+  domain                = local.auth_domain
+  certificate_arn       = aws_acm_certificate_validation.auth.certificate_arn
   user_pool_id          = aws_cognito_user_pool.main.id
-  managed_login_version = 1 # the classic hosted pages; no branding to set up
+  managed_login_version = 2
+  depends_on            = [aws_route53_record.site] # Cognito needs the parent name to resolve
+}
+
+# The sign-in pages' look. For now Cognito's defaults; the app's own colors, fonts and
+# images replace them once the exact settings Cognito generates have been read back (D46).
+resource "aws_cognito_managed_login_branding" "web" {
+  user_pool_id                = aws_cognito_user_pool.main.id
+  client_id                   = aws_cognito_user_pool_client.web.id
+  use_cognito_provided_values = true
 }
 
 resource "aws_cognito_user_pool_client" "web" {
@@ -110,5 +117,6 @@ resource "aws_cognito_user_pool_client" "web" {
 locals {
   cognito_issuer      = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com/${aws_cognito_user_pool.main.id}"
   cognito_issuer_host = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com"
-  cognito_url         = "https://${aws_cognito_user_pool_domain.main.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
+  auth_domain         = "auth.${var.domain}"
+  cognito_url         = "https://${local.auth_domain}"
 }

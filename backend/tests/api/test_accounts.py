@@ -191,6 +191,7 @@ def test_the_client_config_says_how_to_sign_in(client, monkeypatch):
         "authority": ISSUER,
         "client_id": CLIENT,
         "logout_url": None,
+        "sign_in_url": None,
         "two_step": False,
     }
 

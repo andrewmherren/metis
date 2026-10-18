@@ -574,6 +574,18 @@ From Drew's first look at the deployed app.
   - All of it goes to the security log.
 - **The start page's box** is disabled, along with its button, whenever the learner can't start.
 
+### D46. Sign-in pages in the app's own look: **Decided** (2026-10-18; styling pending)
+Drew wanted Cognito's pages to match the app, ideally as a card over the brain graphic.
+- **Chosen: Cognito's managed login pages, branded, on `auth.<domain>`.**
+  - Passwords and two-step codes stay off the app's pages, and Cognito keeps handling MFA prompts, password reset and lockout.
+  - Signing in inside the app (its own forms calling Cognito) was the alternative. It would look native, but it means rebuilding sign-up, confirmation, MFA and reset, a different flow from local Keycloak, and passwords passing through the app's page.
+- **Done:**
+  - The domain moves to `auth.<domain>` (its own ACM certificate and alias record), on managed login (version 2).
+  - The pool's tier is pinned to Essentials (managed login; free to 10,000 monthly users).
+  - The app client starts with Cognito's default style.
+  - The browser takes the OAuth endpoints from `OIDC_SIGN_IN_URL` rather than discovery (oidc-client-ts `metadataSeed`), so sign-in doesn't depend on which domain discovery names.
+- **Pending:** the style itself (colors, fonts, logo, the brain as background, light and dark). Cognito's settings document has no published schema and ignores keys it doesn't know. So it's written from the defaults Cognito generates, read back after this deploys, rather than guessed.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

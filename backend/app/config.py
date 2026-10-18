@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     # Signing out, for providers whose discovery document has no end_session_endpoint
     # (Cognito's /logout); the browser adds client_id and logout_uri.
     oidc_logout_url: str = ""
+    # Where the provider's sign-in pages live, when that's not what discovery names (Cognito
+    # on its own domain, auth.<domain>, D46). The browser uses it for the OAuth endpoints.
+    oidc_sign_in_url: str = ""
     cookie_secure: bool = False  # True when served over HTTPS (forced in prod)
     # The first admin (D38): an account that signs in with this email, once verified.
     admin_email: str = ""
@@ -157,6 +160,7 @@ class Settings(BaseSettings):
             "OIDC_JWKS_URL": self.oidc_jwks_url,
             "OIDC_USERINFO_URL": self.oidc_userinfo_url,
             "OIDC_LOGOUT_URL": self.oidc_logout_url,
+            "OIDC_SIGN_IN_URL": self.oidc_sign_in_url,
             "OPENAI_BASE_URL": self.openai_base_url or "",
         }
         if self.llm_provider == "ollama":

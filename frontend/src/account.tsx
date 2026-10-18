@@ -46,6 +46,15 @@ export function useAccount(): Account {
   return useContext(AccountContext);
 }
 
+function oauthEndpoints(base: string) {
+  return {
+    authorization_endpoint: `${base}/oauth2/authorize`,
+    token_endpoint: `${base}/oauth2/token`,
+    userinfo_endpoint: `${base}/oauth2/userInfo`,
+    revocation_endpoint: `${base}/oauth2/revoke`,
+  };
+}
+
 /** Loads the client config, then provides the account with or without sign-in. */
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthConfig | null | undefined>(undefined);
@@ -64,6 +73,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     <AuthProvider
       authority={auth.authority}
       client_id={auth.client_id}
+      // Cognito's pages on our own domain (TECH_SPEC D46): its endpoints, whatever discovery says.
+      metadataSeed={auth.sign_in_url ? oauthEndpoints(auth.sign_in_url) : undefined}
       redirect_uri={`${window.location.origin}/auth/callback`}
       post_logout_redirect_uri={window.location.origin}
       // Cognito's own scope lets the app set up two-step sign-in for the learner's account

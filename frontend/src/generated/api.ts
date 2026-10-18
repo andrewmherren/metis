@@ -865,6 +865,8 @@ export interface components {
             client_id: string;
             /** Logout Url */
             logout_url: string | null;
+            /** Sign In Url */
+            sign_in_url: string | null;
             /**
              * Two Step
              * @default false

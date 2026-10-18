@@ -24,6 +24,7 @@ class AuthConfigOut(Out):
     authority: str
     client_id: str
     logout_url: str | None = None  # Cognito: its /logout, as discovery doesn't name one
+    sign_in_url: str | None = None  # Cognito's pages at auth.<domain> (D46)
     two_step: bool = False  # learners can set up an authenticator app here (review S18)
 
 

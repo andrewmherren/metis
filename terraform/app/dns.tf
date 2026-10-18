@@ -39,6 +39,45 @@ resource "aws_acm_certificate_validation" "site" {
   validation_record_fqdns = [for r in aws_route53_record.site_validation : r.fqdn]
 }
 
+# The sign-in pages' certificate (auth.<domain>; Cognito, like CloudFront, needs us-east-1).
+resource "aws_acm_certificate" "auth" {
+  provider          = aws.us_east_1
+  domain_name       = local.auth_domain
+  validation_method = "DNS"
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_route53_record" "auth_validation" {
+  for_each = {
+    for o in aws_acm_certificate.auth.domain_validation_options : o.domain_name => o
+  }
+  zone_id         = aws_route53_zone.site.zone_id
+  name            = each.value.resource_record_name
+  type            = each.value.resource_record_type
+  records         = [each.value.resource_record_value]
+  ttl             = 300
+  allow_overwrite = true
+}
+
+resource "aws_acm_certificate_validation" "auth" {
+  provider                = aws.us_east_1
+  certificate_arn         = aws_acm_certificate.auth.arn
+  validation_record_fqdns = [for r in aws_route53_record.auth_validation : r.fqdn]
+}
+
+resource "aws_route53_record" "auth" {
+  zone_id = aws_route53_zone.site.zone_id
+  name    = local.auth_domain
+  type    = "A"
+  alias {
+    name                   = aws_cognito_user_pool_domain.main.cloudfront_distribution
+    zone_id                = aws_cognito_user_pool_domain.main.cloudfront_distribution_zone_id
+    evaluate_target_health = false
+  }
+}
+
 resource "aws_route53_record" "site" {
   for_each = toset(["A", "AAAA"])
   zone_id  = aws_route53_zone.site.zone_id

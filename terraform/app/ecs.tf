@@ -33,6 +33,7 @@ locals {
     OIDC_CLIENT_ID      = aws_cognito_user_pool_client.web.id
     OIDC_USERINFO_URL   = "${local.cognito_url}/oauth2/userInfo"
     OIDC_LOGOUT_URL     = "${local.cognito_url}/logout"
+    OIDC_SIGN_IN_URL    = local.cognito_url
     SMTP_HOST           = "email-smtp.${data.aws_region.current.region}.amazonaws.com"
     SMTP_PORT           = "587"
     SMTP_STARTTLS       = "true"
