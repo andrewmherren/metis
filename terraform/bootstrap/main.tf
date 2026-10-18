@@ -121,11 +121,20 @@ variable "github_repository" {
   default     = "andrewmherren/teacher"
 }
 
+# GitHub names the repository in the token's subject with its owner's and its own numeric
+# ids, so a deleted and re-created repository (or a renamed account) with the same name
+# can't take these roles. The ids aren't secret; the failed sign-in in CloudTrail shows them.
+variable "github_repository_ids" {
+  description = "The repository as GitHub's OIDC subject names it: owner@<id>/name@<id>."
+  type        = string
+  default     = "andrewmherren@9617845/teacher@1424700384"
+}
+
 locals {
-  # repo:<owner/name>:ref:refs/heads/main:job_workflow_ref:<owner/name>/.github/workflows/<file>@refs/heads/main
+  # repo:<owner@id/name@id>:ref:refs/heads/main:job_workflow_ref:<owner/name>/.github/workflows/<file>@refs/heads/main
   workflow_subject = {
     for file in ["plan.yml", "deploy.yml"] : file =>
-    "repo:${var.github_repository}:ref:refs/heads/main:job_workflow_ref:${var.github_repository}/.github/workflows/${file}@refs/heads/main"
+    "repo:${var.github_repository_ids}:ref:refs/heads/main:job_workflow_ref:${var.github_repository}/.github/workflows/${file}@refs/heads/main"
   }
   state_bucket_arn = aws_s3_bucket.state.arn
 }

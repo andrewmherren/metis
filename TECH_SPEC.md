@@ -508,7 +508,7 @@ From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aw
     - The images build to tar files.
   - The one job with credentials runs only GitHub's, AWS's and HashiCorp's actions, all pinned to commits, plus `deploy.sh`.
   - Two roles: `teacher-plan` (ReadOnlyAccess, for `plan.yml`) and `teacher-deploy` (for `deploy.yml`).
-  - Each trusts exactly one workflow file on `main`, through the repository's OIDC subject template with `job_workflow_ref`.
+  - Each trusts exactly one workflow file on `main`, through the repository's OIDC subject template with `job_workflow_ref`. GitHub writes the repository there as `owner@<id>/name@<id>`, so a re-created repository with the same name can't take the roles.
   - The deploy role keeps AdministratorAccess, because Terraform creates IAM of its own, but a permissions boundary denies:
     - the organization, account and billing
     - IAM users and keys outside `teacher-*`

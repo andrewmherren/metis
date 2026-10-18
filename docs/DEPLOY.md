@@ -123,7 +123,7 @@ Your organization signs in through IAM Identity Center, which lives in the **man
    docker compose run --rm -w /work/terraform/bootstrap terraform init
    docker compose run --rm -w /work/terraform/bootstrap terraform apply
    ```
-   Type `yes` when it asks. Each role trusts one workflow file on `main` of `andrewmherren/teacher` (`github_repository` in `terraform/bootstrap/main.tf`), which is why step 3 comes first. This is the only Terraform you run from your machine.
+   Type `yes` when it asks. Each role trusts one workflow file on `main` of `andrewmherren/teacher`, which is why step 3 comes first. GitHub names the repository by its numeric ids in that check (`github_repository_ids` in `terraform/bootstrap/main.tf`); a failed sign-in in CloudTrail shows the exact name it sent. This is the only Terraform you run from your machine.
 
 ### C. Deploy (about an hour, mostly waiting)
 
