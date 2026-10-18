@@ -16,7 +16,8 @@ from app.accounts import Unauthorized
 from app.accounts.invites import NotInvited
 from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
-from app.api import account, client, wording
+from app.admin import NotAdmin
+from app.api import account, admin, client, wording
 from app.api.deps import get_runtime, get_write_limit
 from app.api.limits import Busy
 from app.api.routes import router
@@ -89,6 +90,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=_settings.hosts or ["*"]
 app.include_router(router)
 app.include_router(client.router)
 app.include_router(account.router)
+app.include_router(admin.router)
 
 
 # On every API response (review S3). The API only returns JSON, so its policy forbids
@@ -199,6 +201,7 @@ _APP_ERRORS: list[tuple[type[AppError], int]] = [
     (VerificationFailed, status.HTTP_400_BAD_REQUEST),
     (LimitReached, status.HTTP_403_FORBIDDEN),
     (NotInvited, status.HTTP_403_FORBIDDEN),
+    (NotAdmin, status.HTTP_403_FORBIDDEN),
     (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS),
     (Busy, status.HTTP_429_TOO_MANY_REQUESTS),
     (Conflict, status.HTTP_409_CONFLICT),

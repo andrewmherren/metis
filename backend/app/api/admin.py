@@ -1,0 +1,212 @@
+"""The admin dashboard's API (TECH_SPEC D38). Every route is for admins only (app.admin)."""
+
+import uuid
+from dataclasses import asdict
+from datetime import datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.accounts.invites import Invite, Invites
+from app.admin import Admin, FeedbackNote, FeedbackSender, KnobView, TimelineEvent, UsageSummary
+from app.api.deps import (
+    PrincipalDep,
+    RuntimeDep,
+    get_clock,
+    get_invites,
+    get_session_factory,
+)
+from app.api.schemas import Out
+from app.db import get_session
+from app.learning import Clock, SessionFactory
+
+router = APIRouter(prefix="/api/admin")
+
+
+def get_admin(
+    principal: PrincipalDep,
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    runtime: RuntimeDep,
+    factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    invites: Annotated[Invites, Depends(get_invites)],
+) -> Admin:
+    return Admin(session, clock, principal, runtime, factory, invites)
+
+
+AdminDep = Annotated[Admin, Depends(get_admin)]
+
+
+# --- settings ---
+
+
+class KnobOut(Out):
+    name: str
+    group: str
+    label: str
+    help: str
+    kind: str  # bool | int | float | choice | text
+    choices: list[str]
+    value: Any
+    default: Any  # the .env value
+    overridden: bool
+
+    @classmethod
+    def of(cls, knob: KnobView) -> "KnobOut":
+        return cls(**{**asdict(knob), "choices": list(knob.choices)})
+
+
+class SettingsChange(BaseModel):
+    changes: dict[str, Any] = Field(max_length=50)  # name → value; null resets to .env
+
+
+@router.get("/settings")
+def settings(admin: AdminDep) -> list[KnobOut]:
+    return [KnobOut.of(k) for k in admin.settings()]
+
+
+@router.put("/settings")
+def change_settings(body: SettingsChange, admin: AdminDep) -> list[KnobOut]:
+    return [KnobOut.of(k) for k in admin.change_settings(body.changes)]
+
+
+# --- usage ---
+
+
+class TallyOut(Out):
+    key: str
+    cost_usd: float
+    calls: int
+
+
+class UsageOut(Out):
+    days: int
+    cost_usd: float
+    calls: int
+    web_searches: int
+    by_day: list[TallyOut]
+    by_task: list[TallyOut]
+    by_model: list[TallyOut]
+    by_profile: list[TallyOut]
+    top_learners: list[TallyOut]
+    accounts: int
+    anonymous_learners: int
+    new_learners: int
+    maps_created: int
+    lessons_finished: int
+
+    @classmethod
+    def of(cls, usage: UsageSummary) -> "UsageOut":
+        return cls.model_validate(asdict(usage))
+
+
+@router.get("/usage")
+def usage(admin: AdminDep, days: Annotated[int, Query(ge=1, le=365)] = 7) -> UsageOut:
+    return UsageOut.of(admin.usage(days))
+
+
+# --- invites ---
+
+
+class InviteOut(Out):
+    email: str
+    invited_at: datetime
+    sent_at: datetime | None
+    accepted_at: datetime | None
+
+    @classmethod
+    def of(cls, invite: Invite) -> "InviteOut":
+        return cls.model_validate(asdict(invite))
+
+
+class InviteRequest(BaseModel):
+    email: str = Field(max_length=320)
+    send: bool = True  # email them the invite
+
+
+@router.get("/invites")
+def invites(admin: AdminDep) -> list[InviteOut]:
+    return [InviteOut.of(i) for i in admin.invites()]
+
+
+@router.post("/invites", status_code=201)
+def invite(body: InviteRequest, admin: AdminDep) -> InviteOut:
+    return InviteOut.of(admin.invite(body.email, body.send))
+
+
+@router.delete("/invites/{email}", status_code=204)
+def revoke_invite(email: str, admin: AdminDep) -> None:
+    admin.revoke_invite(email)
+
+
+# --- feedback ---
+
+
+class FeedbackNoteOut(Out):
+    id: int
+    created_at: datetime
+    text: str
+    page: str
+    context_level: str
+    resolved: bool
+    learner_id: uuid.UUID | None  # only with full context (D29)
+    learner_email: str | None
+    context: dict
+
+    @classmethod
+    def of(cls, note: FeedbackNote) -> "FeedbackNoteOut":
+        return cls.model_validate(asdict(note))
+
+
+class FeedbackSenderOut(Out):
+    learner_id: uuid.UUID
+    email: str | None
+    notes: int
+
+    @classmethod
+    def of(cls, sender: FeedbackSender) -> "FeedbackSenderOut":
+        return cls.model_validate(asdict(sender))
+
+
+class TimelineEventOut(Out):
+    occurred_at: datetime
+    kind: str
+    summary: str
+    duration_ms: int | None
+    data: dict
+
+    @classmethod
+    def of(cls, event: TimelineEvent) -> "TimelineEventOut":
+        return cls.model_validate(asdict(event))
+
+
+class ResolveRequest(BaseModel):
+    resolved: bool = True
+
+
+@router.get("/feedback")
+def feedback(
+    admin: AdminDep,
+    include_resolved: bool = False,
+    learner_id: uuid.UUID | None = None,
+    anonymous_only: bool = False,
+) -> list[FeedbackNoteOut]:
+    notes = admin.feedback(include_resolved, learner_id, anonymous_only)
+    return [FeedbackNoteOut.of(n) for n in notes]
+
+
+@router.get("/feedback/senders")
+def feedback_senders(admin: AdminDep) -> list[FeedbackSenderOut]:
+    return [FeedbackSenderOut.of(s) for s in admin.feedback_senders()]
+
+
+@router.get("/feedback/{note_id}/timeline")
+def feedback_timeline(note_id: int, admin: AdminDep) -> list[TimelineEventOut]:
+    return [TimelineEventOut.of(e) for e in admin.timeline(note_id)]
+
+
+@router.put("/feedback/{note_id}/resolved")
+def resolve_feedback(note_id: int, body: ResolveRequest, admin: AdminDep) -> FeedbackNoteOut:
+    return FeedbackNoteOut.of(admin.resolve(note_id, body.resolved))

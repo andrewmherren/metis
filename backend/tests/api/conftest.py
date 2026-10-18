@@ -5,14 +5,17 @@ from contextlib import nullcontext
 import pytest
 from fastapi.testclient import TestClient
 
-from app.accounts import COOKIE, Learners
-from app.api.deps import get_clock, get_session_factory, get_tutors
+from app.accounts import COOKIE, Learners, OidcIdentityProvider
+from app.accounts.email import RecordingEmailSender
+from app.api.deps import get_clock, get_identity, get_mailer, get_session_factory, get_tutors
 from app.audit.llm import AuditedLLM
 from app.db import get_session
 from app.domain import AuditLevel
 from app.llm.profiles import TierModels, profile_assignment
 from app.main import app
 from app.tutor.factory import Tutors
+
+from .identity import CLIENT, ISSUER, KEY
 
 
 @pytest.fixture
@@ -37,3 +40,18 @@ def full_audit(client, session, clock):
     learners.update_settings(principal, audit_level=AuditLevel.FULL)
     client.cookies.set(COOKIE, token)
     return principal
+
+
+@pytest.fixture
+def accounts(client):
+    """Accounts switched on, verifying tokens against the test key (Keycloak-style claims)."""
+    provider = OidcIdentityProvider(ISSUER, CLIENT, "azp", keys=KEY.public_key())
+    app.dependency_overrides[get_identity] = lambda: provider
+    return client
+
+
+@pytest.fixture
+def mailbox():
+    sent = RecordingEmailSender()
+    app.dependency_overrides[get_mailer] = lambda: sent
+    return sent

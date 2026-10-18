@@ -7,7 +7,6 @@ OidcIdentityProvider the app uses (only the key lookup is replaced).
 import time
 import uuid
 
-import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
@@ -15,46 +14,16 @@ from fastapi.testclient import TestClient
 from app.accounts import COOKIE, Learners, OidcIdentityProvider
 from app.accounts.email import RecordingEmailSender
 from app.accounts.invites import Invites
-from app.api.deps import get_identity, get_mailer, get_settings
+from app.api.deps import get_settings
 from app.main import app
 from app.models import CurriculumRow, InviteRow, LearnerRow, SecurityEventRow
 
+from .identity import CLIENT, ISSUER, KEY, signed_in, token
 from .test_learning_flow import GOOD, create, lesson, reply, start
-
-ISSUER = "http://keycloak.test/realms/teacher"
-CLIENT = "teacher-web"
-KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-
-
-def token(subject="user-1", email="learner@example.test", key=KEY, **claims) -> str:
-    now = int(time.time())
-    payload = {
-        "iss": ISSUER,
-        "sub": subject,
-        "azp": CLIENT,
-        "email": email,
-        "iat": now,
-        "exp": now + 300,
-        **claims,
-    }
-    return jwt.encode(payload, key, algorithm="RS256")
-
-
-@pytest.fixture
-def accounts(client):
-    """Accounts switched on, verifying tokens against the test key (Keycloak-style claims)."""
-    provider = OidcIdentityProvider(ISSUER, CLIENT, "azp", keys=KEY.public_key())
-    app.dependency_overrides[get_identity] = lambda: provider
-    return client
 
 
 def security(session, kind):
     return session.query(SecurityEventRow).filter_by(kind=kind).all()
-
-
-def signed_in(client, subject="user-1"):
-    client.headers["Authorization"] = f"Bearer {token(subject)}"
-    return client
 
 
 # --- anonymous learners ---
@@ -193,13 +162,6 @@ def test_the_client_config_says_how_to_sign_in(client, monkeypatch):
 
 
 # --- admins and proven emails (TECH_SPEC D38) ---
-
-
-@pytest.fixture
-def mailbox():
-    sent = RecordingEmailSender()
-    app.dependency_overrides[get_mailer] = lambda: sent
-    return sent
 
 
 def test_admin_email_becomes_admin_once_the_provider_vouches_for_it(accounts, monkeypatch):

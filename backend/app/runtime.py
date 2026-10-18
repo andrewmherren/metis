@@ -186,6 +186,11 @@ class RuntimeSettings:
             self._apply(overrides)
         return self._settings
 
+    @property
+    def base(self) -> Settings:
+        """The .env values, before any override."""
+        return self._base
+
     def latest(self) -> Settings:
         """The settings as last read, without touching the database (for middleware)."""
         return self._settings

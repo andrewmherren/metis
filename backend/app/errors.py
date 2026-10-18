@@ -17,6 +17,7 @@ class ErrorCode(StrEnum):
     LESSON_NOT_FOUND = "lesson_not_found"
     ASSESSMENT_NOT_FOUND = "assessment_not_found"
     CONCEPT_NOT_FOUND = "concept_not_found"
+    NOTE_NOT_FOUND = "note_not_found"
     # doesn't fit the current state (409)
     MAP_NOT_APPROVED = "map_not_approved"
     MAP_NOT_READY_TO_APPROVE = "map_not_ready_to_approve"
