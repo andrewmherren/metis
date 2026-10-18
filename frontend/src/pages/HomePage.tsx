@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { useAccount } from "../account";
+import BrainCanvas from "../components/BrainCanvas";
 import { api, ApiError, type CurriculumSummary } from "../api";
 
 const STATUS_NOTES: Record<CurriculumSummary["status"], string> = {
@@ -43,7 +44,8 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <section className="card hero">
+      <section className="start">
+        <BrainCanvas className="brain" />
         <h1>What do you want to learn?</h1>
         <p className="muted">
           You'll get a map of the whole subject first. Then learn it one small idea at a time,
