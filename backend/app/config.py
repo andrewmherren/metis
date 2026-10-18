@@ -63,6 +63,16 @@ class Settings(BaseSettings):
     anonymous_max_curricula: int = 2
     account_max_curricula: int = 20
     cookie_secure: bool = False  # True when served over HTTPS (anything but local dev)
+
+    # Spend and load limits (review S1, S2). Costs in US dollars per UTC day.
+    anonymous_daily_usd: float = 0.50
+    account_daily_usd: float = 5.00
+    daily_budget_usd: float = 20.00  # the whole app; past it every model call is refused
+    model_calls_in_flight: int = 1  # model-calling requests per learner at once
+    writes_per_minute_per_ip: int = 30  # state-changing requests; 0 turns the limit off
+    llm_timeout_seconds: float = 120.0
+    research_timeout_seconds: float = 180.0
+    llm_max_retries: int = 1
     payments: PaymentsName = "none"
 
 

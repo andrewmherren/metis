@@ -25,6 +25,12 @@ def build_policies(settings: Settings) -> LearningPolicies:
         ),
         session=SessionPolicy(max_follow_ups=settings.max_check_follow_ups),
         gauge=load_gauge(settings.load_gauge, settings.daily_study_minutes),
-        usage=PlanLimits(settings.anonymous_max_curricula, settings.account_max_curricula),
+        usage=PlanLimits(
+            settings.anonymous_max_curricula,
+            settings.account_max_curricula,
+            settings.anonymous_daily_usd,
+            settings.account_daily_usd,
+            settings.daily_budget_usd,
+        ),
         continuous_placement=settings.continuous_placement,
     )

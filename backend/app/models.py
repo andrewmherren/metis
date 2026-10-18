@@ -66,6 +66,31 @@ class LearnerRow(Base):
     merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
 
 
+class ModelUsageRow(Base):
+    """One model call or web search: who it was for, what it used, what it cost (review S1).
+
+    Spend caps sum `cost_usd` per learner and for everyone per day; the usage report groups
+    it by task, model and profile (D32 trials)."""
+
+    __tablename__ = "model_usage"
+    __table_args__ = (Index("model_usage_by_learner", "learner_id", "occurred_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    learner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("learners.id", ondelete="SET NULL")
+    )
+    curriculum_id: Mapped[uuid.UUID | None]  # no foreign key: usage outlives deleted maps
+    task: Mapped[str] = mapped_column(String(40))  # e.g. Lesson, CheckTurn, Research
+    provider: Mapped[str] = mapped_column(String(16))
+    model: Mapped[str] = mapped_column(String(100))
+    profile: Mapped[str] = mapped_column(String(32))
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    web_searches: Mapped[int] = mapped_column(default=0)
+    cost_usd: Mapped[float]
+
+
 class SecurityEventRow(Base):
     """Security-relevant events for audits (TECH_SPEC D27): accounts created, sign-ins,
     rejected tokens, limits reached, data moved or deleted. Never holds tokens or secrets."""

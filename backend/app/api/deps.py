@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
@@ -14,6 +15,8 @@ from app.accounts import (
     Principal,
     identity_provider,
 )
+from app.accounts.usage import UsageMeter
+from app.api.limits import InFlight, WriteRateLimit
 from app.audit.context import set_ids
 from app.config import get_settings
 from app.db import get_session, session_factory
@@ -40,12 +43,27 @@ from app.tutor.factory import Tutors, build_tutors
 
 @lru_cache
 def get_tutors() -> Tutors:
-    """One model connection for the app; each learner's tutor uses their profile (D32)."""
-    return build_tutors(get_settings())
+    """One model connection for the app; each learner's tutor uses their profile (D32) and
+    is metered against their daily budget (review S1)."""
+    settings = get_settings()
+    meter = UsageMeter(session_factory(), get_policies().usage, get_clock(), settings.llm_provider)
+    return build_tutors(settings, meter)
 
 
 def _tutor_for(principal: Principal, tutors: Tutors) -> Tutor:
-    return tutors.for_learner(principal.learner_id, principal.model_profile)
+    return tutors.for_learner(
+        principal.learner_id, principal.model_profile, principal.kind, principal.plan
+    )
+
+
+@lru_cache
+def get_in_flight() -> InFlight:
+    return InFlight(get_settings().model_calls_in_flight)
+
+
+@lru_cache
+def get_write_limit() -> WriteRateLimit:
+    return WriteRateLimit(get_settings().writes_per_minute_per_ip)
 
 
 @lru_cache
@@ -113,6 +131,15 @@ async def get_learner(
     return principal
 
 
+def one_model_request_at_a_time(
+    principal: Annotated[Principal, Depends(get_principal)],
+    in_flight: Annotated[InFlight, Depends(get_in_flight)],
+) -> Iterator[None]:
+    """For routes that may call the model: a learner's next request waits its turn (S2)."""
+    with in_flight.hold(principal.learner_id):
+        yield
+
+
 def bearer_token(request: Request) -> str | None:
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
@@ -159,6 +186,7 @@ def get_reassessor(
     return Reassessor(factory, _tutor_for(principal, tutors), clock)
 
 
+ModelCall = Depends(one_model_request_at_a_time)
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 LearnerDep = Annotated[Principal, Depends(get_learner)]
 LearnersDep = Annotated[Learners, Depends(get_learners)]

@@ -87,3 +87,16 @@ def accounts_off_unless_a_test_says(monkeypatch):
     get_identity.cache_clear()
     yield
     get_identity.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def no_rate_limit_unless_a_test_says(monkeypatch):
+    """Tests make many requests from one address; tests/api/test_limits.py checks the limit."""
+    from app.api.deps import get_in_flight, get_write_limit
+
+    monkeypatch.setattr(get_settings(), "writes_per_minute_per_ip", 0)
+    get_write_limit.cache_clear()
+    get_in_flight.cache_clear()
+    yield
+    get_write_limit.cache_clear()
+    get_in_flight.cache_clear()

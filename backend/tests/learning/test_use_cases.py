@@ -83,9 +83,7 @@ def test_a_reply_that_raced_another_is_refused_not_lost(session, tutor, make, cu
     assert [m["text"] for m in messages][-1] == "x"  # the other reply's message survived
 
 
-def test_a_map_whose_generation_died_shows_as_failed_and_is_marked_at_startup(
-    session, make, clock
-):
+def test_a_map_whose_generation_died_shows_as_failed_and_is_marked_at_startup(session, make, clock):
     view = make(Curricula).start("gardening")  # generation never runs: the process "died"
     assert make(Curricula).get(view.id).status is CurriculumStatus.GENERATING
 

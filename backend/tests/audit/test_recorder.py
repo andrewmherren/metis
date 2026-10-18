@@ -104,4 +104,5 @@ def test_audited_llm_records_failures_and_reraises(sink):
         llm.generate(system="s", prompt="p", output_type=CheckQuestion, model="m", effort="low")
     [event] = sink.of_kind("llm_call")
     assert "failed" in event.summary
-    assert event.data["error"] == "LLMError: boom"
+    assert event.data["error"] == "LLMError"
+    assert event.data["message"] == "boom"  # in `sensitive`: an error can echo the prompt

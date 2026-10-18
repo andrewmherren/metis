@@ -12,7 +12,10 @@ from fastapi.responses import JSONResponse
 
 from app import audit
 from app.accounts import Unauthorized
+from app.accounts.usage import SpendLimitReached
 from app.api import account, client
+from app.api.deps import get_write_limit
+from app.api.limits import Busy
 from app.api.routes import router
 from app.audit.context import AuditContext, bind, use
 from app.audit.retention import purge_expired
@@ -70,11 +73,14 @@ async def audit_requests(request: Request, call_next):
     """Tag everything a request does with one id; record state-changing calls."""
     request_id = str(uuid.uuid4())
     started = time.perf_counter()
+    writing = request.url.path.startswith("/api/") and request.method not in _READS
+    if writing and not get_write_limit().allow(_client_ip(request)):
+        return _error(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests. Please slow down.")
     with bind(request_id=request_id) as ctx:
         # Kept on the request too: the 500 handler runs outside this block (review B2).
         request.state.audit = ctx
         response = await call_next(request)
-        if request.url.path.startswith("/api/") and request.method != "GET":
+        if writing:
             audit.record(
                 audit.Kind.REQUEST,
                 f"{request.method} {request.url.path} → {response.status_code}",
@@ -87,6 +93,15 @@ async def audit_requests(request: Request, call_next):
             )
     response.headers["X-Request-ID"] = request_id
     return response
+
+
+_READS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _client_ip(request: Request) -> str:
+    # Direct connections in development. Behind a proxy (Stage 2) this must read the
+    # proxy's forwarded address instead, or every learner shares one limit.
+    return request.client.host if request.client else "unknown"
 
 
 @app.get("/api/health")
@@ -118,6 +133,8 @@ _ERRORS: list[tuple[type[Exception], int, str | None]] = [
     (NotFound, status.HTTP_404_NOT_FOUND, None),
     (Unauthorized, status.HTTP_401_UNAUTHORIZED, None),
     (LimitReached, status.HTTP_403_FORBIDDEN, None),
+    (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS, None),
+    (Busy, status.HTTP_429_TOO_MANY_REQUESTS, None),
     (Conflict, status.HTTP_409_CONFLICT, None),
     (InvalidInput, status.HTTP_422_UNPROCESSABLE_CONTENT, None),
     (ConfigError, status.HTTP_503_SERVICE_UNAVAILABLE, None),

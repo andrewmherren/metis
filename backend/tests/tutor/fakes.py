@@ -27,13 +27,15 @@ class FakeLLM:
     calls: list[Call] = field(default_factory=list)
     partials: list[dict] = field(default_factory=list)
 
-    def generate(self, *, system, prompt, output_type, model, effort) -> Any:
+    def generate(self, *, system, prompt, output_type, model, effort, on_usage=None) -> Any:
         self.calls.append(Call(system, prompt, output_type, model, effort))
         response = self.responses.pop(0)
         assert isinstance(response, output_type), f"expected {output_type}, queued {response}"
         return response
 
-    def generate_streaming(self, *, system, prompt, output_type, model, effort, on_partial):
+    def generate_streaming(
+        self, *, system, prompt, output_type, model, effort, on_partial, on_usage=None
+    ):
         response = self.generate(
             system=system, prompt=prompt, output_type=output_type, model=model, effort=effort
         )

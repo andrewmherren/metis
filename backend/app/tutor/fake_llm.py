@@ -18,7 +18,7 @@ import time
 from pydantic import BaseModel
 
 from app.llm import Effort
-from app.llm.client import PartialCallback, T
+from app.llm.client import PartialCallback, T, Usage, UsageCallback
 from app.llm.research import Source
 from app.llm.streaming import consume_json_stream
 from app.tutor.resources import ResourceSuggestions, SuggestedLink
@@ -78,9 +78,13 @@ class FakeTutorLLM:
         output_type: type[T],
         model: str,
         effort: Effort,
+        on_usage: UsageCallback | None = None,
     ) -> T:
         # The canned response already is an `output_type`; validating it just proves so.
-        return output_type.model_validate(self._canned(prompt, output_type))
+        result = output_type.model_validate(self._canned(prompt, output_type))
+        if on_usage is not None:  # about 4 characters a token, so metering can be tested
+            on_usage(Usage(len(system + prompt) // 4, len(result.model_dump_json()) // 4))
+        return result
 
     def _canned(self, prompt: str, output_type: type[BaseModel]) -> BaseModel:
         inputs = _LEARNER_INPUT.findall(prompt)
@@ -148,9 +152,15 @@ class FakeTutorLLM:
         model: str,
         effort: Effort,
         on_partial: PartialCallback,
+        on_usage: UsageCallback | None = None,
     ) -> T:
         full = self.generate(
-            system=system, prompt=prompt, output_type=output_type, model=model, effort=effort
+            system=system,
+            prompt=prompt,
+            output_type=output_type,
+            model=model,
+            effort=effort,
+            on_usage=on_usage,
         )
         text = full.model_dump_json()
 
@@ -266,7 +276,11 @@ def _assessment(prompt: str, answers: list[str]) -> AssessmentTurn:
 class FakeResearcher:
     """Canned "web search" (TECH_SPEC D33): two made-up pages on example.org per search."""
 
-    def research(self, *, system: str, prompt: str, model: str) -> list[Source]:
+    def research(
+        self, *, system: str, prompt: str, model: str, on_usage: UsageCallback | None = None
+    ) -> list[Source]:
+        if on_usage is not None:
+            on_usage(Usage(len(prompt) // 4, 200, web_searches=1))
         slug = re.sub(r"[^a-z0-9]+", "-", prompt.splitlines()[-1].lower()).strip("-")[:40]
         return [
             Source(

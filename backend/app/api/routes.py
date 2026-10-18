@@ -13,6 +13,7 @@ from app.api.deps import (
     Generator,
     LearnerDep,
     LessonsDep,
+    ModelCall,
     PathDep,
     PrincipalDep,
     ReassessorDep,
@@ -89,7 +90,7 @@ def delete_curriculum(curriculum_id: uuid.UUID, curricula: CurriculaDep) -> None
     curricula.delete(curriculum_id)
 
 
-@router.post("/curricula/{curriculum_id}/next")
+@router.post("/curricula/{curriculum_id}/next", dependencies=[ModelCall])
 def next_step(
     curriculum_id: uuid.UUID,
     path: PathDep,
@@ -103,12 +104,12 @@ def next_step(
     return NextOut.of(result)
 
 
-@router.post("/curricula/{curriculum_id}/choose")
+@router.post("/curricula/{curriculum_id}/choose", dependencies=[ModelCall])
 def choose(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> NextOut:
     return NextOut.of(path.choose(curriculum_id, body.concept_key))
 
 
-@router.post("/curricula/{curriculum_id}/start")
+@router.post("/curricula/{curriculum_id}/start", dependencies=[ModelCall])
 def start_concept(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> NextOut:
     return NextOut.of(path.start_concept(curriculum_id, body.concept_key))
 
@@ -124,7 +125,7 @@ def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) ->
     return CurriculumOut.of_view(path.move_on(curriculum_id, body.concept_key))
 
 
-@router.post("/lessons/{lesson_id}/reply")
+@router.post("/lessons/{lesson_id}/reply", dependencies=[ModelCall])
 def reply(
     lesson_id: uuid.UUID,
     body: ReplyRequest,
@@ -139,7 +140,7 @@ def reply(
     return ReplyOut.of(result)
 
 
-@router.post("/lessons/{lesson_id}/more")
+@router.post("/lessons/{lesson_id}/more", dependencies=[ModelCall])
 def more_questions(lesson_id: uuid.UUID, lessons: LessonsDep) -> ReplyOut:
     """A passed lesson: another question from a new angle, on the learner's request."""
     return ReplyOut.of(lessons.more(lesson_id))
@@ -151,39 +152,39 @@ def load(gauge: GaugeDep) -> LoadOut:
     return LoadOut.of(gauge.reading())
 
 
-@router.get("/lessons/{lesson_id}/resources")
+@router.post("/lessons/{lesson_id}/resources")  # writes on first use: not a GET (review B4)
 def lesson_resources(lesson_id: uuid.UUID, lessons: LessonsDep) -> LessonResources:
     """Practice ideas and further-reading links for a lesson (generated on first request)."""
     return lessons.resources(lesson_id)
 
 
-@router.post("/lessons/{lesson_id}/advance")
+@router.post("/lessons/{lesson_id}/advance", dependencies=[ModelCall])
 def advance(lesson_id: uuid.UUID, lessons: LessonsDep) -> NextOut:
     """Leave a lesson the tutor is confident about and get what's next."""
     return NextOut.of(lessons.advance(lesson_id))
 
 
-@router.post("/curricula/{curriculum_id}/questions")
+@router.post("/curricula/{curriculum_id}/questions", dependencies=[ModelCall])
 def ask_question(
     curriculum_id: uuid.UUID, body: QuestionRequest, tangents: TangentsDep
 ) -> QuestionOut:
     return QuestionOut.of(tangents.ask(curriculum_id, body.question))
 
 
-@router.post("/curricula/{curriculum_id}/assessment")
+@router.post("/curricula/{curriculum_id}/assessment", dependencies=[ModelCall])
 def start_assessment(curriculum_id: uuid.UUID, assessments: AssessmentsDep) -> AssessmentOut:
     """Start (or resume) a brief placement conversation."""
     return AssessmentOut.of(assessments.start(curriculum_id))
 
 
-@router.post("/assessments/{assessment_id}/reply")
+@router.post("/assessments/{assessment_id}/reply", dependencies=[ModelCall])
 def reply_assessment(
     assessment_id: uuid.UUID, body: AssessmentReplyRequest, assessments: AssessmentsDep
 ) -> AssessmentOut:
     return AssessmentOut.of(assessments.reply(assessment_id, body.message))
 
 
-@router.post("/assessments/{assessment_id}/finish")
+@router.post("/assessments/{assessment_id}/finish", dependencies=[ModelCall])
 def finish_assessment(assessment_id: uuid.UUID, assessments: AssessmentsDep) -> AssessmentOut:
     """Place the learner now with what the conversation has shown so far."""
     return AssessmentOut.of(assessments.finish(assessment_id))

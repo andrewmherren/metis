@@ -10,6 +10,8 @@ today (anthropic_research.py), others later.
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from app.llm.client import UsageCallback
+
 
 @dataclass(frozen=True)
 class Source:
@@ -26,7 +28,9 @@ class Source:
 
 
 class Researcher(Protocol):
-    def research(self, *, system: str, prompt: str, model: str) -> list[Source]:
+    def research(
+        self, *, system: str, prompt: str, model: str, on_usage: UsageCallback | None = None
+    ) -> list[Source]:
         """Search the web as the prompt asks; return the sources quoted, most used first."""
         ...
 
@@ -34,5 +38,7 @@ class Researcher(Protocol):
 class NoResearch:
     """Citations off (CITATIONS=false), or a provider without web search."""
 
-    def research(self, *, system: str, prompt: str, model: str) -> list[Source]:
+    def research(
+        self, *, system: str, prompt: str, model: str, on_usage: UsageCallback | None = None
+    ) -> list[Source]:
         return []

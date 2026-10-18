@@ -83,7 +83,7 @@ export const api = {
     settings: Partial<SettingsRequest>,
   ) => request<Curriculum>("PUT", `/curricula/${id}/settings`, settings),
   lessonResources: (lessonId: string) =>
-    request<LessonResources>("GET", `/lessons/${lessonId}/resources`),
+    request<LessonResources>("POST", `/lessons/${lessonId}/resources`),
   deleteCurriculum: (id: string) => request<void>("DELETE", `/curricula/${id}`),
   next: (id: string) => request<NextStep>("POST", `/curricula/${id}/next`),
   choose: (id: string, conceptKey: string) =>

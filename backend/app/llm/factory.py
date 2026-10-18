@@ -21,19 +21,27 @@ def build_llm(settings: Settings) -> StructuredLLM:
     match settings.llm_provider:
         case "anthropic":
             key = _require(settings.anthropic_api_key, "ANTHROPIC_API_KEY")
-            return AnthropicLLM(api_key=key)
+            return AnthropicLLM(
+                api_key=key,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=settings.llm_max_retries,
+            )
         case "openai":
             key = _require(settings.openai_api_key, "OPENAI_API_KEY")
             return OpenAICompatibleLLM(
                 api_key=key,
                 base_url=settings.openai_base_url,
                 send_reasoning_effort=settings.openai_reasoning_effort,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=settings.llm_max_retries,
             )
         case "ollama":
             return OpenAICompatibleLLM(
                 api_key="ollama",  # Ollama ignores the key, but the SDK requires one
                 base_url=settings.ollama_base_url,
                 send_reasoning_effort=settings.openai_reasoning_effort,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=settings.llm_max_retries,
             )
         case "fake":
             raise ConfigError("The fake provider is built by app.tutor.factory.build_tutors")
@@ -43,7 +51,9 @@ def build_researcher(settings: Settings) -> Researcher:
     """Web search for citations (TECH_SPEC D33): Claude's tool, or none."""
     if settings.citations and settings.llm_provider == "anthropic":
         return AnthropicResearcher(
-            api_key=_require(settings.anthropic_api_key, "ANTHROPIC_API_KEY")
+            api_key=_require(settings.anthropic_api_key, "ANTHROPIC_API_KEY"),
+            timeout=settings.research_timeout_seconds,
+            max_retries=settings.llm_max_retries,
         )
     return NoResearch()  # off, or a provider without web search (yet)
 

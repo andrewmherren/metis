@@ -560,7 +560,7 @@ def test_lesson_resources_are_generated_once_and_follow_the_link_setting(client,
     cid = start(client)
     current = lesson(client, cid)
 
-    first = client.get(f"/api/lessons/{current['id']}/resources").json()
+    first = client.post(f"/api/lessons/{current['id']}/resources").json()
     assert first["source"] == "search"
     assert first["practice_ideas"]
     assert first["links"][0]["kind"] == "search"
@@ -569,11 +569,11 @@ def test_lesson_resources_are_generated_once_and_follow_the_link_setting(client,
     calls = []
     original = llm.generate
     monkeypatch.setattr(llm, "generate", lambda **kw: calls.append(1) or original(**kw))
-    assert client.get(f"/api/lessons/{current['id']}/resources").json() == first  # cached
+    assert client.post(f"/api/lessons/{current['id']}/resources").json() == first  # cached
     assert calls == []
 
     client.put(f"/api/curricula/{cid}/settings", json={"resource_links": "model"})
-    switched = client.get(f"/api/lessons/{current['id']}/resources").json()
+    switched = client.post(f"/api/lessons/{current['id']}/resources").json()
     assert switched["source"] == "model"
     assert switched["links"][0] == {
         "title": "(Fake) Beginner guide",

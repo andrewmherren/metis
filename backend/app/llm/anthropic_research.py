@@ -9,7 +9,8 @@ from typing import Any
 
 import anthropic
 
-from app.llm.client import LLMError, LLMRefusalError
+from app.llm.anthropic_client import DEFAULT_RETRIES, usage_of
+from app.llm.client import LLMError, LLMRefusalError, Usage, UsageCallback
 from app.llm.research import Source
 
 _MAX_TOKENS = 4000
@@ -22,33 +23,48 @@ class AnthropicResearcher:
         api_key: str | None = None,
         client: anthropic.Anthropic | None = None,
         max_searches: int = 3,
+        timeout: float = 180.0,  # searching and reading takes longer than one reply (S2)
+        max_retries: int = DEFAULT_RETRIES,
     ) -> None:
-        self._client = client or anthropic.Anthropic(api_key=api_key)
+        self._client = client or anthropic.Anthropic(
+            api_key=api_key, timeout=timeout, max_retries=max_retries
+        )
         self._tools: Any = [
             {"type": "web_search_20250305", "name": "web_search", "max_uses": max_searches}
         ]
 
-    def research(self, *, system: str, prompt: str, model: str) -> list[Source]:
+    def research(
+        self, *, system: str, prompt: str, model: str, on_usage: UsageCallback | None = None
+    ) -> list[Source]:
         messages: list[Any] = [{"role": "user", "content": prompt}]
         blocks: list[Any] = []
-        for _ in range(_MAX_CONTINUATIONS + 1):
-            try:
-                response = self._client.messages.create(
-                    model=model,
-                    max_tokens=_MAX_TOKENS,
-                    system=system,
-                    messages=messages,
-                    tools=self._tools,
-                )
-            except anthropic.APIError as exc:
-                raise LLMError(f"Claude web search failed: {exc}") from exc
-            if response.stop_reason == "refusal":
-                raise LLMRefusalError("Claude declined this search")
-            blocks += response.content
-            if response.stop_reason != "pause_turn":
-                break
-            messages = [messages[0], {"role": "assistant", "content": response.content}]
+        used = Usage()
+        try:
+            for _ in range(_MAX_CONTINUATIONS + 1):
+                response = self._call(model, system, messages)
+                used += usage_of(response.usage)
+                if response.stop_reason == "refusal":
+                    raise LLMRefusalError("Claude declined this search")
+                blocks += response.content
+                if response.stop_reason != "pause_turn":
+                    break
+                messages = [messages[0], {"role": "assistant", "content": response.content}]
+        finally:
+            if on_usage is not None:
+                on_usage(used)
         return sources_from(blocks)
+
+    def _call(self, model: str, system: str, messages: list[Any]) -> Any:
+        try:
+            return self._client.messages.create(
+                model=model,
+                max_tokens=_MAX_TOKENS,
+                system=system,
+                messages=messages,
+                tools=self._tools,
+            )
+        except anthropic.APIError as exc:
+            raise LLMError(f"Claude web search failed: {exc}") from exc
 
 
 def sources_from(blocks: list[Any]) -> list[Source]:

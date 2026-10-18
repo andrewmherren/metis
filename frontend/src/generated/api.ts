@@ -32,7 +32,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Curriculum */
+        /**
+         * Get Curriculum
+         * @description Polled while a map grows, so it only reads: GETs never write or spend (review B4).
+         */
         get: operations["get_curriculum_api_curricula__curriculum_id__get"];
         put?: never;
         post?: never;
@@ -229,13 +232,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Lesson Resources
          * @description Practice ideas and further-reading links for a lesson (generated on first request).
          */
-        get: operations["lesson_resources_api_lessons__lesson_id__resources_get"];
-        put?: never;
-        post?: never;
+        post: operations["lesson_resources_api_lessons__lesson_id__resources_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1388,7 +1391,7 @@ export interface operations {
             };
         };
     };
-    lesson_resources_api_lessons__lesson_id__resources_get: {
+    lesson_resources_api_lessons__lesson_id__resources_post: {
         parameters: {
             query?: never;
             header?: never;
