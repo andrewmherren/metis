@@ -5,7 +5,7 @@ import { deleteMap, GOOD, send, startMap } from "./helpers";
 test("a learner draws a map, learns an idea to 100% and moves on", async ({ page }) => {
   const id = await startMap(page, "e2e: how bread rises");
 
-  await expect(page.getByText(/Up next:/)).toBeVisible();
+  await expect(page.locator(".map-fact-label", { hasText: "Up next" })).toBeVisible();
   const next = page.locator("form").getByRole("button", { name: "Next lesson →" });
   await expect(next).toBeDisabled();
 
