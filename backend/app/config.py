@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings
 from app.domain import AuthProviderName, GaugeName, LLMProvider, PaymentsName
 
 Environment = Literal["dev", "prod"]
+_DEV_SECRETS_KEY = "development only: not a secret"
 
 
 class ConfigError(ValueError):
@@ -28,6 +29,13 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://app:app@db:5432/app"
     # Host names the API answers to (comma-separated). "*" only in development.
     allowed_hosts: str = "*"
+    # Where the client's address comes from (the per-address write limit): the connection
+    # itself (development), or CloudFront's CloudFront-Viewer-Address header (TECH_SPEC D41).
+    # "cloudfront" is only safe when nothing but CloudFront can reach the app.
+    client_address_from: Literal["direct", "cloudfront"] = "direct"
+    # Encrypts secrets entered in the admin dashboard (TECH_SPEC D42). Development falls
+    # back to a fixed, public key; production refuses to start without a real one.
+    secrets_key: SecretStr | None = None
     # Only invited, verified emails and admins may use the app (D38). The admin dashboard
     # can change this and the other knobs in app/runtime.py while the app runs.
     invite_only: bool = False
@@ -63,6 +71,11 @@ class Settings(BaseSettings):
     oidc_issuer: str = ""  # the `iss` in tokens, e.g. http://localhost:8080/realms/teacher
     oidc_client_id: str = ""  # the public (PKCE) client the frontend signs in with
     oidc_jwks_url: str = ""  # signing keys; defaults to the provider's path under the issuer
+    # Where to read the email when access tokens don't carry it (Cognito, TECH_SPEC D41).
+    oidc_userinfo_url: str = ""
+    # Signing out, for providers whose discovery document has no end_session_endpoint
+    # (Cognito's /logout); the browser adds client_id and logout_uri.
+    oidc_logout_url: str = ""
     cookie_secure: bool = False  # True when served over HTTPS (forced in prod)
     # The first admin (D38): an account that signs in with this email, once verified.
     admin_email: str = ""
@@ -96,6 +109,12 @@ class Settings(BaseSettings):
         return self.environment == "prod"
 
     @property
+    def vault_key(self) -> str:
+        if self.secrets_key is not None and self.secrets_key.get_secret_value():
+            return self.secrets_key.get_secret_value()
+        return "" if self.is_prod else _DEV_SECRETS_KEY
+
+    @property
     def hosts(self) -> list[str]:
         return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
 
@@ -111,6 +130,7 @@ class Settings(BaseSettings):
                 (not self.cookie_secure, "COOKIE_SECURE is off (cookies sent over HTTP)"),
                 (self.writes_per_minute_per_ip <= 0, "WRITES_PER_MINUTE_PER_IP=0 (no limit)"),
                 ("*" in self.hosts or not self.hosts, "ALLOWED_HOSTS allows any host"),
+                (not self.vault_key, "SECRETS_KEY is unset"),
             )
             if unsafe
         ]

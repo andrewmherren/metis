@@ -64,3 +64,15 @@ def test_bad_or_unknown_changes_are_refused(runtime, change):
     store, factory, _ = runtime
     with pytest.raises(ConfigError):
         store.save(factory, change, None, NOW)
+
+
+def test_secrets_under_another_key_are_ignored_not_fatal(runtime, session):
+    from app.models import AppSecretRow
+    from app.vault import Vault
+
+    store, factory, _ = runtime
+    other = Vault("a different SECRETS_KEY").encrypt("sk-test-0123456789abcdef")
+    session.add(AppSecretRow(name="openai_api_key", ciphertext=other, hint="…cdef", updated_at=NOW))
+    session.flush()
+    assert store.current(factory).openai_api_key == get_settings().openai_api_key
+    assert store.stored_secrets()["openai_api_key"].readable is False

@@ -10,7 +10,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.accounts.invites import Invite, Invites
-from app.admin import Admin, FeedbackNote, FeedbackSender, KnobView, TimelineEvent, UsageSummary
+from app.admin import (
+    Admin,
+    FeedbackNote,
+    FeedbackSender,
+    KnobView,
+    SecretView,
+    TimelineEvent,
+    UsageSummary,
+)
 from app.api.deps import (
     PrincipalDep,
     RuntimeDep,
@@ -70,6 +78,43 @@ def settings(admin: AdminDep) -> list[KnobOut]:
 @router.put("/settings")
 def change_settings(body: SettingsChange, admin: AdminDep) -> list[KnobOut]:
     return [KnobOut.of(k) for k in admin.change_settings(body.changes)]
+
+
+# --- model keys (D42): write-only; only the last four characters come back ---
+
+
+class SecretOut(Out):
+    name: str
+    label: str
+    help: str
+    source: str  # dashboard | env | none
+    hint: str | None
+    updated_at: datetime | None
+    readable: bool
+
+    @classmethod
+    def of(cls, secret: SecretView) -> "SecretOut":
+        return cls(**asdict(secret))
+
+
+class SecretChange(BaseModel):
+    value: str = Field(max_length=500)
+
+
+@router.get("/secrets")
+def secrets(admin: AdminDep) -> list[SecretOut]:
+    return [SecretOut.of(s) for s in admin.secrets()]
+
+
+@router.put("/secrets/{name}")
+def set_secret(name: str, body: SecretChange, admin: AdminDep) -> list[SecretOut]:
+    return [SecretOut.of(s) for s in admin.set_secret(name, body.value)]
+
+
+@router.delete("/secrets/{name}")
+def remove_secret(name: str, admin: AdminDep) -> list[SecretOut]:
+    """Back to the .env value, if there is one."""
+    return [SecretOut.of(s) for s in admin.set_secret(name, None)]
 
 
 # --- usage ---

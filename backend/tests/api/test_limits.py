@@ -76,6 +76,19 @@ def test_writes_per_address_are_limited_but_reads_are_not(client, monkeypatch):
     assert client.get("/api/curricula").status_code == 200
 
 
+def test_behind_cloudfront_each_viewer_has_their_own_limit(client, monkeypatch):
+    """Every connection comes from CloudFront; the viewer's address is in a header (D41)."""
+    monkeypatch.setattr(get_settings(), "writes_per_minute_per_ip", 1)
+    monkeypatch.setattr(get_settings(), "client_address_from", "cloudfront")
+    get_runtime.cache_clear()
+    one = {"CloudFront-Viewer-Address": "198.51.100.7:51000"}
+    other = {"CloudFront-Viewer-Address": "2001:db8::7:51001"}
+    topic = {"topic": "Knots"}
+    assert client.post("/api/curricula", json=topic, headers=one).status_code == 202
+    assert client.post("/api/curricula", json=topic, headers=one).status_code == 429
+    assert client.post("/api/curricula", json=topic, headers=other).status_code == 202
+
+
 def test_oversized_bodies_are_refused_before_anything_reads_them(client):
     huge = {"topic": "x" * (70 * 1024)}
     assert client.post("/api/curricula", json=huge).status_code == 413
@@ -97,7 +110,7 @@ def test_api_responses_carry_security_headers(client):
 
 
 def test_production_refuses_unsafe_settings():
-    from pydantic import ValidationError
+    from pydantic import SecretStr, ValidationError
 
     from app.config import Settings
 
@@ -110,7 +123,12 @@ def test_production_refuses_unsafe_settings():
     with pytest.raises(ValidationError, match="AUTH_PROVIDER=none") as refused:
         Settings(**base, auth_provider="none", cookie_secure=False, allowed_hosts="*")
     assert "COOKIE_SECURE" in str(refused.value) and "ALLOWED_HOSTS" in str(refused.value)
+    assert "SECRETS_KEY" in str(refused.value)  # dashboard secrets need a real key (D42)
     safe = Settings(
-        **base, auth_provider="cognito", cookie_secure=True, allowed_hosts="api.example.com"
+        **base,
+        auth_provider="cognito",
+        cookie_secure=True,
+        allowed_hosts="api.example.com",
+        secrets_key=SecretStr("a long random value"),
     )
     assert safe.is_prod and safe.hosts == ["api.example.com"]

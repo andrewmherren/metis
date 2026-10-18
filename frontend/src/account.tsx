@@ -78,12 +78,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         navigate("/", { replace: true });
       }}
     >
-      <SignedInLearner>{children}</SignedInLearner>
+      <SignedInLearner config={auth}>{children}</SignedInLearner>
     </AuthProvider>
   );
 }
 
-function SignedInLearner({ children }: { children: ReactNode }) {
+function SignedInLearner({ children, config }: { children: ReactNode; config: AuthConfig }) {
   const auth = useAuth();
   const token = auth.user?.access_token;
   // Requests carry the token from the first render that has it.
@@ -94,10 +94,20 @@ function SignedInLearner({ children }: { children: ReactNode }) {
     <Learner
       canSignIn
       signIn={() => void auth.signinRedirect()}
-      signUp={() => void auth.signinRedirect({ prompt: "create" })}
+      // Keycloak opens on its sign-up form; Cognito's sign-in page links to its own.
+      signUp={() =>
+        void auth.signinRedirect(config.provider === "keycloak" ? { prompt: "create" } : {})
+      }
       signOut={() => {
         setAccessTokenSource(() => undefined);
-        void auth.signoutRedirect();
+        if (config.logout_url) {
+          // Cognito names no end_session_endpoint for discovery to find (TECH_SPEC D41).
+          const back = encodeURIComponent(window.location.origin);
+          const to = `${config.logout_url}?client_id=${config.client_id}&logout_uri=${back}`;
+          void auth.removeUser().then(() => window.location.assign(to));
+        } else {
+          void auth.signoutRedirect();
+        }
       }}
       identity={token}
     >

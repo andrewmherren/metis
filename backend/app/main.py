@@ -161,8 +161,13 @@ def _too_large(request: Request) -> bool:
 
 
 def _client_ip(request: Request) -> str:
-    # Direct connections in development. Behind a proxy (Stage 2) this must read the
-    # proxy's forwarded address instead, or every learner shares one limit.
+    """Behind CloudFront every connection comes from CloudFront, so the learner's address is
+    the one it reports, or everyone would share one limit (D41). Only CloudFront can reach
+    the server, so nobody else can set that header."""
+    if get_settings().client_address_from == "cloudfront":
+        viewer = request.headers.get("cloudfront-viewer-address")  # "ip:port"; IPv6 unbracketed
+        if viewer:
+            return viewer.rsplit(":", 1)[0]
     return request.client.host if request.client else "unknown"
 
 

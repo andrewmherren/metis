@@ -108,6 +108,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ),
     ErrorCode.INVITE_ONLY: "We're invite only right now. Check back soon.",
     ErrorCode.ADMINS_ONLY: "That's for admins only.",
+    ErrorCode.BAD_SETTING: "Not saved: {reason}",
     ErrorCode.NOTHING_TO_SAVE: "There's nothing to save settings for yet.",
     ErrorCode.GENERATION_FAILED: "Something went wrong drawing the map. Please try again.",
     ErrorCode.GENERATION_INTERRUPTED: "Drawing the map was interrupted. Please try again.",

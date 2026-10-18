@@ -11,7 +11,7 @@ CLIENT = "teacher-web"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def token(subject="user-1", email="learner@example.test", key=KEY, **claims) -> str:
+def token(subject="user-1", email: str | None = "learner@example.test", key=KEY, **claims) -> str:
     now = int(time.time())
     payload = {
         "iss": ISSUER,

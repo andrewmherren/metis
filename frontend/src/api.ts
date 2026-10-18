@@ -33,6 +33,7 @@ export type AccountSettings = Me["settings"];
 export type AuditLevel = AccountSettings["audit_level"];
 // The admin dashboard (TECH_SPEC D38)
 export type Knob = Schemas["KnobOut"];
+export type ModelKey = Schemas["SecretOut"]; // write-only: a hint, never the value (D42)
 export type Usage = Schemas["UsageOut"];
 export type Invite = Schemas["InviteOut"];
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
@@ -135,6 +136,11 @@ export const api = {
     settings: () => request<Knob[]>("GET", "/admin/settings"),
     changeSettings: (changes: Record<string, unknown>) =>
       request<Knob[]>("PUT", "/admin/settings", { changes }),
+    secrets: () => request<ModelKey[]>("GET", "/admin/secrets"),
+    setSecret: (name: string, value: string) =>
+      request<ModelKey[]>("PUT", `/admin/secrets/${encodeURIComponent(name)}`, { value }),
+    removeSecret: (name: string) =>
+      request<ModelKey[]>("DELETE", `/admin/secrets/${encodeURIComponent(name)}`),
     usage: (days: number) => request<Usage>("GET", `/admin/usage?days=${days}`),
     invites: () => request<Invite[]>("GET", "/admin/invites"),
     invite: (email: string, send: boolean) =>

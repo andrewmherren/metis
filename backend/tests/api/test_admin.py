@@ -27,6 +27,8 @@ ROUTES = [
     ("post", "/api/admin/invites"),
     ("get", "/api/admin/feedback"),
     ("get", "/api/admin/feedback/senders"),
+    ("get", "/api/admin/secrets"),
+    ("put", "/api/admin/secrets/anthropic_api_key"),
 ]
 
 
@@ -48,7 +50,7 @@ def test_settings_change_live_and_reset(admin, client):
     assert admin.get("/api/me").json()["invite_only"] is True
 
     bad = admin.put("/api/admin/settings", json={"changes": {"daily_budget_usd": "lots"}})
-    assert bad.status_code == 503  # refused; nothing changed
+    assert bad.status_code == 422 and bad.json()["code"] == "bad_setting"  # refused
     admin.put("/api/admin/settings", json={"changes": {"invite_only": None}})
     assert admin.get("/api/me").json()["invite_only"] is False
 
@@ -89,3 +91,40 @@ def test_feedback_is_reviewed_in_order_filtered_and_resolved(admin, client):
     assert done["resolved"]
     assert [n["text"] for n in admin.get("/api/admin/feedback").json()] == ["second"]
     assert admin.put("/api/admin/feedback/999999/resolved", json={}).status_code == 404
+
+
+KEY = "sk-test-0123456789abcdefWXYZ"
+
+
+def test_model_keys_are_write_only_encrypted_and_used(admin, session):
+    from sqlalchemy import select
+
+    from app.api.deps import get_runtime
+    from app.models import AppSecretRow
+
+    saved = admin.put("/api/admin/secrets/anthropic_api_key", json={"value": f" {KEY} "})
+    assert saved.status_code == 200 and KEY not in saved.text  # never sent back
+    anthropic = {s["name"]: s for s in saved.json()}["anthropic_api_key"]
+    assert (anthropic["source"], anthropic["hint"]) == ("dashboard", "…WXYZ")
+
+    stored = session.scalar(select(AppSecretRow))
+    assert stored is not None and KEY not in stored.ciphertext  # encrypted at rest
+    key = get_runtime().latest().anthropic_api_key
+    assert key is not None and key.get_secret_value() == KEY  # in use
+
+    bad = admin.put("/api/admin/secrets/anthropic_api_key", json={"value": "short"})
+    assert bad.status_code == 422 and bad.json()["code"] == "bad_setting"
+    unknown = admin.put("/api/admin/secrets/database_url", json={"value": KEY})
+    assert unknown.status_code == 422
+
+    removed = admin.delete("/api/admin/secrets/anthropic_api_key").json()
+    assert {s["name"]: s for s in removed}["anthropic_api_key"]["source"] != "dashboard"
+    assert session.scalar(select(AppSecretRow)) is None
+
+
+def test_switching_provider_needs_its_models_named(admin):
+    to_openai = {"changes": {"llm_provider": "openai"}}
+    refused = admin.put("/api/admin/settings", json=to_openai)
+    assert refused.status_code == 422 and "SMART_MODEL" in refused.json()["detail"]
+    named = {"changes": {"llm_provider": "openai", "smart_model": "gpt-test"}}
+    assert admin.put("/api/admin/settings", json=named).status_code == 200

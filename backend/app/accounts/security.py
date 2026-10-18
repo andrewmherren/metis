@@ -26,6 +26,7 @@ class SecurityKind(StrEnum):
     EMAIL_VERIFIED = "email_verified"
     ADMIN_GRANTED = "admin_granted"  # ADMIN_EMAIL signed in, verified (D38)
     ADMIN_SETTINGS_CHANGED = "admin_settings_changed"  # runtime settings (D38)
+    ADMIN_SECRET_CHANGED = "admin_secret_changed"  # a model key set or removed (D42)
     INVITED = "invited"  # an email added to the invite list
     INVITE_REVOKED = "invite_revoked"
 

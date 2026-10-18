@@ -16,8 +16,21 @@
   margin-bottom: 1rem;
 }
 
-.admin-toolbar input[type="email"] {
+.admin-toolbar input[type="email"],
+.admin-toolbar input[type="password"] {
   width: min(320px, 100%);
+}
+
+.admin-key {
+  padding-top: 0.75rem;
+}
+
+.admin-key p {
+  margin: 0.35rem 0 0.5rem;
+}
+
+.admin-key .admin-toolbar {
+  margin-bottom: 0;
 }
 
 .admin-toolbar input[type="checkbox"],

@@ -1,6 +1,7 @@
 """What an admin can see and do (TECH_SPEC D38). Every method checks the caller is an admin.
 
 - Settings: the runtime knobs (app/runtime.py), with their .env defaults.
+- Model keys: secrets stored encrypted (app/vault.py, D42); never shown again once saved.
 - Usage: what the models cost, and how much the app is used.
 - Invites: the list that lets people in while the app is invite only.
 - Feedback: notes reviewed one after another, resolved as they're dealt with, filtered by
@@ -20,8 +21,9 @@ from sqlalchemy.orm import Session
 from app.accounts import Principal, SecurityKind, record_security
 from app.accounts.invites import Invite, Invites
 from app.accounts.usage import spent_since
+from app.config import ConfigError
 from app.errors import AppError, ErrorCode
-from app.learning.errors import NotFound
+from app.learning.errors import InvalidInput, NotFound
 from app.models import (
     AuditEventRow,
     CurriculumRow,
@@ -31,6 +33,7 @@ from app.models import (
     ModelUsageRow,
 )
 from app.runtime import KNOBS, RuntimeSettings
+from app.vault import SECRETS
 
 TIMELINE = timedelta(minutes=15)  # how much of the audit trail a note shows before it
 
@@ -50,6 +53,17 @@ class KnobView:
     value: Any
     default: Any  # the .env value
     overridden: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SecretView:
+    name: str
+    label: str
+    help: str
+    source: str  # "dashboard", "env" (from .env), or "none"
+    hint: str | None  # the last four characters, when stored here
+    updated_at: datetime | None
+    readable: bool  # False: stored under another SECRETS_KEY, so not in use
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +158,10 @@ class Admin:
 
     def change_settings(self, changes: dict[str, Any]) -> list[KnobView]:
         now = self._clock()
-        self._runtime.save(self._session_factory, changes, self._principal.learner_id, now)
+        try:
+            self._runtime.save(self._session_factory, changes, self._principal.learner_id, now)
+        except ConfigError as exc:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason=str(exc)) from exc
         record_security(
             self._session,
             SecurityKind.ADMIN_SETTINGS_CHANGED,
@@ -154,6 +171,54 @@ class Admin:
         )
         self._session.commit()
         return self.settings()
+
+    # --- model keys (D42) ---
+
+    def secrets(self) -> list[SecretView]:
+        self._runtime.current(self._session_factory)  # fresh from the database
+        stored, base = self._runtime.stored_secrets(), self._runtime.base
+        views = []
+        for spec in SECRETS:
+            held = stored.get(spec.name)
+            from_env = getattr(base, spec.name)
+            if held is not None and held.readable:
+                source = "dashboard"
+            elif from_env is not None and from_env.get_secret_value().strip():
+                source = "env"
+            else:
+                source = "none"
+            views.append(
+                SecretView(
+                    spec.name,
+                    spec.label,
+                    spec.help,
+                    source,
+                    held.hint if held else None,
+                    held.updated_at if held else None,
+                    held.readable if held else True,
+                )
+            )
+        return views
+
+    def set_secret(self, name: str, value: str | None) -> list[SecretView]:
+        """Store a key (None removes it, falling back to .env). Logged, never its value."""
+        now = self._clock()
+        try:
+            self._runtime.save_secret(
+                self._session_factory, name, value, self._principal.learner_id, now
+            )
+        except ConfigError as exc:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason=str(exc)) from exc
+        record_security(
+            self._session,
+            SecurityKind.ADMIN_SECRET_CHANGED,
+            self._principal.learner_id,
+            now,
+            name=name,
+            removed=value is None,
+        )
+        self._session.commit()
+        return self.secrets()
 
     # --- usage ---
 

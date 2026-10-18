@@ -108,6 +108,19 @@ class AppSettingRow(Base):
     updated_by: Mapped[uuid.UUID | None]  # the admin; no foreign key: the log outlives them
 
 
+class AppSecretRow(Base):
+    """A secret the admin entered, such as the model's API key, encrypted (app/vault.py,
+    TECH_SPEC D42). It overrides the .env value of the setting it's named after."""
+
+    __tablename__ = "app_secrets"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    ciphertext: Mapped[str] = mapped_column(Text)
+    hint: Mapped[str] = mapped_column(String(8))  # the last four characters, to recognize it
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class ModelUsageRow(Base):
     """One model call or web search: who it was for, what it used, what it cost (review S1).
 

@@ -9,15 +9,25 @@ Cognito (planned for AWS) are both plain OIDC, so they differ only in configurat
   carry no `aud`), so the claim naming the client is part of the preset.
 - In Docker, the browser reaches Keycloak at localhost while the backend reaches it by
   service name, so the issuer the tokens carry and the JWKS URL can differ.
+- Cognito's access tokens carry no email, so it's read from the provider's userinfo
+  endpoint with the same token, and remembered for a few minutes per user (TECH_SPEC D41).
 """
 
+import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+import httpx
 import jwt
 
 from app.config import ConfigError, Settings
 from app.domain import AuthProviderName
+
+logger = logging.getLogger(__name__)
+USERINFO_TTL_SECONDS = 600.0
+UserInfoFetch = Callable[[str], dict[str, Any]]  # access token -> the userinfo claims
 
 
 class InvalidToken(Exception):
@@ -43,6 +53,7 @@ class PublicAuthConfig:
     provider: AuthProviderName
     authority: str  # the issuer; the browser discovers endpoints from it
     client_id: str
+    logout_url: str | None = None  # when discovery has no end_session_endpoint (Cognito)
 
 
 class OidcIdentityProvider:
@@ -53,12 +64,16 @@ class OidcIdentityProvider:
         client_claim: str,
         jwks_url: str = "",
         keys: Any = None,  # tests: a fixed key instead of fetching the JWKS
+        userinfo: UserInfoFetch | None = None,  # where the email is, if not in the token
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._issuer = issuer
         self._client_id = client_id
         self._client_claim = client_claim
         self._keys = keys
         self._jwks = None if keys is not None else jwt.PyJWKClient(jwks_url, cache_keys=True)
+        self._userinfo, self._clock = userinfo, clock
+        self._emails: dict[str, tuple[float, str | None, bool]] = {}  # sub -> (until, ...)
 
     def verify(self, token: str) -> Identity:
         try:
@@ -77,9 +92,43 @@ class OidcIdentityProvider:
             raise InvalidToken(f"token was issued to another client ({self._client_claim})")
         if claims.get("token_use", "access") != "access":  # Cognito also issues id tokens
             raise InvalidToken("not an access token")
-        return Identity(
-            claims["iss"], claims["sub"], claims.get("email"), claims.get("email_verified") is True
-        )
+        email, verified = claims.get("email"), _true(claims.get("email_verified"))
+        if email is None and self._userinfo is not None:
+            email, verified = self._email_of(claims["sub"], token)
+        return Identity(claims["iss"], claims["sub"], email, verified)
+
+    def _email_of(self, subject: str, token: str) -> tuple[str | None, bool]:
+        """From the userinfo endpoint, remembered a while: not one call per request."""
+        now = self._clock()
+        cached = self._emails.get(subject)
+        if cached is not None and cached[0] > now:
+            return cached[1], cached[2]
+        assert self._userinfo is not None
+        try:
+            info = self._userinfo(token)
+        except (httpx.HTTPError, ValueError) as exc:
+            # Signed in, but without an email for now: invite checks will refuse them.
+            logger.warning("userinfo lookup failed: %s", exc)
+            return None, False
+        email, verified = info.get("email"), _true(info.get("email_verified"))
+        if len(self._emails) > 10_000:
+            self._emails.clear()
+        self._emails[subject] = (now + USERINFO_TTL_SECONDS, email, verified)
+        return email, verified
+
+
+def _true(value: Any) -> bool:
+    """Cognito's userinfo sends booleans as strings."""
+    return value is True or value == "true"
+
+
+def http_userinfo(url: str) -> UserInfoFetch:
+    def fetch(token: str) -> dict[str, Any]:
+        response = httpx.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=5.0)
+        response.raise_for_status()
+        return response.json()
+
+    return fetch
 
 
 # Per provider: the claim naming the client a token was issued to, and where the signing
@@ -99,8 +148,13 @@ def identity_provider(settings: Settings) -> IdentityProvider | None:
         raise ConfigError("Set OIDC_ISSUER and OIDC_CLIENT_ID to use accounts")
     provider = settings.auth_provider
     jwks_url = settings.oidc_jwks_url or settings.oidc_issuer.rstrip("/") + _JWKS_PATH[provider]
+    userinfo = http_userinfo(settings.oidc_userinfo_url) if settings.oidc_userinfo_url else None
     return OidcIdentityProvider(
-        settings.oidc_issuer, settings.oidc_client_id, _CLIENT_CLAIM[provider], jwks_url
+        settings.oidc_issuer,
+        settings.oidc_client_id,
+        _CLIENT_CLAIM[provider],
+        jwks_url,
+        userinfo=userinfo,
     )
 
 
@@ -108,5 +162,8 @@ def public_auth_config(settings: Settings) -> PublicAuthConfig | None:
     if settings.auth_provider == "none" or not settings.oidc_issuer:
         return None
     return PublicAuthConfig(
-        settings.auth_provider, settings.oidc_issuer, settings.oidc_client_id or ""
+        settings.auth_provider,
+        settings.oidc_issuer,
+        settings.oidc_client_id or "",
+        settings.oidc_logout_url or None,
     )

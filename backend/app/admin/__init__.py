@@ -1,4 +1,5 @@
-"""The admin dashboard's use cases (TECH_SPEC D38): settings, usage, invites, feedback."""
+"""The admin dashboard's use cases (TECH_SPEC D38): settings, model keys (D42), usage,
+invites, feedback."""
 
 from app.admin.service import (
     Admin,
@@ -6,6 +7,7 @@ from app.admin.service import (
     FeedbackSender,
     KnobView,
     NotAdmin,
+    SecretView,
     TimelineEvent,
     UsageSummary,
 )
@@ -16,6 +18,7 @@ __all__ = [
     "FeedbackSender",
     "KnobView",
     "NotAdmin",
+    "SecretView",
     "TimelineEvent",
     "UsageSummary",
 ]

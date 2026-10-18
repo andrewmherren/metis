@@ -70,5 +70,5 @@ def tier_models(settings: Settings) -> TierModels:
 
 def _require(secret, env_name: str) -> str:
     if secret is None or not secret.get_secret_value().strip():
-        raise ConfigError(f"Set {env_name} in .env")
+        raise ConfigError(f"Add the key in the admin dashboard (Model keys) or {env_name} in .env")
     return secret.get_secret_value()

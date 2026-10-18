@@ -1,14 +1,15 @@
 """Settings an admin can change while the app runs (TECH_SPEC D38).
 
-`.env` holds secrets, infrastructure and the *starting* values; the admin dashboard
-overrides the knobs listed in `KNOBS`, stored in `app_settings`. Each process re-reads the
-overrides at most every few seconds, and anything built from settings (policies, tutors,
-limits) is rebuilt when they change: see `derived`.
+`.env` holds infrastructure and the *starting* values; the admin dashboard overrides the
+knobs listed in `KNOBS`, stored in `app_settings`, and the secrets in `app.vault.SECRETS`
+(the model's API key, TECH_SPEC D42), stored encrypted in `app_secrets`. Each process
+re-reads both at most every few seconds, and anything built from settings (policies,
+tutors, limits) is rebuilt when they change: see `derived`.
 """
 
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -16,9 +17,11 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from app import vault
 from app.config import ConfigError, Settings
+from app.llm.factory import tier_models
 from app.llm.profiles import profile_assignment
-from app.models import AppSettingRow
+from app.models import AppSecretRow, AppSettingRow
 
 Kind = Literal["bool", "int", "float", "choice", "text"]
 
@@ -83,6 +86,28 @@ KNOBS: tuple[Knob, ...] = (
         "Writes per minute per address",
         "0 turns the limit off.",
         "int",
+    ),
+    Knob(
+        "llm_provider",
+        "Models",
+        "Provider",
+        "Whose models teach. Add its API key under Model keys.",
+        "choice",
+        ("anthropic", "openai"),
+    ),
+    Knob(
+        "smart_model",
+        "Models",
+        "Smart model",
+        "Empty: the provider's default (required for openai).",
+        "text",
+    ),
+    Knob(
+        "fast_model",
+        "Models",
+        "Fast model",
+        "Empty: the provider's default, else the smart model.",
+        "text",
     ),
     Knob(
         "model_profile",
@@ -161,6 +186,14 @@ KNOBS: tuple[Knob, ...] = (
 KNOB_NAMES = frozenset(knob.name for knob in KNOBS)
 REFRESH_SECONDS = 5.0
 
+
+@dataclass(frozen=True, slots=True)
+class StoredSecret:
+    hint: str  # "…abcd"
+    updated_at: datetime
+    readable: bool  # False: encrypted under another SECRETS_KEY, so ignored
+
+
 SessionFactory = Callable[[], Any]
 
 
@@ -171,6 +204,8 @@ class RuntimeSettings:
         self._base = base
         self._clock = clock
         self._overrides: dict[str, Any] = {}
+        self._secrets: dict[str, str] = {}
+        self._stored: dict[str, StoredSecret] = {}
         self._settings = base
         self._loaded_at = float("-inf")
         self.version = 0  # bumps whenever the overrides change
@@ -182,8 +217,9 @@ class RuntimeSettings:
             with session_factory() as session:
                 rows = session.scalars(select(AppSettingRow)).all()
                 overrides = {r.key: r.value for r in rows if r.key in KNOB_NAMES}
+                secret_rows = session.scalars(select(AppSecretRow)).all()
                 session.commit()
-            self._apply(overrides)
+            self._apply(overrides, self._decrypt(secret_rows))
         return self._settings
 
     @property
@@ -197,6 +233,10 @@ class RuntimeSettings:
 
     def overrides(self) -> dict[str, Any]:
         return dict(self._overrides)
+
+    def stored_secrets(self) -> dict[str, StoredSecret]:
+        """What the dashboard holds, by name: never the values."""
+        return dict(self._stored)
 
     def derived[T](self, name: str, build: Callable[[Settings], T]) -> T:
         """Something built from the settings, rebuilt only when they change."""
@@ -219,7 +259,7 @@ class RuntimeSettings:
             raise ConfigError(f"Not adjustable here: {sorted(unknown)}")
         overrides = {**self._overrides, **changes}
         overrides = {k: v for k, v in overrides.items() if v is not None}
-        settings = _validated(self._base, overrides)  # raises ConfigError on a bad value
+        settings = _validated(self._base, overrides, self._secrets)  # ConfigError if bad
         with session_factory() as session:
             for key, value in changes.items():
                 row = session.get(AppSettingRow, key)
@@ -234,24 +274,75 @@ class RuntimeSettings:
                 row.updated_at = now
                 row.updated_by = by
             session.commit()
-        self._apply({k: getattr(settings, k) for k in overrides})
-        self._loaded_at = self._clock()
+        self._apply({k: getattr(settings, k) for k in overrides}, self._secrets)
         return settings
 
-    def _apply(self, overrides: dict[str, Any]) -> None:
+    def save_secret(
+        self,
+        session_factory: SessionFactory,
+        name: str,
+        value: str | None,
+        by: uuid.UUID | None,
+        now: datetime,
+    ) -> None:
+        """Store a secret encrypted, or remove it (None) to fall back to .env (D42)."""
+        if name not in vault.SECRET_NAMES:
+            raise ConfigError(f"Not a secret the dashboard stores: {name}")
+        with session_factory() as session:
+            row = session.get(AppSecretRow, name)
+            if value is None:
+                if row is not None:
+                    session.delete(row)
+            else:
+                value = vault.checked(name, value)
+                if row is None:
+                    row = AppSecretRow(name=name)
+                    session.add(row)
+                row.ciphertext = vault.Vault(self._base.vault_key).encrypt(value)
+                row.hint = vault.hint(value)
+                row.updated_at = now
+                row.updated_by = by
+            session.flush()
+            secrets = self._decrypt(session.scalars(select(AppSecretRow)).all())
+            session.commit()
+        self._apply(self._overrides, secrets)
+
+    def _decrypt(self, rows: Sequence[AppSecretRow]) -> dict[str, str]:
+        """The stored secrets' values; notes which can be read, for the dashboard."""
+        box = vault.Vault(self._base.vault_key) if rows else None
+        values: dict[str, str] = {}
+        stored: dict[str, StoredSecret] = {}
+        for row in rows:
+            if box is None or row.name not in vault.SECRET_NAMES:
+                continue
+            value = box.decrypt(row.ciphertext)
+            stored[row.name] = StoredSecret(row.hint, row.updated_at, value is not None)
+            if value is not None:
+                values[row.name] = value
+        self._stored = stored
+        return values
+
+    def _apply(self, overrides: dict[str, Any], secrets: dict[str, str]) -> None:
         self._loaded_at = self._clock()
-        if overrides == self._overrides:
+        if overrides == self._overrides and secrets == self._secrets:
             return
-        self._settings = _validated(self._base, overrides) if overrides else self._base
-        self._overrides = overrides
+        if overrides or secrets:
+            self._settings = _validated(self._base, overrides, secrets)
+        else:
+            self._settings = self._base
+        self._overrides, self._secrets = overrides, secrets
         self.version += 1
 
 
-def _validated(base: Settings, overrides: dict[str, Any]) -> Settings:
-    """`base` with the overrides, checked like settings from the environment are."""
+def _validated(
+    base: Settings, overrides: dict[str, Any], secrets: dict[str, str] | None = None
+) -> Settings:
+    """`base` with the overrides and secrets, checked like settings from the environment."""
     try:
-        merged = Settings.model_validate({**base.model_dump(), **overrides})
+        merged = Settings.model_validate({**base.model_dump(), **overrides, **(secrets or {})})
     except ValidationError as exc:
         raise ConfigError(str(exc).splitlines()[0] + ": " + exc.errors()[0]["msg"]) from exc
     profile_assignment(merged.model_profile, merged.model_profile_trial)  # names exist
+    if merged.llm_provider != "fake":
+        tier_models(merged)  # the provider has models to use (OpenAI needs them named)
     return merged

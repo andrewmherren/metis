@@ -23,6 +23,7 @@ class AuthConfigOut(Out):
     provider: AuthProviderName
     authority: str
     client_id: str
+    logout_url: str | None = None  # Cognito: its /logout, as discovery doesn't name one
 
 
 class ClientConfig(Out):

@@ -4,6 +4,7 @@ import { useAccount } from "../account";
 import DevOptionsPanel from "../components/admin/DevOptionsPanel";
 import FeedbackReview from "../components/admin/FeedbackReview";
 import InvitesPanel from "../components/admin/InvitesPanel";
+import ModelKeysPanel from "../components/admin/ModelKeysPanel";
 import SettingsPanel from "../components/admin/SettingsPanel";
 import UsagePanel from "../components/admin/UsagePanel";
 import "../styles/admin.css";
@@ -13,6 +14,7 @@ const TABS = {
   invites: "Invites",
   usage: "Usage",
   settings: "Settings",
+  keys: "Model keys",
   dev: "Dev options",
 } as const;
 type Tab = keyof typeof TABS;
@@ -45,6 +47,7 @@ export default function AdminPage() {
       {tab === "invites" && <InvitesPanel />}
       {tab === "usage" && <UsagePanel />}
       {tab === "settings" && <SettingsPanel />}
+      {tab === "keys" && <ModelKeysPanel />}
       {tab === "dev" && <DevOptionsPanel />}
     </div>
   );

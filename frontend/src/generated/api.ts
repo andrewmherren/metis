@@ -388,6 +388,9 @@ export interface paths {
         /**
          * Add Feedback
          * @description A learner's note about what went well or could be better, with the context they chose.
+         *
+         *     Accounts only, whenever accounts exist (D40): notes from anyone at all invite spam, and
+         *     an account lets us follow up. With sign-in off (local development, e2e) anyone may.
          */
         post: operations["add_feedback_api_feedback_post"];
         delete?: never;
@@ -503,6 +506,44 @@ export interface paths {
         put: operations["change_settings_api_admin_settings_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Secrets */
+        get: operations["secrets_api_admin_secrets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Secret */
+        put: operations["set_secret_api_admin_secrets__name__put"];
+        post?: never;
+        /**
+         * Remove Secret
+         * @description Back to the .env value, if there is one.
+         */
+        delete: operations["remove_secret_api_admin_secrets__name__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -711,6 +752,8 @@ export interface components {
             authority: string;
             /** Client Id */
             client_id: string;
+            /** Logout Url */
+            logout_url: string | null;
         };
         /** ClientConfig */
         ClientConfig: {
@@ -1234,6 +1277,28 @@ export interface components {
             code: components["schemas"]["RouteTag"];
             /** Label */
             label: string;
+        };
+        /** SecretChange */
+        SecretChange: {
+            /** Value */
+            value: string;
+        };
+        /** SecretOut */
+        SecretOut: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Help */
+            help: string;
+            /** Source */
+            source: string;
+            /** Hint */
+            hint: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /** Readable */
+            readable: boolean;
         };
         /** SettingsChange */
         SettingsChange: {
@@ -2237,6 +2302,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnobOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    secrets_api_admin_secrets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretOut"][];
+                };
+            };
+        };
+    };
+    set_secret_api_admin_secrets__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_secret_api_admin_secrets__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretOut"][];
                 };
             };
             /** @description Validation Error */

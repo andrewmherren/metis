@@ -14,12 +14,13 @@ dependencies = [
     "openai==3.33.0",
     "pyjwt[crypto]==2.15.1",
     "limits==5.8.0",
+    "cryptography==50.0.2",  # secrets entered in the dashboard (app/vault.py)
+    "httpx==0.28.1",  # the sign-in provider's userinfo endpoint
 ]
 
 [dependency-groups]
 dev = [
     "pytest==9.1.1",
-    "httpx==0.28.1",
     "ruff==0.17.1",
     "pyright==1.1.414",
     "pytest-cov==7.1.0",

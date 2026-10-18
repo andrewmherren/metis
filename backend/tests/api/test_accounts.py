@@ -123,6 +123,27 @@ def test_cognito_style_tokens_name_the_client_in_client_id():
         provider.verify(token(client_id=CLIENT, token_use="id"))
 
 
+def test_cognito_emails_come_from_userinfo_remembered_a_while():
+    """Cognito access tokens carry no email (TECH_SPEC D41)."""
+    calls, now = [], [0.0]
+
+    def userinfo(bearer: str) -> dict:
+        calls.append(bearer)
+        return {"email": "learner@example.test", "email_verified": "true"}  # strings, sic
+
+    provider = OidcIdentityProvider(
+        ISSUER, CLIENT, "client_id", keys=KEY.public_key(), userinfo=userinfo, clock=lambda: now[0]
+    )
+    bare = token(client_id=CLIENT, email=None)
+    identity = provider.verify(bare)
+    assert (identity.email, identity.email_verified) == ("learner@example.test", True)
+    provider.verify(bare)
+    assert len(calls) == 1  # remembered
+    now[0] += 3600
+    provider.verify(bare)
+    assert len(calls) == 2  # looked up again later
+
+
 # --- settings ---
 
 
@@ -158,6 +179,7 @@ def test_the_client_config_says_how_to_sign_in(client, monkeypatch):
         "provider": "keycloak",
         "authority": ISSUER,
         "client_id": CLIENT,
+        "logout_url": None,
     }
 
 
