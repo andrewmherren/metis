@@ -33,6 +33,7 @@ from app.tutor.schemas import (
     Lesson,
     PriorityNudge,
     QuestionRouting,
+    Reassessment,
 )
 
 _LEARNER_INPUT = re.compile(r"<learner_input>\n(.*?)\n</learner_input>", re.DOTALL)
@@ -108,6 +109,8 @@ class FakeTutorLLM:
                     )
                 ],
             )
+        if output_type is Reassessment:
+            return Reassessment(known_concept_ids=[], nudges=[], note="no change")
         if output_type is AssessmentTurn:
             return _assessment(prompt, inputs)
         if output_type is Discussion:

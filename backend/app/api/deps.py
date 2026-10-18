@@ -28,6 +28,7 @@ from app.learning import (
     LearningPolicies,
     Lessons,
     Path,
+    Reassessor,
     SessionFactory,
     Tangents,
     build_policies,
@@ -149,6 +150,15 @@ def get_scorer(
     return CurriculumScorer(factory, _tutor_for(principal, tutors), clock)
 
 
+def get_reassessor(
+    factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    tutors: Annotated[Tutors, Depends(get_tutors)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    principal: Annotated[Principal, Depends(get_principal)],
+) -> Reassessor:
+    return Reassessor(factory, _tutor_for(principal, tutors), clock)
+
+
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 LearnerDep = Annotated[Principal, Depends(get_learner)]
 LearnersDep = Annotated[Learners, Depends(get_learners)]
@@ -162,3 +172,4 @@ GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
 FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback))]
 Generator = Annotated[CurriculumGenerator, Depends(get_generator)]
 Scorer = Annotated[CurriculumScorer, Depends(get_scorer)]
+ReassessorDep = Annotated[Reassessor, Depends(get_reassessor)]

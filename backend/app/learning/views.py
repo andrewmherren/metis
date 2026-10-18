@@ -138,6 +138,7 @@ class ReplyResult:
     round_done: bool  # a check round just finished (vs. a follow-up, or an "ask" reply)
     passed: bool
     status: ConceptStatus
+    reassess: uuid.UUID | None = None  # a lesson was just learned: revise this map's placement
 
 
 @dataclass(frozen=True)

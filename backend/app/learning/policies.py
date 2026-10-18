@@ -13,6 +13,7 @@ class LearningPolicies:
     session: SessionPolicy = field(default_factory=SessionPolicy)  # how a session runs
     gauge: LoadGauge = field(default_factory=load_gauge)  # the learning gauge (D26)
     usage: UsagePolicy = field(default_factory=PlanLimits)  # limits by learner/plan (D27)
+    continuous_placement: bool = True  # reassess after each lesson learned (D24)
 
 
 def build_policies(settings: Settings) -> LearningPolicies:
@@ -25,4 +26,5 @@ def build_policies(settings: Settings) -> LearningPolicies:
         session=SessionPolicy(max_follow_ups=settings.max_check_follow_ups),
         gauge=load_gauge(settings.load_gauge, settings.daily_study_minutes),
         usage=PlanLimits(settings.anonymous_max_curricula, settings.account_max_curricula),
+        continuous_placement=settings.continuous_placement,
     )

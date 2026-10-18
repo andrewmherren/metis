@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     verify_every_n_lessons: int = 3  # VerificationCadence
     max_check_follow_ups: int = 2  # follow-up questions in a knowledge-check conversation
     max_probes: int = 4  # prerequisite questions before teaching a learner-chosen concept
+    # Revise placement after each lesson learned (TECH_SPEC D24); False: only the one-time
+    # placement assessment places the learner.
+    continuous_placement: bool = True
 
     # Learning gauge and retrieval checks (TECH_SPEC D26)
     load_gauge: GaugeName = "signals"  # LoadGauge implementation

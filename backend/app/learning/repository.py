@@ -127,6 +127,21 @@ class Repository:
         )
         return list(self.session.scalars(query.order_by(LessonRow.created_at)))
 
+    def recent_sessions(self, curriculum_id: uuid.UUID, limit: int) -> list[LessonRow]:
+        """The latest sessions the learner took part in (answered or asked), newest first."""
+        query = (
+            select(LessonRow)
+            .where(LessonRow.curriculum_id == curriculum_id)
+            .order_by(LessonRow.created_at.desc())
+            .limit(limit * 3)  # untouched sessions are skipped below
+        )
+        taken_part = [
+            row
+            for row in self.session.scalars(query)
+            if any(m["role"] == "learner" for m in row.messages)
+        ]
+        return taken_part[:limit]
+
     def last_finished_concept(self, curriculum_id: uuid.UUID) -> str | None:
         return self.session.scalar(
             select(LessonRow.concept_key)

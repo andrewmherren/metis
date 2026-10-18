@@ -8,7 +8,7 @@ when a session ends) come from the engine's SessionPolicy (code review #1).
 
 import copy
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app import audit
 from app.audit.context import set_ids
@@ -219,7 +219,15 @@ class Lessons(UseCase):
                 "misconceptions": turn.misconceptions,
             },
         )
-        return self._result(read.ctx, lesson, round_done=True)
+        learned = (
+            not is_quick_check(read.reason)
+            and learner_before.standing(key) is not Standing.PASSED
+            and learner.standing(key) is Standing.PASSED
+        )
+        result = self._result(read.ctx, lesson, round_done=True)
+        if learned and self._policies.continuous_placement:
+            result = replace(result, reassess=read.ctx.id)
+        return result
 
     # --- asking the tutor ---
 

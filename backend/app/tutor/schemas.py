@@ -97,6 +97,20 @@ class AssessmentTurn(BaseModel):
     )
 
 
+class Reassessment(BaseModel):
+    """An update to the learner's placement from what their recent sessions showed."""
+
+    known_concept_ids: list[str] = Field(
+        description="ids of concepts not yet covered that the sessions give clear evidence "
+        "the learner already understands; usually empty"
+    )
+    nudges: list[PriorityNudge] = Field(
+        description="Revised priority adjustments, only where the evidence changed; usually "
+        "few or none"
+    )
+    note: str = Field(description="A few words on what changed and why, or 'no change'")
+
+
 class ConceptScore(BaseModel):
     id: str
     importance: int = Field(description="1-5: 5 = essential, 1 = nice-to-know elective")

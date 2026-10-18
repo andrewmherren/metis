@@ -15,6 +15,7 @@ from app.api.deps import (
     LessonsDep,
     PathDep,
     PrincipalDep,
+    ReassessorDep,
     Scorer,
     TangentsDep,
 )
@@ -123,8 +124,18 @@ def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) ->
 
 
 @router.post("/lessons/{lesson_id}/reply")
-def reply(lesson_id: uuid.UUID, body: ReplyRequest, lessons: LessonsDep) -> ReplyOut:
-    return ReplyOut.of(lessons.reply(lesson_id, body.message, body.mode, body.latency_ms))
+def reply(
+    lesson_id: uuid.UUID,
+    body: ReplyRequest,
+    lessons: LessonsDep,
+    principal: PrincipalDep,
+    reassessor: ReassessorDep,
+    background: BackgroundTasks,
+) -> ReplyOut:
+    result = lessons.reply(lesson_id, body.message, body.mode, body.latency_ms)
+    if result.reassess is not None:  # a lesson was learned: revise placement (D24)
+        background.add_task(reassessor.run, result.reassess, principal.settings.audit_level)
+    return ReplyOut.of(result)
 
 
 @router.post("/lessons/{lesson_id}/more")

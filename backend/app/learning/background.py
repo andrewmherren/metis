@@ -1,13 +1,15 @@
-"""Background work: drawing a new map, and scoring older maps (code review #5).
+"""Background work: drawing a new map, scoring older maps (code review #5), and revising
+placement after a lesson (continuous placement, TECH_SPEC D24).
 
-Both run outside the request (FastAPI background tasks until Stage 2's job queue, D18) with
-their own database sessions. Neither may leave a map stuck:
+All run outside the request (FastAPI background tasks until Stage 2's job queue, D18) with
+their own database sessions. None may leave a map stuck:
 - Generation always ends in "draft" or "failed", even on an unexpected error, and touches a
   heartbeat as concepts stream in. A map whose heartbeat goes quiet (the process died or
   reloaded mid-generation) is marked failed by `fail_stale_generation`, on startup and
   whenever someone looks at it.
 - Scoring claims the map in the database first, so it runs at most once at a time across
   any number of processes.
+- Reassessment is a refinement: if it fails, nothing changes and learning carries on.
 """
 
 import logging
@@ -21,19 +23,21 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.audit.context import bind
 from app.domain import AuditLevel, CurriculumStatus
-from app.engine import Concept, GraphError
+from app.engine import Concept, GraphError, place
 from app.learning.base import Clock, SessionFactory
 from app.learning.mapping import concept_row, concept_rows, graph_from_rows
 from app.learning.presenters import needs_scoring
+from app.learning.repository import Repository
 from app.llm import LLMError
-from app.models import CurriculumRow
-from app.tutor import Tutor
+from app.models import CurriculumRow, LessonRow
+from app.tutor import SessionEvidence, Tutor
 
 logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(minutes=3)  # no streamed concept for this long: generation died
 SCORING_CLAIM = timedelta(minutes=5)  # a claim older than this is abandoned
 INTERRUPTED = "Drawing the map was interrupted. Please try again."
+RECENT_SESSIONS = 6  # evidence for a reassessment: the latest sessions taken part in
 
 
 class CurriculumGenerator:
@@ -190,3 +194,83 @@ class CurriculumScorer:
         )
         session.commit()
         return bool(result.rowcount)
+
+
+class Reassessor:
+    """Continuous placement (TECH_SPEC D24): once a lesson is learned, revise which concepts
+    are skipped ahead and how each is prioritized, from what the learner's recent sessions
+    showed. The one-time placement assessment does the same from a conversation."""
+
+    def __init__(self, session_factory: SessionFactory, tutor: Tutor, clock: Clock) -> None:
+        self._session_factory = session_factory
+        self._tutor = tutor
+        self._clock = clock
+
+    def run(self, curriculum_id: uuid.UUID, audit_level: AuditLevel | None = None) -> None:
+        with (
+            bind(curriculum_id=curriculum_id, level=audit_level),
+            self._session_factory() as session,
+        ):
+            repo = Repository(session)
+            curriculum = session.get(CurriculumRow, curriculum_id)
+            if curriculum is None or curriculum.status is not CurriculumStatus.ACTIVE:
+                return
+            graph, topic = graph_from_rows(curriculum), curriculum.topic
+            learner = repo.learner(curriculum_id)
+            standings = {
+                c.id: (learner.standing(c.id).value, learner.state(c.id).priority_adjustment)
+                for c in graph
+            }
+            sessions = repo.recent_sessions(curriculum_id, RECENT_SESSIONS)
+            evidence = [_evidence(row) for row in reversed(sessions)]
+            pending = repo.pending_lesson(curriculum_id)
+            # A concept still being learned: never skip it, or anything that builds on it.
+            in_progress = (
+                pending.concept_key
+                if pending and pending.concept_key not in learner.cleared()
+                else None
+            )
+            session.commit()  # no transaction open while the model thinks
+            try:
+                result = self._tutor.reassess(graph, topic, standings, evidence)
+            except Exception as exc:
+                audit.record(audit.Kind.ERROR, "Reassessment failed", data={"error": str(exc)})
+                if not isinstance(exc, LLMError):
+                    logger.exception("Reassessment failed unexpectedly")
+                return
+
+            known = [
+                cid
+                for cid in result.known_concept_ids
+                if in_progress is None
+                or (cid != in_progress and in_progress not in graph.ancestors_of(cid))
+            ]
+            learner = repo.learner(curriculum_id)  # fresh: a reply may have landed meanwhile
+            placed = place(graph, learner, known)
+            for nudge in result.nudges:
+                learner.adjust_priority(nudge.concept_id, nudge.factor)
+            repo.save_learner(curriculum_id, learner)
+            session.commit()
+            audit.record(
+                audit.Kind.RESULT,
+                f"Reassessed placement: {len(placed)} skipped, {len(result.nudges)} nudged",
+                data={
+                    "judged_known": result.known_concept_ids,
+                    "skipped": placed,
+                    "nudges": [n.model_dump() for n in result.nudges],
+                    "note": result.note,
+                    "sessions": len(evidence),
+                },
+            )
+
+
+def _evidence(row: LessonRow) -> SessionEvidence:
+    learner = [m for m in row.messages if m["role"] == "learner"]
+    return SessionEvidence(
+        concept_id=row.concept_key,
+        reason=row.reason,
+        score=row.score,
+        misconceptions=tuple(row.misconceptions or ()),
+        answers=tuple(m["text"] for m in learner if m["mode"] == "answer"),
+        questions=tuple(m["text"] for m in learner if m["mode"] == "ask"),
+    )

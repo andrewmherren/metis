@@ -1,7 +1,7 @@
 """Tutor: the LLM tasks the app needs, with model output validated before the engine sees it."""
 
 import math
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -17,7 +17,7 @@ from app.engine import (
 from app.llm import LLMError, StructuredLLM
 from app.llm.profiles import Task, TaskModels
 from app.tutor import prompts
-from app.tutor.conversation import Turn
+from app.tutor.conversation import SessionEvidence, Turn
 from app.tutor.resources import LessonResources, LinkSource, ResourceSuggestions, link_strategy
 from app.tutor.schemas import (
     AssessmentTurn,
@@ -28,7 +28,9 @@ from app.tutor.schemas import (
     GeneratedConcept,
     GeneratedCurriculum,
     Lesson,
+    PriorityNudge,
     QuestionRouting,
+    Reassessment,
 )
 
 MIN_CONCEPTS = 5
@@ -224,19 +226,35 @@ class Tutor:
         if turns_left <= 0 and not turn.done:
             turn = turn.model_copy(update={"done": True})
         known = [cid for cid in turn.known_concept_ids if cid in graph]
-        nudges = [
-            n.model_copy(
-                update={
-                    "factor": min(MAX_PRIORITY_ADJUSTMENT, max(MIN_PRIORITY_ADJUSTMENT, n.factor))
-                }
-            )
-            for n in turn.nudges
-            if n.concept_id in graph and math.isfinite(n.factor)
-        ]
+        nudges = _clamped(turn.nudges, graph)
         return turn.model_copy(
             update={
                 "known_concept_ids": known if turn.done else [],
                 "nudges": nudges if turn.done else [],
+            }
+        )
+
+    def reassess(
+        self,
+        graph: ConceptGraph,
+        topic: str,
+        standings: Mapping[str, tuple[str, float]],
+        evidence: Sequence[SessionEvidence],
+    ) -> Reassessment:
+        """Revise placement and priorities from recent sessions (continuous placement, D24).
+
+        `standings` is each concept's standing and current priority adjustment. Unknown ids
+        are dropped and factors clamped, like the placement assessment's."""
+        result = self._generate(
+            Task.REASSESSMENT,
+            system=prompts.ASSESSOR_SYSTEM,
+            prompt=prompts.reassessment_prompt(topic, graph, standings, evidence),
+            output_type=Reassessment,
+        )
+        return result.model_copy(
+            update={
+                "known_concept_ids": [c for c in result.known_concept_ids if c in graph],
+                "nudges": _clamped(result.nudges, graph),
             }
         )
 
@@ -343,6 +361,16 @@ def _to_graph(curriculum: GeneratedCurriculum) -> ConceptGraph:
     if len(curriculum.concepts) < MIN_CONCEPTS:
         raise GraphError(f"Only {len(curriculum.concepts)} concepts; need at least {MIN_CONCEPTS}")
     return ConceptGraph(_to_concept(c) for c in curriculum.concepts)
+
+
+def _clamped(nudges: Iterable[PriorityNudge], graph: ConceptGraph) -> list[PriorityNudge]:
+    """Nudges for known concepts, with factors kept in the engine's range."""
+    low, high = MIN_PRIORITY_ADJUSTMENT, MAX_PRIORITY_ADJUSTMENT
+    return [
+        n.model_copy(update={"factor": min(high, max(low, n.factor))})
+        for n in nudges
+        if n.concept_id in graph and math.isfinite(n.factor)
+    ]
 
 
 def _clamp(value: int, low: int, high: int) -> int:

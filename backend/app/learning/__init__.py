@@ -6,7 +6,12 @@ the same dependencies (session, tutor, clock, policies) and returns plain views.
 """
 
 from app.learning.assessments import Assessments
-from app.learning.background import CurriculumGenerator, CurriculumScorer, fail_stale_generation
+from app.learning.background import (
+    CurriculumGenerator,
+    CurriculumScorer,
+    Reassessor,
+    fail_stale_generation,
+)
 from app.learning.base import Clock, SessionFactory
 from app.learning.curricula import Curricula
 from app.learning.errors import Conflict, InvalidInput, LimitReached, NotFound
@@ -55,6 +60,7 @@ __all__ = [
     "Path",
     "PastSession",
     "QuestionResult",
+    "Reassessor",
     "ReplyResult",
     "RevisitView",
     "SessionFactory",

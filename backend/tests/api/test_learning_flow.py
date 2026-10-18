@@ -12,7 +12,11 @@ advances (TECH_SPEC D21).
 
 import pytest
 
+from app.api.deps import get_policies
+from app.learning import LearningPolicies
 from app.llm import LLMError
+from app.main import app
+from app.tutor.schemas import PriorityNudge, Reassessment
 
 GOOD = "a long and thoughtful answer that clearly explains the idea in my own words here"
 MEDIUM = "it is about the basic idea"
@@ -727,3 +731,49 @@ def test_revisiting_includes_refreshers_and_offers_practice_when_never_taught(cl
 
     never = client.get(f"/api/curricula/{cid}/concepts/key_terms/history").json()
     assert never == {"lesson": None, "earlier": []}
+
+
+# --- continuous placement (TECH_SPEC D24) ---
+
+
+def learn_foundations(client):
+    cid = start(client)
+    first = lesson(client, cid)
+    reply(client, first["id"], GOOD)
+    reply(client, first["id"], GOOD)
+    return cid
+
+
+def test_learning_a_lesson_revises_placement_from_recent_sessions(client, llm, monkeypatch):
+    seen = []
+
+    def reassess(**kwargs):
+        if kwargs["output_type"] is not Reassessment:
+            return original(**kwargs)
+        seen.append(kwargs["prompt"])
+        return Reassessment(
+            known_concept_ids=["risk_basics", "not_a_concept"],
+            nudges=[PriorityNudge(concept_id="growth_basics", factor=9, reason="keen")],
+            note="knows risk already",
+        )
+
+    original = llm.generate
+    monkeypatch.setattr(llm, "generate", reassess)
+    cid = learn_foundations(client)
+
+    assert len(seen) == 1 and GOOD in seen[0]  # the learner's answers are the evidence
+    concepts = {c["key"]: c for c in curriculum(client, cid)["concepts"]}
+    assert concepts["risk_basics"]["status"] == "skipped"
+    assert concepts["key_terms"]["status"] == "skipped"  # what it builds on comes too
+    assert concepts["foundations"]["status"] == "passed"  # never downgraded
+
+
+def test_continuous_placement_can_be_turned_off(client, llm, monkeypatch):
+    app.dependency_overrides[get_policies] = lambda: LearningPolicies(continuous_placement=False)
+    calls = []
+    original = llm.generate
+    monkeypatch.setattr(
+        llm, "generate", lambda **kw: calls.append(kw["output_type"].__name__) or original(**kw)
+    )
+    learn_foundations(client)
+    assert "Reassessment" not in calls

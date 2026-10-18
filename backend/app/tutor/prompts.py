@@ -1,11 +1,11 @@
 """Prompt text. Learner-supplied text is wrapped in tags and treated as data, never instructions."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from app.domain import Complexity
 from app.engine import Concept
-from app.tutor.conversation import Turn
+from app.tutor.conversation import SessionEvidence, Turn
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,6 +327,50 @@ know an advanced concept, its foundations can be included too.
 2) if they're keen on it or unsure of it; lower it (down to 0.2) if they already have much \
 of what it offers, e.g. real awareness of an idea even without the full picture.
 - reply: a warm summary of what you noticed and where they'll start."""
+
+
+def reassessment_prompt(
+    topic: str,
+    catalog: Iterable[Concept],
+    standings: Mapping[str, tuple[str, float]],
+    evidence: Sequence[SessionEvidence],
+) -> str:
+    concepts = "\n".join(
+        f"- {c.id} ({c.area}): {c.title} [{standings[c.id][0]}, priority x{standings[c.id][1]:g}]"
+        for c in catalog
+    )
+    sessions = []
+    for e in evidence:
+        lines = [f"Session on {e.concept_id} ({e.reason})"]
+        if e.score is not None:
+            lines.append(f"Last score: {e.score:.2f}")
+        if e.misconceptions:
+            lines.append("Misconceptions: " + "; ".join(e.misconceptions))
+        lines += [f"Answer: {_learner_input(a)}" for a in e.answers]
+        lines += [f"Asked: {_learner_input(q)}" for q in e.questions]
+        sessions.append("\n".join(lines))
+    shown = "\n\n".join(sessions) or "(none)"
+    return f"""\
+Subject: {topic}
+
+The curriculum, foundations first (id (branch): title [standing, priority adjustment]):
+{concepts}
+
+The learner's recent sessions, oldest first:
+{shown}
+
+Placement isn't a one-time guess: update it with what these sessions show, the way an \
+advisor revises a plan as a student's work comes in.
+- known_concept_ids: concepts still "new" that the answers give clear evidence they already \
+understand (correct use of the idea or its jargon before it was taught). Be conservative; \
+leave it empty unless the evidence is clear. Anything listed is skipped and double-checked \
+later.
+- nudges: revise a concept's priority adjustment only where the evidence changed it. Raise \
+it (up to 2) for an area they keep asking about or keep struggling with (misconceptions in \
+its foundations); lower it (down to 0.2) where they plainly already have its value. Give the \
+new factor, not a change to the old one.
+- note: a few words on what changed and why, or "no change".
+Most of the time little or nothing changes; that is a fine answer."""
 
 
 def resources_prompt(concept: Concept, known: Iterable[Concept], want_urls: bool) -> str:
