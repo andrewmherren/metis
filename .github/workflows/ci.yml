@@ -1,0 +1,66 @@
+# Every check, on every push and pull request (review A1): the same Docker commands as
+# local development (docs/SETUP.md), so CI and a laptop can't disagree.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: CI # compose requires it; no other secrets: tests use the fake model
+  COMPOSE_PROGRESS: quiet
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: docker compose build backend frontend
+
+      - name: Start the stack (no Keycloak needed)
+        run: |
+          docker compose up -d --no-deps db
+          docker compose up -d --no-deps backend frontend
+
+      - name: Backend lint, types and tests (with coverage)
+        run: >
+          docker compose exec -T backend sh -c
+          "ruff check . && ruff format --check . && pyright &&
+          pytest -q --cov --cov-report=term-missing:skip-covered"
+
+      - name: Frontend types, lint and tests; API types up to date
+        run: >
+          docker compose exec -T frontend sh -c
+          "npx tsc --noEmit -p . && npx eslint . && npx vitest run && npm run check:api"
+
+      - name: Known vulnerabilities in dependencies
+        run: |
+          docker compose exec -T backend sh -c \
+            "uv export --format requirements-txt --no-hashes --no-emit-project > /tmp/req.txt \
+             && uvx pip-audit --strict -r /tmp/req.txt"
+          docker compose exec -T frontend npm audit --audit-level=high
+
+      - name: End-to-end tests (fake model, own database)
+        run: docker compose --profile e2e run --rm e2e
+
+      - name: Keep the e2e report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color backend backend-e2e | tail -200

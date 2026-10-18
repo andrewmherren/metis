@@ -22,11 +22,19 @@ dev = [
     "httpx==0.28.1",
     "ruff==0.17.1",
     "pyright==1.1.414",
+    "pytest-cov==7.1.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+fail_under = 85  # CI fails if coverage drops below this (review A10)
+skip_empty = true
 
 [tool.ruff]
 line-length = 100

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fast checks before each commit (review A1), run in the dev containers like everything else.
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skip in an emergency:   git commit --no-verify
+set -e
+
+if ! docker compose ps --status running --services 2>/dev/null | grep -qx backend; then
+  echo "pre-commit: the dev stack isn't running (docker compose up -d); skipping checks."
+  exit 0
+fi
+
+changed=$(git diff --cached --name-only --diff-filter=ACM)
+
+if echo "$changed" | grep -q '^backend/.*\.py$'; then
+  echo "pre-commit: ruff (backend)"
+  docker compose exec -T backend sh -c "ruff check . && ruff format --check ."
+fi
+
+if echo "$changed" | grep -qE '^frontend/src/.*\.(ts|tsx)$'; then
+  echo "pre-commit: tsc + eslint (frontend)"
+  docker compose exec -T frontend sh -c "npx tsc --noEmit -p . && npx eslint ."
+fi

@@ -36,7 +36,7 @@ Rules below are specific to this project and take precedence where they're more 
 - The "core logic" ENGINEERING_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
 - Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), session rules (`app/engine/session.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`), model profiles (`app/llm/profiles.py`), web research for citations (`app/llm/research.py`), sign-in providers (`app/accounts/identity.py`), usage limits and payments (`app/accounts/plans.py`, `payments.py`); all built from settings in `app/learning/policies.py` and `app/api/deps.py`.
 - Checks before committing (all in Docker):
-  - backend: `ruff check .`, `pyright`, `pytest -q`
+  - backend: `ruff check .`, `pyright`, `pytest -q` (CI adds `--cov`: 85% floor)
   - frontend: `npx tsc --noEmit -p .`, `npx eslint .`, `npx vitest run`; after changing API schemas, `npm run gen:api`
   - UI flows: the e2e suite (`docker compose --profile e2e run --rm e2e`; its own fake-model stack, `e2e/README.md`)
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
