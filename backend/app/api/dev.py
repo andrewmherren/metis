@@ -8,13 +8,14 @@ from pydantic import BaseModel
 
 from app import audit
 from app.api.deps import CurriculaDep
+from app.api.schemas import Out
 from app.config import get_settings
 from app.learning import InvalidInput, NotFound
 
 router = APIRouter(prefix="/api")
 
 
-class ClientConfig(BaseModel):
+class ClientConfig(Out):
     dev_notes_enabled: bool
 
 

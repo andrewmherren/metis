@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import wording
 from app.domain import ChatMode, ConceptStatus, CurriculumStatus, LinkSource, Role
@@ -66,7 +66,14 @@ class QuestionRequest(BaseModel):
 # --- responses ---
 
 
-class CurriculumSummary(BaseModel):
+class Out(BaseModel):
+    """Response base: every field is always present in the JSON, so the generated
+    TypeScript types mark none of them optional."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class CurriculumSummary(Out):
     id: uuid.UUID
     topic: str
     status: CurriculumStatus
@@ -77,12 +84,12 @@ class CurriculumSummary(BaseModel):
         return cls(id=view.id, topic=view.topic, status=view.status, created_at=view.created_at)
 
 
-class RouteTagOut(BaseModel):
+class RouteTagOut(Out):
     code: RouteTag
     label: str
 
 
-class ConceptOut(BaseModel):
+class ConceptOut(Out):
     key: str
     title: str
     area: str
@@ -131,7 +138,7 @@ class CurriculumOut(CurriculumSummary):
         )
 
 
-class Message(BaseModel):
+class Message(Out):
     role: Role
     text: str
     mode: ChatMode
@@ -141,7 +148,7 @@ class Message(BaseModel):
         return cls(role=message.role, text=message.text, mode=message.mode)
 
 
-class UpNextOut(BaseModel):
+class UpNextOut(Out):
     """A preview of where leaving the lesson leads (a hint; the real pick happens then)."""
 
     kind: Literal["lesson", "choice", "done"]
@@ -159,7 +166,7 @@ class UpNextOut(BaseModel):
         )
 
 
-class LessonOut(BaseModel):
+class LessonOut(Out):
     """A learning session: for new/continue an ongoing lesson with check rounds and Q&A;
     for the quick checks (review, verify, probe, retrieval) a single round."""
 
@@ -200,7 +207,7 @@ class LessonOut(BaseModel):
         )
 
 
-class NextOut(BaseModel):
+class NextOut(Out):
     """What happens next: a session, a choice of direction, or everything is done."""
 
     kind: Literal["lesson", "choice", "done"]
@@ -225,7 +232,7 @@ class NextOut(BaseModel):
         return cls(kind="lesson", lesson=LessonOut.of(result))
 
 
-class ReplyOut(BaseModel):
+class ReplyOut(Out):
     lesson: LessonOut
     round_done: bool  # a check round finished (feedback given; a new question may follow)
     passed: bool
@@ -241,7 +248,7 @@ class ReplyOut(BaseModel):
         )
 
 
-class QuestionOut(BaseModel):
+class QuestionOut(Out):
     concept_key: str
     concept_title: str
     short_answer: str
@@ -252,7 +259,7 @@ class QuestionOut(BaseModel):
         return cls(**vars(result))
 
 
-class AssessmentOut(BaseModel):
+class AssessmentOut(Out):
     """A placement conversation (TECH_SPEC D22)."""
 
     id: uuid.UUID
@@ -268,7 +275,7 @@ class AssessmentOut(BaseModel):
         return cls(**{**vars(view), "messages": [Message.of(m) for m in view.messages]})
 
 
-class LoadOut(BaseModel):
+class LoadOut(Out):
     """The learning gauge (TECH_SPEC D26): advisory, never blocks anything."""
 
     load: float  # 0-100
