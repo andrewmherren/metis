@@ -1,18 +1,19 @@
 """Try a model profile on particular learners (TECH_SPEC D32; profiles in app/llm/profiles.py).
 
-docker compose exec backend python -m app.llm.assign list                   # who has what
-docker compose exec backend python -m app.llm.assign set you@example.com fast
+docker compose exec backend python -m app.llm.assign list                  # who has what
+docker compose exec backend python -m app.accounts.admin find you@example.com  # your id
+docker compose exec backend python -m app.llm.assign set <learner id> fast
 docker compose exec backend python -m app.llm.assign set <learner id> default  # back to default
 
 A learner's assignment wins over MODEL_PROFILE and MODEL_PROFILE_TRIAL. It takes effect on
-their next request.
+their next request. It takes a learner id, not an email: emails aren't verified (review S12).
 """
 
 import argparse
 import sys
 import uuid
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import session_factory
@@ -27,7 +28,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="learners with an assigned profile, and the defaults")
     assign = sub.add_parser("set", help="assign a learner a profile")
-    assign.add_argument("learner", help="an account's email, or a learner id")
+    assign.add_argument("learner_id", type=uuid.UUID, help="from app.accounts.admin find")
     assign.add_argument("profile", choices=[*PROFILES, DEFAULT])
     args = parser.parse_args(argv)
 
@@ -45,20 +46,12 @@ def main(argv: list[str] | None = None) -> None:
                 print("No learners have their own profile.")
             return
 
-        rows = session.scalars(select(LearnerRow).where(_matches(args.learner))).all()
-        if len(rows) != 1:
-            sys.exit(f"Found {len(rows)} learners matching {args.learner!r}; need exactly one.")
-        row = rows[0]
+        row = session.get(LearnerRow, args.learner_id)
+        if row is None:
+            sys.exit("No learner with that id.")
         row.model_profile = None if args.profile == DEFAULT else args.profile
         session.commit()
         print(f"{row.email or row.id}: {args.profile}")
-
-
-def _matches(learner: str):
-    try:
-        return LearnerRow.id == uuid.UUID(learner)
-    except ValueError:
-        return or_(LearnerRow.email == learner, LearnerRow.email.ilike(learner))
 
 
 if __name__ == "__main__":

@@ -40,7 +40,8 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
   - Try a profile on some learners: `MODEL_PROFILE_TRIAL=fast:10` (10% of learners), or one learner at a time:
     ```bash
     docker compose exec backend python -m app.llm.assign list
-    docker compose exec backend python -m app.llm.assign set you@example.com fast   # or: default
+    docker compose exec backend python -m app.accounts.admin find you@example.com   # your learner id
+    docker compose exec backend python -m app.llm.assign set <learner id> fast      # or: default
     ```
 - **Citations** (`CITATIONS=true` by default): lessons are written from a web search and cite what they used. Each search costs about 1 cent plus the pages read, and adds roughly 20-40 seconds to preparing a lesson. Set `CITATIONS=false` to turn it off.
 - **Continuous placement** (`CONTINUOUS_PLACEMENT=true` by default): one extra model call, in the background, each time a lesson is learned.
@@ -56,6 +57,8 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
   docker compose exec backend python -m app.audit.review recent --minutes 30
   docker compose exec backend python -m app.audit.review resolve 42
   ```
+- **Accounts:** `docker compose exec backend python -m app.accounts.admin find <email>` (learner ids), `... security --days 7` (the security log), `... claim-orphans <learner id>` (maps from before accounts had owners).
+- **Cost:** `docker compose exec backend python -m app.accounts.usage_report --days 7`.
 - **Learning gauge report:** `docker compose exec backend python -m app.learning.load_report`.
 - Audit events are deleted after `AUDIT_RETENTION_DAYS` (default 14).
 

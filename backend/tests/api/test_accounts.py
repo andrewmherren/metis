@@ -12,10 +12,10 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from app.accounts import COOKIE, OidcIdentityProvider
+from app.accounts import COOKIE, Learners, OidcIdentityProvider
 from app.api.deps import get_identity
 from app.main import app
-from app.models import CurriculumRow, SecurityEventRow
+from app.models import CurriculumRow, LearnerRow, SecurityEventRow
 
 from .test_learning_flow import GOOD, create, lesson, reply, start
 
@@ -110,13 +110,20 @@ def test_signing_in_creates_the_account_and_brings_the_anonymous_maps(accounts, 
     assert [len(security(session, k)) for k in ("account_created", "anonymous_merged")] == [1, 1]
 
 
-def test_the_first_account_claims_maps_from_before_accounts(accounts, session):
+def test_maps_from_before_accounts_are_claimed_by_an_operator_not_on_sign_in(
+    accounts, session, clock
+):
     legacy = session.get(CurriculumRow, uuid.UUID(create(accounts)))
     legacy.owner_id = None  # as if made before accounts existed
     session.commit()
 
     accounts.cookies.clear()
     signed_in(accounts).post("/api/session")
+    assert accounts.get("/api/curricula").json() == []  # review S9: not the first stranger's
+
+    me = accounts.get("/api/me").json()
+    account = session.query(LearnerRow).filter_by(email=me["email"]).one()
+    assert Learners(session, clock, None).claim_orphans(account.id) == 1  # app.accounts.admin
     assert [c["id"] for c in accounts.get("/api/curricula").json()] == [str(legacy.id)]
     assert len(security(session, "maps_claimed")) == 1
 

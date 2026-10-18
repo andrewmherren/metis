@@ -90,8 +90,9 @@ class Learners:
         return _principal(row), token
 
     def sign_in(self, principal: Principal, anonymous_cookie: str | None) -> Principal:
-        """After signing in: bring over the anonymous learner's maps, and claim maps from
-        before accounts existed."""
+        """After signing in: bring over this browser's anonymous maps. (Maps from before
+        accounts are claimed by an operator, never on sign-in: in production the first
+        stranger to sign in would get them. Review S9; python -m app.accounts.admin.)"""
         if principal.kind is not LearnerKind.ACCOUNT or principal.learner_id is None:
             raise Unauthorized(ErrorCode.SIGN_IN_FIRST)
         account, now = principal.learner_id, self._clock()
@@ -111,9 +112,6 @@ class Learners:
                 anonymous_learner=str(anonymous.learner_id),
                 maps=moved,
             )
-        claimed = self._move_maps(None, account)
-        if claimed:
-            record_security(self._session, SecurityKind.MAPS_CLAIMED, account, now, maps=claimed)
         record_security(self._session, SecurityKind.SIGNED_IN, account, now)
         self._session.commit()
         return principal
@@ -144,6 +142,16 @@ class Learners:
         row.settings = settings.to_json()
         self._session.commit()
         return _principal(row)
+
+    def claim_orphans(self, account: uuid.UUID) -> int:
+        """Give maps that have no owner (made before accounts existed) to this account."""
+        claimed = self._move_maps(None, account)
+        if claimed:
+            record_security(
+                self._session, SecurityKind.MAPS_CLAIMED, account, self._clock(), maps=claimed
+            )
+        self._session.commit()
+        return claimed
 
     # --- helpers ---
 
