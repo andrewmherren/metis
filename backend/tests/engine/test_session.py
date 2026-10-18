@@ -59,6 +59,12 @@ def test_confidence_and_the_ways_out(investing):
     assert not POLICY.can_move_on(Reason.VERIFY, Standing.SKIPPED)
 
 
+def test_a_lesson_asks_again_until_passed_then_the_learner_chooses():
+    assert POLICY.asks_again(Reason.NEW, Standing.LEARNING)
+    assert not POLICY.asks_again(Reason.NEW, Standing.PASSED)
+    assert not POLICY.asks_again(Reason.RETRIEVAL, Standing.LEARNING)  # one round only
+
+
 def test_follow_up_limits_must_be_sensible():
     with pytest.raises(ValueError):
         SessionPolicy(max_follow_ups=-1)

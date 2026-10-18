@@ -6,13 +6,21 @@ test("a learner draws a map, learns an idea to 100% and moves on", async ({ page
   const id = await startMap(page, "e2e: how bread rises");
 
   await expect(page.getByText(/Up next:/)).toBeVisible();
-  const next = page.getByRole("button", { name: "Next lesson →" });
+  const next = page.locator("form").getByRole("button", { name: "Next lesson →" });
   await expect(next).toBeDisabled();
 
   await send(page, GOOD);
   await send(page, GOOD);
   await expect(page.getByText("Your understanding: 100%")).toBeVisible();
   await expect(next).toBeEnabled();
+
+  // At 100% the tutor waits for a choice instead of asking again (feedback #3).
+  const more = page.getByRole("button", { name: "More questions" });
+  await expect(more).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Answer" })).toBeDisabled();
+  await more.click();
+  await expect(page.getByRole("tab", { name: "Answer" })).toHaveAttribute("aria-selected", "true");
+  await expect(more).toHaveCount(0);
 
   const firstTitle = await page.getByRole("heading", { level: 1 }).textContent();
   await next.click();

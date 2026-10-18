@@ -193,6 +193,9 @@ class LessonRow(Base):
     messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
     follow_ups: Mapped[int] = mapped_column(default=0)  # in the current round
     round_start: Mapped[int] = mapped_column(default=0)  # index of the round's first message
+    # False once a lesson is passed and the learner hasn't asked for another question yet
+    # (they choose "More questions" or "Next lesson"; feedback #3).
+    question_open: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     why: Mapped[str] = mapped_column(Text, default="")  # learning.WhyCode: why it was picked
     # Practice ideas and links for further reading, generated on first request (TECH_SPEC D23)
     resources: Mapped[dict | None] = mapped_column(JSONB)

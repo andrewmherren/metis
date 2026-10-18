@@ -40,6 +40,8 @@ class _Read:
     round_start: int
     follow_ups: int
     mastered_before: bool
+    finished: bool  # a finished lesson can still take questions ("ask"), when revisited
+    question_open: bool  # a check question is waiting for an answer
     complexity: Complexity  # how lessons on this map are pitched (D28)
     reading: LoadReading  # the gauge before this message, for validation (D26)
 
@@ -62,8 +64,28 @@ class Lessons(UseCase):
         read = self._read(lesson_id)
         if mode == "ask":
             return self._ask(read, clean(message, "Question", MAX_TEXT_LENGTH))
+        if read.finished:
+            raise Conflict("This session is already finished")
+        if not read.question_open:
+            raise Conflict("Choose more questions or the next lesson first")
         answer = clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
         return self._answer(read, answer, latency_ms)
+
+    def more(self, lesson_id: uuid.UUID) -> ReplyResult:
+        """ "More questions" on a passed lesson: a fresh question from a new angle."""
+        read = self._read(lesson_id)
+        if read.finished:
+            raise Conflict("This session is already finished")
+        if read.question_open:
+            return self._result(read.ctx, self._repo.lesson(lesson_id), round_done=False)
+        graph, key, cleared = read.ctx.graph, read.key, read.ctx.learner.cleared()
+        self._end_read()
+        question = self._tutor.write_check_question(graph, key, cleared, read.complexity)
+        lesson = self._lock(read)
+        self._open_round(lesson, question)
+        self._session.commit()
+        audit.record(audit.Kind.ACTION, f"Asked for more questions on {key}", lesson_id=lesson.id)
+        return self._result(read.ctx, lesson, round_done=False)
 
     def advance(self, lesson_id: uuid.UUID) -> NextResult:
         """Leave a lesson the tutor is confident about, and go on to what's next."""
@@ -135,7 +157,7 @@ class Lessons(UseCase):
         preview = copy.deepcopy(learner_before)
         policy.grade_round(graph, preview, key, read.reason, turn.score, now)
         next_question = None
-        if not is_quick_check(read.reason):
+        if policy.asks_again(read.reason, preview.standing(key)):
             next_question = self._tutor.write_check_question(
                 graph, key, preview.cleared(), read.complexity
             )
@@ -155,12 +177,12 @@ class Lessons(UseCase):
         lesson.misconceptions = turn.misconceptions
         lesson.passed = learner.standing(key) is Standing.PASSED
         self._append(lesson, Message("learner", answer), Message("tutor", turn.reply))
-        if next_question is None:
+        if is_quick_check(read.reason):
             lesson.finished_at = now
+        elif next_question is None:  # passed: the learner picks more questions or moving on
+            lesson.question_open = False
         else:  # keep the lesson going with a fresh question from a new angle
-            self._append(lesson, Message("tutor", next_question))
-            lesson.round_start = len(lesson.messages) - 1
-            lesson.follow_ups = 0
+            self._open_round(lesson, next_question)
         self._record_event(read, "answer", latency_ms, score=turn.score)
         self._session.commit()
 
@@ -244,8 +266,6 @@ class Lessons(UseCase):
         lesson = self._repo.lesson(lesson_id)
         set_ids(lesson_id=lesson.id)
         ctx = self._map(lesson.curriculum_id)  # not theirs: "not found"
-        if lesson.finished_at is not None:
-            raise Conflict("This session is already finished")
         return _Read(
             ctx=ctx,
             lesson_id=lesson.id,
@@ -257,6 +277,8 @@ class Lessons(UseCase):
             round_start=lesson.round_start,
             follow_ups=lesson.follow_ups,
             mastered_before=ctx.learner.standing(lesson.concept_key) is Standing.PASSED,
+            finished=lesson.finished_at is not None,
+            question_open=lesson.question_open,
             complexity=Complexity(ctx.curriculum.complexity),
             reading=self._gauge.reading(),
         )
@@ -264,7 +286,8 @@ class Lessons(UseCase):
     def _lock(self, read: _Read) -> LessonRow:
         """Lock the lesson for writing; refuse if another reply changed it meanwhile."""
         lesson = self._repo.lesson(read.lesson_id, for_update=True)
-        if lesson.version != read.version or lesson.finished_at is not None:
+        finished = lesson.finished_at is not None
+        if lesson.version != read.version or finished != read.finished:
             self._session.rollback()
             raise Conflict("This lesson changed in the meantime. Reload to see the latest.")
         lesson.version += 1
@@ -273,6 +296,13 @@ class Lessons(UseCase):
     @staticmethod
     def _append(lesson: LessonRow, *new: Message) -> None:
         lesson.messages = [*lesson.messages, *(m.to_json() for m in new)]
+
+    @classmethod
+    def _open_round(cls, lesson: LessonRow, question: str) -> None:
+        cls._append(lesson, Message("tutor", question))
+        lesson.round_start = len(lesson.messages) - 1
+        lesson.follow_ups = 0
+        lesson.question_open = True
 
     def _record_event(
         self, read: _Read, kind: ChatMode, latency_ms: int | None, score: float | None

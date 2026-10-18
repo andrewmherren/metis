@@ -183,6 +183,7 @@ class LessonOut(Out):
     gaps: list[str]  # uncovered prerequisites the lesson bridges
     messages: list[Message]
     finished: bool
+    question_open: bool  # a check question waits; if not, "More questions" or "Next lesson"
     confidence: float  # the tutor's confidence (0..1) that the learner has this concept
     is_quick_check: bool  # one round; no Answer/Ask switch or lesson controls
     can_advance: bool  # "Next lesson" is open
@@ -202,6 +203,7 @@ class LessonOut(Out):
             gaps=view.gaps,
             messages=[Message.of(m) for m in view.messages],
             finished=view.finished,
+            question_open=view.question_open,
             confidence=view.confidence,
             is_quick_check=view.is_quick_check,
             can_advance=view.can_advance,

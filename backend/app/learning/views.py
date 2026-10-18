@@ -101,6 +101,7 @@ class SessionView:
     gaps: list[str]  # uncovered prerequisites the lesson bridges
     messages: list[Message]
     finished: bool
+    question_open: bool  # a check question waits; False: "More questions" or "Next lesson"
     confidence: float  # 0..1: the tutor's confidence that the learner has this concept
     is_quick_check: bool  # a single round (review, verify, probe, retrieval)
     can_advance: bool  # "Next lesson"

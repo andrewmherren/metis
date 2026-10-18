@@ -46,6 +46,10 @@ const REASON_LABELS: Record<Lesson["reason"], string> = {
   retrieval: "Quick refresher",
 };
 
+// A question on something already learned, with no lesson first: it gets its own color and
+// title so it isn't mistaken for the next lesson (feedback #3).
+const REFRESHERS: ReadonlySet<Lesson["reason"]> = new Set(["review", "retrieval"]);
+
 interface Props {
   curriculum: Curriculum;
   onProgress: () => void;
@@ -299,11 +303,25 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
         )}
 
         {lessonPhase && (
-          <article className="card lesson">
+          <article
+            className={`card lesson ${REFRESHERS.has(lessonPhase.lesson.reason) ? "refresher" : ""}`}
+          >
             <div className="lesson-header">
               <div>
-                <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
-                <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
+                <p className="eyebrow">
+                  {REFRESHERS.has(lessonPhase.lesson.reason) && "🔁 "}
+                  {REASON_LABELS[lessonPhase.lesson.reason]}
+                </p>
+                <h1>
+                  {titles.get(lessonPhase.lesson.concept_key)}
+                  {REFRESHERS.has(lessonPhase.lesson.reason) && " Refresher"}
+                </h1>
+                {REFRESHERS.has(lessonPhase.lesson.reason) && (
+                  <p className="refresher-note small">
+                    A question on something you've already learned, to keep it fresh. No new
+                    lesson this time.
+                  </p>
+                )}
               </div>
               {!lessonPhase.lesson.is_quick_check && (
                 <ResourcesButton

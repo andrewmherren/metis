@@ -81,6 +81,16 @@ class SessionPolicy:
         return min(1.0, learner.state(concept_id).mastery / learner.policy.mastery_threshold)
 
     @staticmethod
+    def asks_again(reason: Reason, standing: Standing) -> bool:
+        """Whether a lesson goes straight on to a fresh question after a graded round.
+
+        Until the tutor is confident it does. Once the concept is passed the learner chooses
+        between more questions and the next lesson (feedback #3), rather than being handed
+        another question they didn't ask for. Quick checks are one round: never.
+        """
+        return not is_quick_check(reason) and standing is not Standing.PASSED
+
+    @staticmethod
     def can_advance(reason: Reason, standing: Standing) -> bool:
         """Whether "Next lesson" is open: a lesson the tutor is confident about."""
         return not is_quick_check(reason) and standing is Standing.PASSED

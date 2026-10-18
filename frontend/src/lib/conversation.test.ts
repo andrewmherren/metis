@@ -35,4 +35,13 @@ describe("arrange (dev note #218)", () => {
     expect(shown.map((m) => m.text)).toEqual(["why?", "because", "Q1", "A1", "Good feedback"]);
     expect(waiting?.text).toBe("Q2");
   });
+
+  it("keeps feedback in place when no question is open (a passed lesson)", () => {
+    const { shown, waiting } = arrange(
+      [tutor("Q1"), learner("A1"), tutor("Well done"), learner("why?", "ask"), tutor("because", "ask")],
+      false,
+    );
+    expect(shown.map((m) => m.text)).toEqual(["Q1", "A1", "Well done", "why?", "because"]);
+    expect(waiting).toBeNull();
+  });
 });

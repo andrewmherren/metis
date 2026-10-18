@@ -9,6 +9,8 @@
   --accent-soft: #e4f1ec;
   --warn: #9a5b00;
   --warn-soft: #fbf0dc;
+  --refresh: #6b4fbb; /* refreshers: questions on what's already learned (feedback #3) */
+  --refresh-soft: #f1ecfb;
   --error: #b42318;
   --locked: #a3a8ae;
   --edge: #c9c6bd;
@@ -37,6 +39,8 @@
   --accent-soft: #1f3530;
   --warn: #e0a84a;
   --warn-soft: #3a2e1a;
+  --refresh: #b49cf0;
+  --refresh-soft: #2a2340;
   --error: #f2877d;
   --locked: #6b7178;
   --edge: #4a4f56;
@@ -704,6 +708,35 @@ button.link {
 
 .why {
   margin-top: -0.25rem;
+}
+
+/* A refresher looks different from a lesson at a glance (feedback #3). */
+.card.lesson.refresher {
+  border-color: var(--refresh);
+  border-top: 4px solid var(--refresh);
+  background: linear-gradient(var(--refresh-soft), var(--surface) 9rem);
+}
+
+.card.lesson.refresher .eyebrow,
+.refresher-note {
+  color: var(--refresh);
+}
+
+.refresher-note {
+  margin: 0.15rem 0 0;
+}
+
+/* Passed at 100%: more questions, or on to the next lesson (feedback #3). */
+.next-choice {
+  align-self: stretch;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.next-choice p {
+  margin: 0 0 0.5rem;
 }
 
 .lesson-bar {

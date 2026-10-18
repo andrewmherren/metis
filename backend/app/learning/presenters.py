@@ -146,6 +146,7 @@ def session_view(
         gaps=list(lesson.gaps),
         messages=messages(lesson.messages),
         finished=lesson.finished_at is not None,
+        question_open=lesson.finished_at is None and lesson.question_open,
         confidence=policy.confidence(learner, lesson.concept_key),
         is_quick_check=is_quick_check(reason),
         can_advance=policy.can_advance(reason, standing),

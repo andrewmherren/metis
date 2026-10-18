@@ -198,11 +198,29 @@ def test_advance_is_refused_until_the_tutor_is_confident(client):
     assert client.post(f"/api/lessons/{current['id']}/advance").status_code == 409
 
 
+def test_at_100_percent_the_learner_chooses_more_questions_or_the_next_lesson(client):
+    current = lesson(client, start(client))
+    reply(client, current["id"], GOOD)
+    passed = reply(client, current["id"], GOOD)["lesson"]
+    assert passed["can_advance"] and not passed["question_open"]
+    assert passed["messages"][-1]["role"] == "tutor"  # feedback, no new question
+    # Answering is refused until they ask for more; asking a question still works.
+    response = client.post(
+        f"/api/lessons/{current['id']}/reply", json={"message": GOOD, "mode": "answer"}
+    )
+    assert response.status_code == 409
+    reply(client, current["id"], "Why does it matter?", mode="ask")
+
+    more = client.post(f"/api/lessons/{current['id']}/more").json()["lesson"]
+    assert more["question_open"] and len(more["messages"]) == len(passed["messages"]) + 3
+
+
 def test_staying_after_100_percent_is_practice_that_cannot_lower_the_standing(client):
     cid = start(client)
     current = lesson(client, cid)
     for _ in range(2):
         reply(client, current["id"], GOOD)
+    client.post(f"/api/lessons/{current['id']}/more")
     practice = reply(client, current["id"], WEAK)
     assert practice["passed"] and practice["lesson"]["confidence"] == 1.0
     assert statuses(client, cid)["foundations"] == "passed"

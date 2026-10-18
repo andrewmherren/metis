@@ -15,6 +15,8 @@ interface Props {
   intro?: ReactNode; // lesson text shown above the messages, scrolling with them
   // Lessons get the Answer/Ask switch and the progress controls; quick checks are answer-only.
   controls?: LessonControls;
+  // A finished lesson the learner came back to: questions only, no check (ToDo: revisits).
+  askOnly?: boolean;
   onReply: (result: ReplyResult) => void;
 }
 
@@ -24,15 +26,18 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
 };
 
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
-export default function LessonChat({ lesson, intro, controls, onReply }: Props) {
-  const [mode, setMode] = useState<ChatMode>("answer");
+export default function LessonChat({ lesson, intro, controls, askOnly, onReply }: Props) {
+  const [chosenMode, setMode] = useState<ChatMode>(askOnly ? "ask" : "answer");
+  // Passed at 100%: no question is waiting until the learner asks for more (feedback #3).
+  const choosing = !!controls && !lesson.finished && !lesson.question_open;
+  const mode: ChatMode = askOnly || choosing ? "ask" : chosenMode;
   const [sending, setSending] = useState<Message | null>(null); // shown until the reply lands
   const messages = sending ? [...lesson.messages, sending] : lesson.messages;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  const { shown, waiting } = arrange(messages);
+  const { shown, waiting } = arrange(messages, lesson.question_open);
   const latency = useAnswerLatency(
     waiting ? `${lesson.id}:${messages.indexOf(waiting)}` : null,
     mode === "answer" && !busy,
@@ -48,6 +53,19 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
   }, [lesson.messages, sending, busy, mode]);
+
+  async function moreQuestions() {
+    setBusy(true);
+    setError(null);
+    try {
+      onReply(await api.more(lesson.id));
+      setMode("answer");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -78,6 +96,25 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
         ))}
         {waiting && mode === "answer" && <Bubble message={waiting} className="returning" />}
         {busy && <p className="bubble tutor typing">…</p>}
+        {choosing && controls && !busy && (
+          <div className="next-choice">
+            <p>That's 100%: you've got this one. Keep practicing, or go on?</p>
+            <div className="actions">
+              <button type="button" className="secondary" onClick={moreQuestions}>
+                More questions
+              </button>
+              <button
+                type="button"
+                onClick={controls.onAdvance}
+                onMouseEnter={() => controls.onPointAtNext?.(true)}
+                onMouseLeave={() => controls.onPointAtNext?.(false)}
+                title={controls.nextHint && `Next: ${controls.nextHint}`}
+              >
+                Next lesson →
+              </button>
+            </div>
+          </div>
+        )}
         {waiting && mode === "ask" && !busy && (
           <button
             type="button"
@@ -90,9 +127,9 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
         )}
       </div>
 
-      {!lesson.finished && (
+      {(!lesson.finished || askOnly) && (
         <form onSubmit={send} className="chat-form">
-          {controls && (
+          {controls && !askOnly && (
             <LessonBar lesson={lesson} mode={mode} onMode={setMode} controls={controls} />
           )}
           <textarea
@@ -211,6 +248,8 @@ function LessonBar({
             aria-selected={mode === "answer"}
             className={mode === "answer" ? "active" : ""}
             onClick={() => onMode("answer")}
+            disabled={!lesson.question_open}
+            title={lesson.question_open ? undefined : "Choose More questions to keep practicing"}
           >
             Answer
           </button>

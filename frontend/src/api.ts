@@ -97,6 +97,7 @@ export const api = {
       latency_ms: latencyMs ?? null,
     }),
   load: () => request<LoadReading>("GET", "/load"),
+  more: (lessonId: string) => request<ReplyResult>("POST", `/lessons/${lessonId}/more`),
   advance: (lessonId: string) => request<NextStep>("POST", `/lessons/${lessonId}/advance`),
   startAssessment: (id: string) => request<Assessment>("POST", `/curricula/${id}/assessment`),
   replyAssessment: (assessmentId: string, message: string) =>

@@ -120,6 +120,12 @@ def reply(lesson_id: uuid.UUID, body: ReplyRequest, lessons: LessonsDep) -> Repl
     return ReplyOut.of(lessons.reply(lesson_id, body.message, body.mode, body.latency_ms))
 
 
+@router.post("/lessons/{lesson_id}/more")
+def more_questions(lesson_id: uuid.UUID, lessons: LessonsDep) -> ReplyOut:
+    """A passed lesson: another question from a new angle, on the learner's request."""
+    return ReplyOut.of(lessons.more(lesson_id))
+
+
 @router.get("/load")
 def load(gauge: GaugeDep) -> LoadOut:
     """The learning gauge, across all maps: how close the learner is to diminishing returns."""
