@@ -38,7 +38,7 @@ Rules below are specific to this project and take precedence where they're more 
 - Checks before committing (all in Docker):
   - backend: `ruff check .`, `pyright`, `pytest -q`
   - frontend: `npx tsc --noEmit -p .`, `npx eslint .`, `npx vitest run`; after changing API schemas, `npm run gen:api`
-  - UI flows: the e2e suite (`e2e/README.md`), which only runs against the fake model
+  - UI flows: the e2e suite (`docker compose --profile e2e run --rm e2e`; its own fake-model stack, `e2e/README.md`)
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
 - Setup, configuration and routine maintenance: [docs/SETUP.md](docs/SETUP.md). Keep it current when setup steps or settings change.
 - Host shell is Windows (PowerShell / Git Bash).

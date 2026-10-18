@@ -69,12 +69,11 @@ docker compose exec frontend sh -c "npx tsc --noEmit -p . && npx eslint . && npx
 docker compose exec frontend npm run gen:api   # after changing API schemas
 ```
 
-End-to-end tests run against the fake model only (they refuse otherwise):
+End-to-end tests run on their own stack (fake model, own database), started by the run:
 
 ```bash
-LLM_PROVIDER=fake docker compose up -d backend
 docker compose --profile e2e run --rm e2e
-docker compose up -d backend                   # back to your configured model
+docker compose --profile e2e stop              # optional, afterwards
 ```
 
 ## Database
