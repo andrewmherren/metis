@@ -1,18 +1,27 @@
-# The server's front door (TECH_SPEC D41). CloudFront sends /api/* here over HTTPS:
+# The server's front door (TECH_SPEC D41, D44). CloudFront sends /api/* here over HTTPS:
 #
-#   browser ─TLS─> CloudFront ─TLS─> Caddy (this) ─loopback─> the API on 127.0.0.1:8000
+#   browser ─TLS─> CloudFront ─TLS─> Caddy (this) :8443 ─loopback─> the API on 127.0.0.1:8000
 #
-# Caddy gets the origin's certificate from Let's Encrypt itself (port 80 stays open for that
-# challenge and redirects everything else). Port 443 is open only to CloudFront's addresses
-# (the security group), and a request must also carry the secret header CloudFront adds,
-# so nobody can reach the API around CloudFront and its protections.
+# Port 8443 is open only to CloudFront's addresses (the security group), and a request must
+# also carry the secret header CloudFront adds, so nobody can reach the API around CloudFront.
+# Caddy gets the origin's certificate from Let's Encrypt with the DNS challenge, through
+# Route 53 with its own narrow task role: no port 80 at all (review S23).
 
 {
 	admin off
 	email {$ACME_EMAIL}
+	auto_https disable_redirects
+	https_port 8443
 }
 
-{$ORIGIN_DOMAIN} {
+https://{$ORIGIN_DOMAIN}:8443 {
+	tls {
+		dns route53 {
+			region {$AWS_REGION}
+			hosted_zone_id {$HOSTED_ZONE_ID}
+		}
+	}
+
 	@from_cloudfront header X-Origin-Verify {$ORIGIN_SECRET}
 	handle @from_cloudfront {
 		request_header -X-Origin-Verify
@@ -25,8 +34,18 @@
 	handle {
 		respond "Not here." 403
 	}
+
+	# Access log without the origin secret or the learner's address (review S22).
 	log {
 		output stdout
-		format console
+		format filter {
+			wrap console
+			fields {
+				request>headers>X-Origin-Verify delete
+				request>headers>Cloudfront-Viewer-Address delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
 	}
 }

@@ -1,7 +1,7 @@
 # Three ECS services on the one server (TECH_SPEC D41), all in the server's network (host
 # mode) so they talk over loopback:
 #
-#   proxy  (Caddy)    :80, :443   the only thing reachable from outside (security group)
+#   proxy  (Caddy)    :8443       the only thing reachable from outside (security group)
 #   api    (FastAPI)  127.0.0.1:8000
 #   db     (Postgres) 127.0.0.1:5432, data on the data disk
 #
@@ -120,7 +120,8 @@ resource "aws_ecs_task_definition" "db" {
   }
   container_definitions = jsonencode([{
     name              = "db"
-    image             = "postgres:17.6-alpine"
+    user              = "70:70" # postgres, from the start: no root step (review S19)
+    image             = "postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
     essential         = true
     memoryReservation = 256
     memory            = 512
@@ -164,11 +165,58 @@ resource "aws_ecs_task_definition" "api" {
   }])
 }
 
+# The proxy's own role: only the TXT record that proves the origin's name to Let's Encrypt
+# (review S23). It reaches it through the ECS agent, not the server's metadata service.
+resource "aws_iam_role" "proxy" {
+  name = "${var.name}-proxy"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "proxy_acme" {
+  name = "acme-dns-challenge"
+  role = aws_iam_role.proxy.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["route53:ChangeResourceRecordSets"]
+        Resource = aws_route53_zone.site.arn
+        Condition = {
+          "ForAllValues:StringEquals" = {
+            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = ["_acme-challenge.${local.origin_domain}"]
+            "route53:ChangeResourceRecordSetsRecordTypes"           = ["TXT"]
+          }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["route53:ListResourceRecordSets"]
+        Resource = aws_route53_zone.site.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["route53:GetChange"]
+        Resource = "arn:aws:route53:::change/*"
+      },
+    ]
+  })
+}
+
 resource "aws_ecs_task_definition" "proxy" {
   family                   = "${var.name}-proxy"
   network_mode             = "host"
   requires_compatibilities = ["EC2"]
   execution_role_arn       = aws_iam_role.task_execution.arn
+  task_role_arn            = aws_iam_role.proxy.arn
   volume {
     name      = "certificates"
     host_path = "/data/caddy"
@@ -181,6 +229,8 @@ resource "aws_ecs_task_definition" "proxy" {
     memory            = 192
     environment = [
       { name = "ORIGIN_DOMAIN", value = local.origin_domain },
+      { name = "HOSTED_ZONE_ID", value = aws_route53_zone.site.zone_id },
+      { name = "AWS_REGION", value = data.aws_region.current.region },
       { name = "ACME_EMAIL", value = local.alert_email },
     ]
     secrets          = [{ name = "ORIGIN_SECRET", valueFrom = aws_ssm_parameter.secret["origin_secret"].arn }]

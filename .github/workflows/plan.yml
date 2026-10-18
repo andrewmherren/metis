@@ -1,0 +1,52 @@
+# Shows what a deploy would change in AWS, changing nothing (Actions > Plan > Run workflow).
+# TECH_SPEC D43, D44; docs/DEPLOY.md. Uses the read-only teacher-plan role, which only this
+# workflow file on main may assume.
+#
+# Every action is pinned to a commit, with its version alongside; Dependabot keeps them
+# current (review S16).
+
+name: Plan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # for the OIDC token AWS trusts
+
+concurrency:
+  group: terraform
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_VAR_app_name: ${{ vars.APP_NAME }}
+      TF_VAR_domain: ${{ vars.DOMAIN }}
+      TF_VAR_admin_email: ${{ secrets.ADMIN_EMAIL }}
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+      TF_VAR_cognito_email_via_ses: ${{ vars.COGNITO_EMAIL_VIA_SES || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/teacher-plan
+          role-session-name: plan-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false
+
+      - run: deploy/deploy.sh plan

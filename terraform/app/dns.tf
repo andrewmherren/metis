@@ -3,6 +3,7 @@
 
 locals {
   origin_domain = "origin.${var.domain}" # the server, behind CloudFront
+  origin_port   = 8443                   # the proxy's; unprivileged, so it runs as non-root
 }
 
 resource "aws_route53_zone" "site" {

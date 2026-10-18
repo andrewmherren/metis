@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Deploys the app to AWS (docs/DEPLOY.md, TECH_SPEC D41, D43). The Deploy workflow
-# (.github/workflows/deploy.yml) runs it; it also runs from your machine, in Git Bash:
+# Deploys the app to AWS (docs/DEPLOY.md, TECH_SPEC D41, D43, D44). The Plan and Deploy
+# workflows (.github/workflows/) run it; it also runs from your machine, in Git Bash:
 #
 #   deploy/deploy.sh prepare  first time only: the DNS zone and image registries; prints the
 #                             name servers to delegate to
 #   deploy/deploy.sh plan     show what Terraform would change; changes nothing
-#   deploy/deploy.sh deploy   build and push images, apply Terraform, upload the site
-#   deploy/deploy.sh site     only build and upload the web app
+#   deploy/deploy.sh deploy   images, Terraform, the web app
+#   deploy/deploy.sh site     only the web app
+#
+# Building runs other people's code (npm and pip packages, base images), so in GitHub it
+# happens in jobs with no AWS access, and the deploy job only publishes what they built
+# (review S16):
+#
+#   deploy/deploy.sh build-site          frontend/dist (APP_NAME from the environment)
+#   deploy/deploy.sh build-images DIR    DIR/api.tar and DIR/proxy.tar (arm64)
+#
+# With IMAGES_DIR and SITE_BUILT=1 set, `deploy` and `site` publish those instead of building.
 #
 # On your machine the tools run in Docker (the `aws` and `terraform` compose services, with
 # your AWS profile) and it asks before applying. In GitHub Actions (CI=true) they're the
@@ -22,6 +31,7 @@ NAME=${NAME:-teacher}
 REGION=${AWS_REGION:-us-east-1}
 PLAN=deploy.tfplan
 IN_CI=${CI:-}
+IMAGES=(api proxy)
 
 if [[ -n $IN_CI ]]; then
   aws() { command aws --region "$REGION" "$@"; }
@@ -70,23 +80,65 @@ plan() {
   tf plan -input=false
 }
 
-# Each commit is built once: ECR tags are immutable, so a re-run reuses the images.
-images() {
+# --- building (no AWS needed) ---
+
+image_source() { # context and Dockerfile for an image
+  case $1 in
+    api) echo "backend backend/Dockerfile.prod" ;;
+    proxy) echo "deploy/proxy deploy/proxy/Dockerfile" ;;
+  esac
+}
+
+build_images() {
+  local dir=$1
+  mkdir -p "$dir"
+  for image in "${IMAGES[@]}"; do
+    read -r context file <<<"$(image_source "$image")"
+    say "Building $image (arm64)"
+    docker buildx build --platform linux/arm64 -f "$file" -t "$NAME/$image:build" \
+      --output "type=docker,dest=$dir/$image.tar" "$context"
+  done
+}
+
+build_site() {
+  local app_name=${APP_NAME:-}
+  [[ -z $app_name ]] && app_name=$(tf output -raw app_name)
+  say "Building the web app"
+  if [[ -n $IN_CI ]]; then
+    # Install scripts are other people's code: not run here (review S16).
+    (cd frontend && rm -rf dist && npm ci --ignore-scripts --no-audit --no-fund &&
+      VITE_APP_NAME="$app_name" npm run build)
+  else
+    docker compose run --rm -T --no-deps -e VITE_APP_NAME="$app_name" frontend \
+      sh -c "rm -rf dist && npm run build"
+  fi
+}
+
+# --- publishing ---
+
+# Each commit's images are pushed once: ECR tags are immutable, so a re-run reuses them.
+publish_images() {
   local tag registry
   tag=$(commit_tag)
   registry="$(account).dkr.ecr.$REGION.amazonaws.com"
   aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
-  for image in api proxy; do
+  for image in "${IMAGES[@]}"; do
+    local target="$registry/$NAME/$image:$tag"
     if aws ecr describe-images --repository-name "$NAME/$image" \
       --image-ids imageTag="$tag" >/dev/null 2>&1; then
-      say "$image:$tag is already built"
+      say "$image:$tag is already pushed"
       continue
     fi
-    say "Building $image:$tag (arm64)"
-    local context=backend file=backend/Dockerfile.prod
-    [[ $image == proxy ]] && context=deploy/proxy file=deploy/proxy/Dockerfile
-    docker buildx build --platform linux/arm64 -f "$file" \
-      -t "$registry/$NAME/$image:$tag" --push "$context"
+    if [[ -n ${IMAGES_DIR:-} ]]; then
+      say "Pushing $image:$tag"
+      docker load -i "$IMAGES_DIR/$image.tar" >/dev/null
+      docker tag "$NAME/$image:build" "$target"
+      docker push "$target" >/dev/null
+    else
+      read -r context file <<<"$(image_source "$image")"
+      say "Building and pushing $image:$tag (arm64)"
+      docker buildx build --platform linux/arm64 -f "$file" -t "$target" --push "$context"
+    fi
   done
   aws ssm put-parameter --name "/$NAME/deploy/image_tag" --type String \
     --value "$tag" --overwrite >/dev/null
@@ -106,18 +158,11 @@ infra() {
   aws ecs wait services-stable --cluster "$(tf output -raw cluster)" --services db api proxy
 }
 
-site() {
-  local app_name bucket distribution
-  app_name=$(tf output -raw app_name)
+publish_site() {
+  local bucket distribution
+  [[ ${SITE_BUILT:-} == 1 ]] || build_site
   bucket=$(tf output -raw site_bucket)
   distribution=$(tf output -raw distribution_id)
-  say "Building the web app"
-  if [[ -n $IN_CI ]]; then
-    (cd frontend && rm -rf dist && npm ci --no-audit --no-fund && VITE_APP_NAME="$app_name" npm run build)
-  else
-    docker compose run --rm -T --no-deps -e VITE_APP_NAME="$app_name" frontend \
-      sh -c "rm -rf dist && npm run build"
-  fi
   say "Uploading to $bucket"
   # Hashed file names never change: cache them for a year. Old ones stay, so a page loaded
   # just before the deploy still finds its files. index.html is always revalidated.
@@ -131,19 +176,21 @@ site() {
 case "${1:-}" in
   prepare) prepare ;;
   plan) plan ;;
+  build-site) build_site ;;
+  build-images) build_images "${2:?Usage: deploy/deploy.sh build-images DIR}" ;;
   deploy)
     init
-    images
+    publish_images
     infra
-    site
+    publish_site
     say "Deployed: $(tf output -raw site_url)"
     ;;
   site)
     init
-    site
+    publish_site
     ;;
   *)
-    echo "Usage: deploy/deploy.sh prepare|plan|deploy|site" >&2
+    echo "Usage: deploy/deploy.sh prepare|plan|deploy|site|build-site|build-images DIR" >&2
     exit 2
     ;;
 esac

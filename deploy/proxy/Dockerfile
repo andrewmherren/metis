@@ -1,4 +1,15 @@
-# Caddy with this app's config (deploy/proxy/Caddyfile). Its certificates live in /data,
-# a folder on the server's data disk, so a restart doesn't ask Let's Encrypt again.
-FROM caddy:2.10.2-alpine
+# Caddy with this app's config (deploy/proxy/Caddyfile) and the Route 53 DNS module, so it
+# proves the origin's name to Let's Encrypt through DNS and no port 80 is needed (review S23).
+# Base images are pinned by digest; Dependabot bumps them (review S25).
+FROM caddy:2.11.7-builder@sha256:d842facfd63b960922e57444ff76fd8f0793a66dfdcf481af8026e1f4e6a39b4 AS build
+RUN xcaddy build --with github.com/caddy-dns/route53@v1.6.2
+
+FROM caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
+# Not root: it listens on 8443, so it needs no privilege at all, and the server's firewall
+# rule keeps every non-root user from the metadata service and its credentials (S19).
+# Certificates and Caddy's own state live in /data, on the server's data disk.
+ENV XDG_DATA_HOME=/data \
+    XDG_CONFIG_HOME=/data/config
+USER 10002:10002

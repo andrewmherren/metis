@@ -32,7 +32,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `learning/` | One class per use case (`Curricula`, `Path`, `Lessons`, `Assessments`, `Tangents`, `LearningGauge`, `Feedback`) over an owner-scoped `Repository`. They return plain views (`views.py`), never ORM rows. Background work (`background.py`) runs through a `JobQueue` (`jobs.py`). |
 | `tutor/` | Every model task (`Tutor`): writing maps, lessons and questions, grading, discussion, placement, research. Prompts, output schemas, citation numbering, and a fake model for tests and e2e. |
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
-| `accounts/` | Sign-in (`IdentityProvider`), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
+| `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
 | `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, feedback review (D38). |
 | `runtime.py` | Settings an admin can change while the app runs, over `.env`, including model keys; what's built from them is rebuilt when they change. |
@@ -112,7 +112,7 @@ Things worth knowing from that trace:
 
 ## Deployment
 
-`terraform/bootstrap` holds Terraform's state bucket and the role GitHub deploys with; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app; the manual **Deploy** workflow runs it (D43). How it fits together and how to run it: [DEPLOY.md](DEPLOY.md) (D41).
+`terraform/bootstrap` holds Terraform's state bucket and the role GitHub deploys with; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app; the manual **Plan** and **Deploy** workflows run it, each with its own AWS role (D43, D44). How it fits together and how to run it: [DEPLOY.md](DEPLOY.md) (D41).
 
 ## Glossary
 

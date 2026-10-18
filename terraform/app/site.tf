@@ -69,7 +69,7 @@ locals {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https:",
+    "img-src 'self' data:", # nothing renders remote images: no beacons (review S28)
     "font-src 'self'",
     "connect-src 'self' ${local.cognito_issuer_host} ${local.cognito_url}",
     "frame-src ${local.cognito_url}",
@@ -102,6 +102,13 @@ resource "aws_cloudfront_response_headers_policy" "site" {
     referrer_policy {
       referrer_policy = "strict-origin-when-cross-origin"
       override        = true
+    }
+  }
+  custom_headers_config {
+    items {
+      header   = "Permissions-Policy"
+      value    = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+      override = true
     }
   }
 }
@@ -140,7 +147,7 @@ resource "aws_cloudfront_distribution" "site" {
     domain_name = local.origin_domain
     custom_origin_config {
       http_port                = 80
-      https_port               = 443
+      https_port               = local.origin_port
       origin_protocol_policy   = "https-only"
       origin_ssl_protocols     = ["TLSv1.2"]
       origin_read_timeout      = 60 # the most without a quota increase; the slowest call so far took 13 s

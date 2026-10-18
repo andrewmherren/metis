@@ -60,6 +60,24 @@ variable "monthly_budget_usd" {
   default     = 25
 }
 
+variable "cognito_email_via_ses" {
+  description = "Send Cognito's sign-up and reset codes through SES as the site's domain. Turn on once SES production access is granted (docs/DEPLOY.md)."
+  type        = bool
+  default     = false
+}
+
+variable "enable_cloudtrail" {
+  description = "An account trail. Turn off if the organization already has one covering this account."
+  type        = bool
+  default     = true
+}
+
+variable "enable_guardduty" {
+  description = "GuardDuty threat detection (about $1-4/month). Turn off if the organization manages it."
+  type        = bool
+  default     = true
+}
+
 variable "log_retention_days" {
   type    = number
   default = 30

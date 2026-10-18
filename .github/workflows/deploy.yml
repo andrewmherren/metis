@@ -1,11 +1,17 @@
 # Deploys main to AWS, when started by hand (Actions > Deploy > Run workflow). TECH_SPEC D43,
-# docs/DEPLOY.md. The work is deploy/deploy.sh, the same script you can run locally.
+# D44; docs/DEPLOY.md. The work is deploy/deploy.sh, the same script you can run locally. To
+# see what would change first, run the Plan workflow.
 #
 # Repository settings (Settings > Secrets and variables > Actions):
 #   secrets:   AWS_ACCOUNT_ID, ADMIN_EMAIL, ALERT_EMAIL (optional; default ADMIN_EMAIL)
-#   variables: APP_NAME, DOMAIN, AWS_REGION (optional; default us-east-1)
-# AWS access is GitHub's OIDC token exchanged for the teacher-deploy role
-# (terraform/bootstrap): no AWS keys are stored here, and only main may take the role.
+#   variables: APP_NAME, DOMAIN, AWS_REGION (optional; default us-east-1),
+#              COGNITO_EMAIL_VIA_SES (true once SES is out of its sandbox)
+#
+# Building runs other people's code (npm and Python packages, base images), so it happens in
+# jobs with no AWS access. Only the last job holds AWS credentials (the teacher-deploy role,
+# which only this workflow file on main may assume), and it runs only GitHub's, AWS's and
+# HashiCorp's actions plus this repository's script, publishing what the others built
+# (review S16, S17). Every action is pinned to a commit; Dependabot keeps them current.
 
 name: Deploy
 
@@ -13,26 +19,74 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "plan: show changes only · deploy: build, apply, upload · site: web app only · prepare: first time, DNS zone and registries"
+        description: "deploy: images, infrastructure, web app · site: web app only · prepare: first time, DNS zone and registries"
         type: choice
-        options: [plan, deploy, site, prepare]
-        default: plan
+        options: [deploy, site, prepare]
+        default: deploy
 
 permissions:
   contents: read
-  id-token: write # for the OIDC token AWS trusts
 
-# One deploy at a time; a second waits rather than cancelling one mid-apply.
 concurrency:
-  group: deploy
+  group: terraform
   cancel-in-progress: false
 
 jobs:
+  build-site:
+    if: github.ref == 'refs/heads/main' && (inputs.action == 'deploy' || inputs.action == 'site')
+    runs-on: ubuntu-24.04
+    # The lockfile is made in the Alpine dev container (its native packages are musl's).
+    container: node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+    timeout-minutes: 15
+    steps:
+      - run: apk add --no-cache bash git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the repository's settings
+        env:
+          APP_NAME: ${{ vars.APP_NAME }}
+        run: '[ -n "$APP_NAME" ] || { echo "::error::Set the APP_NAME variable"; exit 1; }'
+      - run: deploy/deploy.sh build-site
+        env:
+          APP_NAME: ${{ vars.APP_NAME }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: frontend/dist
+          retention-days: 1
+
+  build-images:
+    if: github.ref == 'refs/heads/main' && inputs.action == 'deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The server is arm64 (t4g): build its images under emulation.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: deploy/deploy.sh build-images images
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images
+          retention-days: 1
+          compression-level: 0 # image layers are compressed already
+
   deploy:
     name: ${{ inputs.action }}
-    if: github.ref == 'refs/heads/main'
+    needs: [build-site, build-images]
+    # Skipped build jobs (site, prepare) are fine; failed or cancelled ones stop it.
+    if: >
+      !cancelled() && github.ref == 'refs/heads/main'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 90 # a first deploy waits on the certificate and CloudFront
+    permissions:
+      contents: read
+      id-token: write # for the OIDC token AWS trusts
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       TF_IN_AUTOMATION: "true"
@@ -42,6 +96,9 @@ jobs:
       TF_VAR_domain: ${{ vars.DOMAIN }}
       TF_VAR_admin_email: ${{ secrets.ADMIN_EMAIL }}
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+      TF_VAR_cognito_email_via_ses: ${{ vars.COGNITO_EMAIL_VIA_SES || 'false' }}
+      IMAGES_DIR: images
+      SITE_BUILT: "1"
     steps:
       - name: Check the repository's settings
         env:
@@ -57,32 +114,32 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - if: inputs.action == 'deploy' || inputs.action == 'site'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: frontend/dist
+      - if: inputs.action == 'deploy'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: images
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/teacher-deploy
           role-session-name: deploy-${{ github.run_id }}
           role-duration-seconds: 7200
           aws-region: ${{ env.AWS_REGION }}
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.14.3
           terraform_wrapper: false # plain output, so the script can read `terraform output`
-
-      # The server is arm64 (t4g): build its images under emulation.
-      - if: inputs.action == 'deploy'
-        uses: docker/setup-qemu-action@v3
-      - if: inputs.action == 'deploy'
-        uses: docker/setup-buildx-action@v3
-
-      - if: inputs.action == 'deploy' || inputs.action == 'site'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
 
       - name: deploy/deploy.sh ${{ inputs.action }}
         env:

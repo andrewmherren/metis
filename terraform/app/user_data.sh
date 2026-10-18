@@ -7,10 +7,12 @@ cat >> /etc/ecs/ecs.config <<EOF
 ECS_CLUSTER=${cluster}
 ECS_ENABLE_CONTAINER_METADATA=true
 ECS_CONTAINER_STOP_TIMEOUT=30s
+ECS_ENABLE_TASK_IAM_ROLE_NETWORK_HOST=true
 EOF
 
 # Containers run in the server's network (host mode). Only root (the ECS agent) may reach
-# the metadata service and the server's credentials; the API runs as a non-root user.
+# the metadata service and the server's credentials; every container runs as a non-root user
+# (review S19). Tasks that need AWS get their own role from the agent's endpoint instead.
 cat > /etc/systemd/system/block-imds.service <<'EOF'
 [Unit]
 Description=Only root may reach the instance metadata service
@@ -40,5 +42,6 @@ echo "$DEVICE /data xfs defaults,nofail 0 2" >> /etc/fstab
 mount /data
 
 mkdir -p /data/postgres /data/caddy
+chown 10002:10002 /data/caddy # the proxy's user (deploy/proxy/Dockerfile)
 chown 70:70 /data/postgres # the postgres user in the Alpine image
 chmod 700 /data/postgres

@@ -13,9 +13,11 @@ data "aws_ec2_managed_prefix_list" "cloudfront" {
   name = "com.amazonaws.global.cloudfront.origin-facing"
 }
 
+# The one way in: CloudFront to the proxy on 8443. Nothing else, not even port 80: the
+# proxy's certificate is proven through DNS (review S23).
 resource "aws_security_group" "server" {
   name        = "${var.name}-server"
-  description = "HTTPS from CloudFront only; HTTP for Let's Encrypt"
+  description = "HTTPS from CloudFront only"
   vpc_id      = aws_vpc.main.id
 }
 
@@ -23,18 +25,9 @@ resource "aws_vpc_security_group_ingress_rule" "https_from_cloudfront" {
   security_group_id = aws_security_group.server.id
   description       = "CloudFront to the proxy"
   ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
+  from_port         = local.origin_port
+  to_port           = local.origin_port
   prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
-}
-
-resource "aws_vpc_security_group_ingress_rule" "http_for_acme" {
-  security_group_id = aws_security_group.server.id
-  description       = "Let's Encrypt HTTP-01; Caddy redirects anything else to HTTPS"
-  ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
-  cidr_ipv4         = "0.0.0.0/0"
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
@@ -65,6 +58,22 @@ resource "aws_iam_role_policy_attachment" "server" {
   ])
   role       = aws_iam_role.server.name
   policy_arn = each.value
+}
+
+# AmazonSSMManagedInstanceCore allows reading any parameter. The server itself never needs
+# the app's secrets (ECS reads them with the task execution role), so anything that gets the
+# server's credentials still can't read them (review S19).
+resource "aws_iam_role_policy" "server_no_secrets" {
+  name = "no-app-secrets"
+  role = aws_iam_role.server.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Deny"
+      Action   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+      Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/*"
+    }]
+  })
 }
 
 resource "aws_iam_instance_profile" "server" {

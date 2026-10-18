@@ -1,7 +1,8 @@
 # Run once per AWS account, from your machine, before anything else: the bucket that holds
-# terraform/app's state (TECH_SPEC D41) and the role GitHub Actions deploys with (D43). Its
-# own state is local (terraform.tfstate here, gitignored): it manages only these, so losing
-# it costs a few `import`s, nothing more.
+# terraform/app's state (TECH_SPEC D41) and the roles GitHub Actions plans and deploys with
+# (D43, D44). Its own state is local (in this folder, gitignored): it manages only these, so
+# losing it costs a few `import`s, nothing more. Changes to these roles are made here, from
+# your machine: the deploy role can't change them (its boundary).
 #
 #   docker compose run --rm -w /work/terraform/bootstrap terraform init
 #   docker compose run --rm -w /work/terraform/bootstrap terraform apply
@@ -103,14 +104,30 @@ resource "aws_s3_bucket_policy" "state" {
   })
 }
 
-# --- GitHub Actions deploys (TECH_SPEC D43) ---
-# The Deploy workflow signs in to AWS with GitHub's OIDC token: no AWS keys are stored in
-# GitHub. Only runs on this repository's main branch may take the role.
+# --- GitHub Actions (TECH_SPEC D43, D44) ---
+# The workflows sign in to AWS with GitHub's OIDC token: no AWS keys are stored in GitHub.
+#
+# Two roles, each trusted for one workflow file on main (review S16, S17):
+# - teacher-plan, for plan.yml: reads everything, changes nothing but Terraform's lock.
+# - teacher-deploy, for deploy.yml: changes things, inside a permissions boundary.
+#
+# The trust names the workflow file, which GitHub only puts in the token's subject once the
+# repository's OIDC subject template includes job_workflow_ref (a one-time setting:
+# docs/DEPLOY.md). Without it, nothing can assume either role.
 
 variable "github_repository" {
-  description = "owner/name of the repository whose Deploy workflow may deploy."
+  description = "owner/name of the repository whose workflows may plan and deploy."
   type        = string
   default     = "andrewmherren/teacher"
+}
+
+locals {
+  # repo:<owner/name>:ref:refs/heads/main:job_workflow_ref:<owner/name>/.github/workflows/<file>@refs/heads/main
+  workflow_subject = {
+    for file in ["plan.yml", "deploy.yml"] : file =>
+    "repo:${var.github_repository}:ref:refs/heads/main:job_workflow_ref:${var.github_repository}/.github/workflows/${file}@refs/heads/main"
+  }
+  state_bucket_arn = aws_s3_bucket.state.arn
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -118,38 +135,152 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
-resource "aws_iam_role" "deploy" {
-  name = "${var.name}-deploy"
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
-      Action    = "sts:AssumeRoleWithWebIdentity"
-      Condition = {
-        StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
-        }
-      }
-    }]
-  })
-  max_session_duration = 7200 # a first deploy waits on certificates and CloudFront
+data "aws_iam_policy_document" "trust" {
+  for_each = local.workflow_subject
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = [each.value]
+    }
+  }
 }
 
-# Terraform creates IAM roles, users and policies of its own (terraform/app), so a narrower
-# policy would be most of AdministratorAccess anyway. What limits this role is who can take
-# it: a run of this repository's workflow on main, started by someone with write access.
+# --- plan: read only ---
+
+resource "aws_iam_role" "plan" {
+  name                 = "${var.name}-plan"
+  assume_role_policy   = data.aws_iam_policy_document.trust["plan.yml"].json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "plan_read" {
+  role       = aws_iam_role.plan.name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+# Planning reads the state and takes its lock, and reads the SecureString parameters
+# Terraform manages (so a plan can see whether they changed).
+resource "aws_iam_role_policy" "plan_state" {
+  name = "state-and-parameters"
+  role = aws_iam_role.plan.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:DeleteObject"]
+        Resource = "${local.state_bucket_arn}/app/terraform.tfstate.tflock"
+      },
+      {
+        Effect    = "Allow"
+        Action    = ["kms:Decrypt"]
+        Resource  = "*"
+        Condition = { StringEquals = { "kms:ViaService" = "ssm.${var.region}.amazonaws.com" } }
+      },
+    ]
+  })
+}
+
+# --- deploy: changes things, within a boundary ---
+
+resource "aws_iam_role" "deploy" {
+  name                 = "${var.name}-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.trust["deploy.yml"].json
+  max_session_duration = 7200 # a first deploy waits on certificates and CloudFront
+  permissions_boundary = aws_iam_policy.deploy_boundary.arn
+}
+
+# Terraform creates IAM roles, users and policies of its own (terraform/app), so the role's
+# policy is AdministratorAccess. The boundary takes back what the app never needs, and what
+# would let a stolen deploy run outlast itself or hide (review S16).
 resource "aws_iam_role_policy_attachment" "deploy" {
   role       = aws_iam_role.deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+resource "aws_iam_policy" "deploy_boundary" {
+  name        = "${var.name}-deploy-boundary"
+  description = "The most the deploy role may ever do"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Sid = "Everything", Effect = "Allow", Action = "*", Resource = "*" },
+      {
+        Sid      = "NotTheOrganizationOrAccount"
+        Effect   = "Deny"
+        Action   = ["organizations:*", "account:*", "billing:*", "iam:CreateAccountAlias", "iam:DeleteAccountAlias"]
+        Resource = "*"
+      },
+      {
+        Sid    = "OnlyTheAppsUsersAndKeys"
+        Effect = "Deny"
+        Action = [
+          "iam:CreateUser", "iam:CreateAccessKey", "iam:UpdateAccessKey",
+          "iam:CreateLoginProfile", "iam:UpdateLoginProfile",
+          "iam:AttachUserPolicy", "iam:PutUserPolicy", "iam:AddUserToGroup",
+        ]
+        NotResource = "arn:aws:iam::*:user/${var.name}-*"
+      },
+      {
+        Sid    = "NotTheseRolesOrThisBoundary"
+        Effect = "Deny"
+        Action = [
+          "iam:UpdateAssumeRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+          "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole",
+          "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary",
+        ]
+        Resource = [
+          "arn:aws:iam::*:role/${var.name}-deploy",
+          "arn:aws:iam::*:role/${var.name}-plan",
+        ]
+      },
+      {
+        Sid    = "NotTheBoundaryOrTheTrust"
+        Effect = "Deny"
+        Action = [
+          "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion",
+          "iam:SetDefaultPolicyVersion",
+        ]
+        Resource = "arn:aws:iam::*:policy/${var.name}-deploy-boundary"
+      },
+      {
+        Sid      = "NotTheGitHubTrust"
+        Effect   = "Deny"
+        Action   = ["iam:*OpenIDConnectProvider*"]
+        Resource = "*"
+      },
+      {
+        Sid      = "KeepTheRecord"
+        Effect   = "Deny"
+        Action   = ["cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:PutEventSelectors", "guardduty:DeleteDetector"]
+        Resource = "*"
+      },
+      {
+        Sid      = "KeepTheStateHistory"
+        Effect   = "Deny"
+        Action   = ["s3:DeleteBucket", "s3:PutBucketVersioning", "s3:PutLifecycleConfiguration", "s3:DeleteObjectVersion"]
+        Resource = [local.state_bucket_arn, "${local.state_bucket_arn}/*"]
+      },
+    ]
+  })
 }
 
 output "state_bucket" {
   value = aws_s3_bucket.state.bucket
 }
 
-output "deploy_role" {
-  description = "The role the Deploy workflow assumes (built from the AWS_ACCOUNT_ID secret)."
-  value       = aws_iam_role.deploy.arn
+output "roles" {
+  description = "The roles the Plan and Deploy workflows assume (built from the AWS_ACCOUNT_ID secret)."
+  value       = { plan = aws_iam_role.plan.arn, deploy = aws_iam_role.deploy.arn }
 }

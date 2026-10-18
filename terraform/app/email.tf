@@ -26,6 +26,22 @@ resource "aws_route53_record" "dmarc" {
   records = ["v=DMARC1; p=quarantine; adkim=r; aspf=r"]
 }
 
+# Cognito may send its codes as the domain, once cognito_email_via_ses is on (review S20).
+resource "aws_sesv2_email_identity_policy" "cognito" {
+  email_identity = aws_sesv2_email_identity.site.email_identity
+  policy_name    = "cognito"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "cognito-idp.amazonaws.com" }
+      Action    = ["ses:SendEmail", "ses:SendRawEmail"]
+      Resource  = aws_sesv2_email_identity.site.arn
+      Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
+    }]
+  })
+}
+
 # SMTP credentials are an IAM user's access key, converted (the SMTP password is derived
 # from the secret key). The user may only send, and only as this domain.
 resource "aws_iam_user" "smtp" {

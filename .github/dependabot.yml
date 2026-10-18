@@ -1,0 +1,37 @@
+# Keeps pinned versions current (review S16, S25): actions (pinned to commits), base images
+# (pinned to digests), Python and npm packages, Terraform providers. Monthly, grouped, so
+# updates arrive as a few pull requests rather than many. CI checks each one.
+#
+# Not covered: the Postgres image in terraform/app/ecs.tf (bump it with the others by hand).
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directories: [/backend, /deploy/proxy]
+    schedule: { interval: monthly }
+    groups:
+      images: { patterns: ["*"] }
+
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: monthly }
+    groups:
+      python: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directories: [/frontend, /e2e]
+    schedule: { interval: monthly }
+    groups:
+      npm: { patterns: ["*"] }
+
+  - package-ecosystem: terraform
+    directories: [/terraform/app, /terraform/bootstrap]
+    schedule: { interval: monthly }
+    groups:
+      terraform: { patterns: ["*"] }

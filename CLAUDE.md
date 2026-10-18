@@ -21,7 +21,7 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 - **Frontend:** React (proposed: TypeScript + Vite)
 - **DB:** Postgres (proposed, from Stage 1)
 - **LLM:** all model calls go through the internal provider interface; Claude is the default. Never call an SDK directly from feature code.
-- **Hosting:** AWS via Terraform in `terraform/` (ECS on one server behind CloudFront, TECH_SPEC D41); deploys with the manual **Deploy** GitHub workflow, which runs `deploy/deploy.sh` (D43). How to run it: [docs/DEPLOY.md](docs/DEPLOY.md). Keep it current when the infrastructure changes.
+- **Hosting:** AWS via Terraform in `terraform/` (ECS on one server behind CloudFront, TECH_SPEC D41); deploys with the manual **Plan** and **Deploy** GitHub workflows, which run `deploy/deploy.sh` (D43, D44). How to run it: [docs/DEPLOY.md](docs/DEPLOY.md). Keep it current when the infrastructure changes.
 
 ## Shared style guides (required)
 
@@ -34,7 +34,7 @@ Rules below are specific to this project and take precedence where they're more 
 ## Development rules (project-specific)
 
 - The "core logic" ENGINEERING_STYLE refers to is `backend/app/engine` (graph, learner model, picker, policies).
-- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), session rules (`app/engine/session.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`), model profiles (`app/llm/profiles.py`), web research for citations (`app/llm/research.py`), sign-in providers (`app/accounts/identity.py`), usage limits and payments (`app/accounts/plans.py`, `payments.py`); all built from settings in `app/learning/policies.py` and `app/api/deps.py`.
+- Design-for-alternatives already in place: LLM providers (`app/llm/factory.py`), branch, verification and retrieval policies (`app/engine/policies.py`), session rules (`app/engine/session.py`), the learning gauge (`app/engine/load.py`), priority (`app/engine/priority.py`), model profiles (`app/llm/profiles.py`), web research for citations (`app/llm/research.py`), sign-in providers (`app/accounts/identity.py`), two-step sign-in (`app/accounts/two_step.py`), usage limits and payments (`app/accounts/plans.py`, `payments.py`); all built from settings in `app/learning/policies.py` and `app/api/deps.py`.
 - Code comments cite TECH_SPEC decisions (D-numbers), not note or review numbers a reader can't look up.
 - Checks before committing (all in Docker):
   - backend: `ruff check .`, `pyright`, `pytest -q` (CI adds `--cov`: 85% floor)

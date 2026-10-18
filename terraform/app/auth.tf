@@ -14,7 +14,9 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
   deletion_protection      = "ACTIVE" # the accounts: delete by hand, deliberately
-  mfa_configuration        = "OPTIONAL"
+  # Optional: whoever sets up an authenticator is asked for a code at every sign-in. Admin
+  # tools require it (review S18); learners choose.
+  mfa_configuration = "OPTIONAL"
 
   software_token_mfa_configuration {
     enabled = true
@@ -44,10 +46,13 @@ resource "aws_cognito_user_pool" "main" {
     allow_admin_create_user_only = false
   }
 
-  # Cognito's own sender: 50 emails a day, plenty for sign-up codes in the alpha. Switch to
-  # SES (email_sending_account = "DEVELOPER") when that's too few.
+  # Cognito's own sender allows 50 emails a day: enough for the alpha, but scripted sign-ups
+  # could use it up (review S20). Once SES is out of its sandbox, cognito_email_via_ses sends
+  # codes from the site's own domain, with SES's limits.
   email_configuration {
-    email_sending_account = "COGNITO_DEFAULT"
+    email_sending_account = var.cognito_email_via_ses ? "DEVELOPER" : "COGNITO_DEFAULT"
+    source_arn            = var.cognito_email_via_ses ? aws_sesv2_email_identity.site.arn : null
+    from_email_address    = var.cognito_email_via_ses ? "${var.app_name} <no-reply@${var.domain}>" : null
   }
 
   verification_message_template {
@@ -69,13 +74,15 @@ resource "aws_cognito_user_pool_client" "web" {
   generate_secret                      = false # a browser can't keep one: PKCE instead
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
-  allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  supported_identity_providers         = ["COGNITO"]
-  callback_urls                        = ["${local.site_url}/auth/callback"]
-  logout_urls                          = [local.site_url]
-  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_SRP_AUTH"]
-  prevent_user_existence_errors        = "ENABLED"
-  enable_token_revocation              = true
+  # aws.cognito.signin.user.admin: the learner's token may manage their own account, which
+  # is how the app sets up two-step sign-in (backend app/accounts/two_step.py, review S18).
+  allowed_oauth_scopes          = ["openid", "email", "profile", "aws.cognito.signin.user.admin"]
+  supported_identity_providers  = ["COGNITO"]
+  callback_urls                 = ["${local.site_url}/auth/callback"]
+  logout_urls                   = [local.site_url]
+  explicit_auth_flows           = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_SRP_AUTH"]
+  prevent_user_existence_errors = "ENABLED"
+  enable_token_revocation       = true
 
   # Short access tokens, like the local realm: a stolen one is soon useless.
   access_token_validity  = 5

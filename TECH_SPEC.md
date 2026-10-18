@@ -500,6 +500,59 @@ Drew's request, once the code was on GitHub: deploy `main` from a workflow start
 - **Kept:** running `deploy/deploy.sh` from Drew's machine (with `terraform.tfvars`), for when GitHub isn't the right tool. The same state and lock serve both.
 - **Not done:** pinning actions to commit SHAs (Dependabot can keep them current, Deployment/07) and a required-reviewer environment (needs a paid plan for private repositories). *Changes how D41 deploys.*
 
+### D44. AWS security review fixes: **Decided** (2026-10-18)
+From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aws-security-review.md), before the first deploy. Drew chose: everything but S27 (off-account backups) now; admin MFA enforced by checking Cognito; the model's host taken out of the dashboard while keys stay there. Everything in production is https.
+- **The deploy pipeline (S16, S17):**
+  - Building happens in jobs with no AWS access:
+    - The web app builds with `npm ci --ignore-scripts`, in the Alpine image the lockfile was made in.
+    - The images build to tar files.
+  - The one job with credentials runs only GitHub's, AWS's and HashiCorp's actions, all pinned to commits, plus `deploy.sh`.
+  - Two roles: `teacher-plan` (ReadOnlyAccess, for `plan.yml`) and `teacher-deploy` (for `deploy.yml`).
+  - Each trusts exactly one workflow file on `main`, through the repository's OIDC subject template with `job_workflow_ref`.
+  - The deploy role keeps AdministratorAccess, because Terraform creates IAM of its own, but a permissions boundary denies:
+    - the organization, account and billing
+    - IAM users and keys outside `teacher-*`
+    - changes to its own role, the plan role, the boundary and the GitHub trust
+    - stopping CloudTrail or deleting GuardDuty
+    - removing the state's history
+  - The repository is private on a free plan, so there's no `production` environment with reviewers. GitHub 2FA and a ruleset on `main` are Drew's (manual).
+- **Admins need two-step sign-in (S18):**
+  - The pool's MFA stays optional (friends choose), and the classic hosted pages can't set up an authenticator. So the app does it with Cognito's token-authorized APIs (`app/accounts/two_step.py`: associate, verify, set preference), through the `aws.cognito.signin.user.admin` scope. No AWS credentials are involved.
+  - Admin routes check that the admin has TOTP enrolled (Cognito `GetUser`, remembered 5 minutes) and refuse with `admin_needs_mfa` otherwise. Once enrolled, Cognito asks for a code at every sign-in.
+  - Residual risks: an attacker holding the admin's password before Drew enrolls could enroll first, which is why enrolling is the first step after sign-up. A stolen access token could also re-associate the authenticator, but it lasts 5 minutes and the CSP guards it.
+- **The model's host is infrastructure (S18):** `OPENAI_BASE_URL` is no longer a dashboard knob, so the stored key can only go where the deployment says. Production refuses any URL setting that isn't https (app, issuer, keys, userinfo, logout, model hosts) and SMTP without STARTTLS.
+- **Nothing on the server runs as root (S19):**
+  - Caddy runs as uid 10002 on 8443, which needs no privilege; CloudFront's origin port moved there.
+  - Postgres starts as its own user.
+  - The firewall rule therefore keeps every container from the metadata service.
+  - The server's own role is denied the app's SSM parameters; ECS reads them with the execution role.
+- **No port 80 (S23):** Caddy proves `origin.<domain>` to Let's Encrypt through Route 53 (DNS-01, the `caddy-dns/route53` module). It uses a task role limited to that one TXT record, reached through the ECS agent.
+- **Abuse limits for when sign-ups open (S20):**
+  - IPv6 addresses count as their /64.
+  - New anonymous learners per address per day (default 5).
+  - A separate daily budget for all anonymous learners together (default $5), so accounts keep working when it runs out.
+  - Cognito can send its codes through SES as the domain (`COGNITO_EMAIL_VIA_SES`, once SES is out of its sandbox).
+  - WAF is still deferred until sign-ups open.
+- **Bad tokens are cheap (S21):**
+  - A token naming an unknown signing key re-reads the provider's keys at most every 5 minutes.
+  - Rejections are counted in memory and written once a minute (or every 25), not as an update per request.
+  - Ten rejected tokens a minute from one address turn its token-carrying requests away for a while.
+- **Logs and records (S22, S24):**
+  - Caddy's log drops the origin secret, the learner's address, cookies and tokens.
+  - CloudTrail (with log validation) and GuardDuty, both optional for an organization that runs them centrally.
+  - One SNS topic for alarms on admin changes, two-step enrolments, 500s, root sign-ins, GuardDuty findings and HIGH/CRITICAL image findings. The app now logs at INFO, including `security event: <kind>` for the alarms.
+- **Patching (S25):**
+  - Base images pinned by digest; Postgres 17.11 and Caddy 2.11.7.
+  - Dependabot for actions, images, uv, npm and Terraform.
+  - A monthly server replacement in DEPLOY.md.
+- **A note's timeline is its sender's (S26):** audit events now carry `learner_id`. A note's timeline shows only the sender's requests and background work on their maps.
+- **Headers and cookies (S28):**
+  - The security-headers middleware wraps the others, and error responses carry the headers themselves.
+  - `/api/health` doesn't name the provider in production.
+  - The anonymous cookie is `__Host-learner` over HTTPS.
+  - The CSP allows images only from the site and `data:`, and a `Permissions-Policy` turns off the camera, microphone and location.
+- **Later:** S27 (snapshots copied off the account, or AWS Backup with a vault lock) once there's learner data worth it. *Changes D41 (ports, roles) and D43 (two workflows).*
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
