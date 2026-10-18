@@ -7,6 +7,7 @@ from app.audit.context import bind
 from app.audit.llm import AuditedLLM
 from app.audit.redaction import redact
 from app.llm import LLMError
+from app.llm.client import T
 from app.tutor.schemas import CheckQuestion
 
 
@@ -66,10 +67,13 @@ class StubLLM:
     def __init__(self, error=None):
         self.error = error
 
-    def generate(self, **kwargs):
+    def generate(self, *, output_type: type[T], **kwargs) -> T:
         if self.error:
             raise self.error
-        return CheckQuestion(question="Why?")
+        return output_type.model_validate(CheckQuestion(question="Why?"))
+
+    def generate_streaming(self, **kwargs):
+        raise NotImplementedError
 
 
 def test_audited_llm_records_each_call_with_prompt_output_and_timing(sink):

@@ -13,8 +13,9 @@ their own database sessions. Neither may leave a map stuck:
 import logging
 import uuid
 from datetime import datetime, timedelta
+from typing import cast
 
-from sqlalchemy import or_, update
+from sqlalchemy import CursorResult, or_, update
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -118,19 +119,22 @@ def _fail(session: Session, curriculum_id: uuid.UUID, error: str) -> None:
 
 def fail_stale_generation(session: Session, now: datetime) -> int:
     """Mark maps whose generation went quiet as failed; returns how many."""
-    result = session.execute(
-        update(CurriculumRow)
-        .where(
-            CurriculumRow.status == CurriculumStatus.GENERATING,
-            or_(
-                CurriculumRow.generation_heartbeat_at.is_(None),
-                CurriculumRow.generation_heartbeat_at < now - STALE_AFTER,
-            ),
-        )
-        .values(status=CurriculumStatus.FAILED, error=INTERRUPTED)
+    result = cast(
+        CursorResult,
+        session.execute(
+            update(CurriculumRow)
+            .where(
+                CurriculumRow.status == CurriculumStatus.GENERATING,
+                or_(
+                    CurriculumRow.generation_heartbeat_at.is_(None),
+                    CurriculumRow.generation_heartbeat_at < now - STALE_AFTER,
+                ),
+            )
+            .values(status=CurriculumStatus.FAILED, error=INTERRUPTED)
+        ),
     )
     session.commit()
-    return result.rowcount  # type: ignore[attr-defined]
+    return result.rowcount
 
 
 class CurriculumScorer:
@@ -164,16 +168,19 @@ class CurriculumScorer:
 
     def _claim(self, session: Session, curriculum_id: uuid.UUID) -> bool:
         now = self._clock()
-        result = session.execute(
-            update(CurriculumRow)
-            .where(
-                CurriculumRow.id == curriculum_id,
-                or_(
-                    CurriculumRow.scoring_claimed_at.is_(None),
-                    CurriculumRow.scoring_claimed_at < now - SCORING_CLAIM,
-                ),
-            )
-            .values(scoring_claimed_at=now)
+        result = cast(
+            CursorResult,
+            session.execute(
+                update(CurriculumRow)
+                .where(
+                    CurriculumRow.id == curriculum_id,
+                    or_(
+                        CurriculumRow.scoring_claimed_at.is_(None),
+                        CurriculumRow.scoring_claimed_at < now - SCORING_CLAIM,
+                    ),
+                )
+                .values(scoring_claimed_at=now)
+            ),
         )
         session.commit()
-        return bool(result.rowcount)  # type: ignore[attr-defined]
+        return bool(result.rowcount)

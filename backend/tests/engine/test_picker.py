@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -33,7 +34,8 @@ def learn(learner: LearnerModel, *cids: str, now=T0) -> None:
         learner.record_lesson_answer(cid, 1.0, now)
 
 
-def pick(graph, learner, now=T0, **state):
+def pick(graph, learner, now: datetime = T0, **state: Any) -> Any:
+    """pick_next_concept with picker state and policies as keyword arguments."""
     policy = state.pop("policy", None)
     cadence = state.pop("cadence", None)
     policies = PathPolicies(
@@ -179,6 +181,7 @@ def test_simulated_learner_covers_the_curriculum_in_prerequisite_order(investing
     now = T0
     introduced: list[str] = []
     focus = None
+    step: Any = "not picked yet"
 
     for _ in range(100):
         step = pick(investing, learner, now, focus_concept=focus)
@@ -265,7 +268,7 @@ def test_a_retrieval_check_is_woven_in_every_few_lessons(investing):
     learner = LearnerModel()
     learn(learner, "shares")
     learn(learner, "markets", now=T0 + DAY / 2)  # shares' review is due first
-    state = dict(path=PathContext(last_concept="markets"), policy=FORK)
+    state: dict[str, Any] = dict(path=PathContext(last_concept="markets"), policy=FORK)
 
     assert pick(investing, learner, lessons_since_retrieval=3, **state).reason is Reason.NEW
     step = pick(investing, learner, lessons_since_retrieval=4, **state)
@@ -275,7 +278,9 @@ def test_a_retrieval_check_is_woven_in_every_few_lessons(investing):
 def test_a_tiring_learner_gets_a_retrieval_check_sooner_but_not_back_to_back(investing):
     learner = LearnerModel()
     learn(learner, "shares", "markets")
-    state = dict(path=PathContext(last_concept="markets"), policy=FORK, load_zone=Zone.YELLOW)
+    state: dict[str, Any] = dict(
+        path=PathContext(last_concept="markets"), policy=FORK, load_zone=Zone.YELLOW
+    )
 
     assert pick(investing, learner, lessons_since_retrieval=2, **state).reason is (Reason.RETRIEVAL)
     assert pick(investing, learner, lessons_since_retrieval=1, **state).reason is Reason.NEW

@@ -1,10 +1,15 @@
 """OpenAICompatibleLLM (OpenAI / Ollama) against a stubbed SDK client, no network."""
 
+# Test doubles stand in for the SDK client (SimpleNamespace, captured request kwargs), which
+# the SDK's own types can't describe; the adapter's behaviour is what these tests check.
+# pyright: reportArgumentType=false, reportOptionalSubscript=false, reportOperatorIssue=false
+
 from types import SimpleNamespace
 
 import httpx
 import openai
 import pytest
+from pydantic import ValidationError
 
 from app.llm import LLMError, LLMRefusalError
 from app.llm.openai_client import OpenAICompatibleLLM
@@ -76,11 +81,9 @@ def test_missing_parsed_output_raises():
 
 
 def test_schema_mismatch_from_a_small_model_is_wrapped():
-    try:
+    with pytest.raises(ValidationError) as caught:  # a real ValidationError to replay
         CheckQuestion.model_validate({"question": 5})
-    except Exception as exc:  # noqa: BLE001 - capturing a real ValidationError to replay
-        validation_error = exc
-    llm, _ = make_llm(error=validation_error)
+    llm, _ = make_llm(error=caught.value)
     with pytest.raises(LLMError, match="didn't match CheckQuestion"):
         generate(llm)
 

@@ -61,7 +61,7 @@ def retention_by_zone(
     counts = {zone: {window: [0, 0] for window in WINDOWS} for zone in ZONES}
     for a in graded:
         origin = learned.get((a.curriculum_id, a.concept_key))
-        if not a.mastered_before or origin is None or origin.zone not in counts:
+        if a.score is None or not a.mastered_before or origin is None or origin.zone not in counts:
             continue
         delay = a.at - origin.at
         for window, (start, end) in WINDOWS.items():

@@ -1,5 +1,9 @@
 """AnthropicLLM against a stubbed SDK client: request shape and response handling, no network."""
 
+# Test doubles stand in for the SDK client (SimpleNamespace, captured request kwargs), which
+# the SDK's own types can't describe; the adapter's behaviour is what these tests check.
+# pyright: reportArgumentType=false, reportOptionalSubscript=false, reportOperatorIssue=false
+
 from types import SimpleNamespace
 
 import anthropic

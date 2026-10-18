@@ -76,8 +76,7 @@ def pass_concept(client, cid, expected_key):
     """Two strong rounds in one lesson make the tutor confident; then advance."""
     current = lesson(client, cid)
     assert current["concept_key"] == expected_key
-    for _ in range(2):
-        result = reply(client, current["id"], GOOD)
+    result = [reply(client, current["id"], GOOD) for _ in range(2)][-1]
     assert result["lesson"]["can_advance"]
     assert statuses(client, cid)[expected_key] == "passed"
     return advance(client, current["id"])

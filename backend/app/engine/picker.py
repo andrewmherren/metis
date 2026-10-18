@@ -170,7 +170,9 @@ class _Picker:
     def focus(
         self, focus: str | None, probes: ProbeStrategy, results: Mapping[str, bool]
     ) -> NextStep | None:
-        if focus not in self.graph or self.learner.standing(focus) is Standing.PASSED:
+        if focus is None or focus not in self.graph:
+            return None
+        if self.learner.standing(focus) is Standing.PASSED:
             return None
         probe = probes.next_probe(self.graph, self.learner, focus, results)
         if probe is not None:

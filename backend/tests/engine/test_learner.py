@@ -92,6 +92,7 @@ def test_passed_reviews_double_the_interval_up_to_the_cap():
     intervals = []
     for _ in range(4):
         now = learner.state("shares").next_review
+        assert now is not None
         intervals.append(learner.record_check("shares", 1.0, now).review_interval)
     assert intervals == [2 * DAY, 4 * DAY, 5 * DAY, 5 * DAY]
 

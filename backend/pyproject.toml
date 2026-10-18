@@ -19,6 +19,7 @@ dev = [
     "pytest>=8.3",
     "httpx>=0.28",
     "ruff>=0.8",
+    "pyright==1.1.414",
 ]
 
 [tool.pytest.ini_options]
@@ -31,3 +32,11 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pyright]
+# Proves each implementation matches its Protocol (code review #11).
+include = ["app", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "/opt"  # the container's virtualenv (UV_PROJECT_ENVIRONMENT)
+venv = "venv"

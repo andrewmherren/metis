@@ -63,8 +63,9 @@ class EveryForkPolicy:
     def choose(
         self, graph: ConceptGraph, candidates: Sequence[str], context: PathContext
     ) -> str | Choice:
-        if context.last_concept in graph:
-            following = graph.dependents_of(context.last_concept)
+        last = context.last_concept
+        if last is not None and last in graph:
+            following = graph.dependents_of(last)
             on_path = [c for c in candidates if c in following]
             if len(on_path) == 1:
                 return on_path[0]

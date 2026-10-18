@@ -72,10 +72,14 @@ class FakeTutorLLM:
         *,
         system: str,
         prompt: str,
-        output_type: type[BaseModel],
+        output_type: type[T],
         model: str,
         effort: Effort,
-    ) -> BaseModel:
+    ) -> T:
+        # The canned response already is an `output_type`; validating it just proves so.
+        return output_type.model_validate(self._canned(prompt, output_type))
+
+    def _canned(self, prompt: str, output_type: type[BaseModel]) -> BaseModel:
         inputs = _LEARNER_INPUT.findall(prompt)
         if output_type is GeneratedCurriculum:
             return _curriculum(inputs[0] if inputs else "this topic")
@@ -108,6 +112,7 @@ class FakeTutorLLM:
             return _assessment(prompt, inputs)
         if output_type is Discussion:
             current = _CURRENT_LESSON.search(prompt)
+            assert current is not None, "the discuss prompt names the current lesson"
             question = inputs[-1] if inputs else ""
             # Mentioning "later" makes the fake treat the question as about the last concept.
             about = _CATALOG_ID.findall(prompt)[-1] if "later" in question else current.group(1)
