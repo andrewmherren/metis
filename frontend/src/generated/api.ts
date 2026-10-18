@@ -128,6 +128,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/curricula/{curriculum_id}/concepts/{concept_key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revisit
+         * @description A learned concept's lesson and the checks since, for going back over it.
+         */
+        get: operations["revisit_api_curricula__curriculum_id__concepts__concept_key__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/curricula/{curriculum_id}/move-on": {
         parameters: {
             query?: never;
@@ -784,6 +804,19 @@ export interface components {
             /** Suggestion Reason */
             suggestion_reason: string | null;
         };
+        /** PastSessionOut */
+        PastSessionOut: {
+            reason: components["schemas"]["Reason"];
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Messages */
+            messages: components["schemas"]["Message"][];
+            /** Passed */
+            passed: boolean | null;
+        };
         /** QuestionOut */
         QuestionOut: {
             /** Concept Key */
@@ -830,6 +863,15 @@ export interface components {
             mode: "answer" | "ask";
             /** Latency Ms */
             latency_ms?: number | null;
+        };
+        /**
+         * RevisitOut
+         * @description A learned concept as the learner left it. No lesson: offer a practice check.
+         */
+        RevisitOut: {
+            lesson: components["schemas"]["LessonOut"] | null;
+            /** Earlier */
+            earlier: components["schemas"]["PastSessionOut"][];
         };
         /**
          * RouteTag
@@ -1169,6 +1211,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revisit_api_curricula__curriculum_id__concepts__concept_key__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                curriculum_id: string;
+                concept_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisitOut"];
                 };
             };
             /** @description Validation Error */

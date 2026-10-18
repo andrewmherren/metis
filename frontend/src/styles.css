@@ -726,6 +726,29 @@ button.link {
   margin: 0.15rem 0 0;
 }
 
+/* Revisiting a learned concept (ToDo: revisits). */
+.earlier-sessions {
+  margin-top: 0.75rem;
+}
+
+.earlier-sessions summary {
+  cursor: pointer;
+  color: var(--refresh);
+}
+
+.earlier-session {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--refresh-soft);
+}
+
+.earlier-session > p:first-child {
+  margin: 0;
+}
+
 /* Passed at 100%: more questions, or on to the next lesson (feedback #3). */
 .next-choice {
   align-self: stretch;

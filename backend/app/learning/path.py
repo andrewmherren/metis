@@ -32,10 +32,13 @@ from app.learning.curricula import Curricula
 from app.learning.errors import NotFound
 from app.learning.mapping import concept_from_row
 from app.learning.presenters import concept_views, session_view
+from app.learning.repository import messages
 from app.learning.views import (
     ChoiceView,
     CurriculumView,
     NextResult,
+    PastSession,
+    RevisitView,
     SessionView,
     UpNext,
     WhyCode,
@@ -140,6 +143,39 @@ class Path(UseCase):
         set_focus(ctx.curriculum, target)
         lesson = self._open(ctx, prepared)
         return self.session_view(ctx, lesson)
+
+    def revisit(self, curriculum_id: uuid.UUID, concept_key: str) -> RevisitView:
+        """A learned concept as the learner left it: its lesson and the checks since.
+
+        Only reads: the session in progress (if any) stays open for when they go back.
+        """
+        ctx = self._map(curriculum_id)
+        concept(ctx.curriculum, concept_key)
+        sessions = [
+            row
+            for row in self._repo.finished_lessons(curriculum_id, concept_key)
+            if any(m["role"] == "learner" for m in row.messages) or row.explanation
+        ]
+        taught = [row for row in sessions if not is_quick_check(Reason(row.reason))]
+        lesson = taught[-1] if taught else None
+        audit.record(
+            audit.Kind.ACTION,
+            f"Revisited {concept_key}",
+            data={"concept": concept_key, "sessions": len(sessions), "taught": lesson is not None},
+        )
+        return RevisitView(
+            lesson=self.session_view(ctx, lesson) if lesson else None,
+            earlier=[
+                PastSession(
+                    reason=Reason(row.reason),
+                    finished_at=row.finished_at,  # type: ignore[arg-type]  (finished rows)
+                    messages=messages(row.messages),
+                    passed=row.passed,
+                )
+                for row in sessions
+                if row is not lesson
+            ],
+        )
 
     def move_on(self, curriculum_id: uuid.UUID, concept_key: str) -> CurriculumView:
         """Advance past a concept that wasn't passed (shown as "keep practicing")."""

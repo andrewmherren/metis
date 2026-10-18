@@ -32,6 +32,7 @@ from app.api.schemas import (
     QuestionRequest,
     ReplyOut,
     ReplyRequest,
+    RevisitOut,
     SettingsRequest,
 )
 from app.tutor.resources import LessonResources
@@ -108,6 +109,12 @@ def choose(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> 
 @router.post("/curricula/{curriculum_id}/start")
 def start_concept(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> NextOut:
     return NextOut.of(path.start_concept(curriculum_id, body.concept_key))
+
+
+@router.get("/curricula/{curriculum_id}/concepts/{concept_key}/history")
+def revisit(curriculum_id: uuid.UUID, concept_key: str, path: PathDep) -> RevisitOut:
+    """A learned concept's lesson and the checks since, for going back over it."""
+    return RevisitOut.of(path.revisit(curriculum_id, concept_key))
 
 
 @router.post("/curricula/{curriculum_id}/move-on")

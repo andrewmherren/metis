@@ -118,6 +118,15 @@ class Repository:
             self.session.delete(pending)
         self.session.flush()
 
+    def finished_lessons(self, curriculum_id: uuid.UUID, key: str) -> list[LessonRow]:
+        """Every finished session on a concept, oldest first."""
+        query = select(LessonRow).where(
+            LessonRow.curriculum_id == curriculum_id,
+            LessonRow.concept_key == key,
+            LessonRow.finished_at.is_not(None),
+        )
+        return list(self.session.scalars(query.order_by(LessonRow.created_at)))
+
     def last_finished_concept(self, curriculum_id: uuid.UUID) -> str | None:
         return self.session.scalar(
             select(LessonRow.concept_key)

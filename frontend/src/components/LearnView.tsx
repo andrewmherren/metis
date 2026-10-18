@@ -6,6 +6,7 @@ import {
   type Curriculum,
   type Lesson,
   type NextStep,
+  type PastSession,
   type ReplyResult,
 } from "../api";
 import { setDevContext } from "../devContext";
@@ -21,6 +22,7 @@ import SettingsFlyout from "./SettingsFlyout";
 type Phase =
   | { kind: "loading"; message: string }
   | { kind: "lesson"; lesson: Lesson; result: ReplyResult | null }
+  | { kind: "revisit"; lesson: Lesson; earlier: PastSession[] } // a learned concept, looked back on
   | { kind: "choice"; options: Concept[]; suggested: string | null; reason: string | null }
   | { kind: "assessment" }
   | { kind: "done" }
@@ -31,6 +33,7 @@ type Layout = "chat" | "map";
 const DEFAULT_LAYOUT: Record<Phase["kind"], Layout> = {
   loading: "chat",
   lesson: "chat",
+  revisit: "chat",
   assessment: "chat",
   error: "chat",
   choice: "map",
@@ -126,7 +129,27 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
 
   function selectConcept(concept: Concept) {
     setDevContext({ lastAction: `clicked ${concept.key} (${concept.status})` });
+    if (concept.status === "passed") void revisit(concept);
+    else practice(concept);
+  }
+
+  /** Start at a concept: learn it, or (if already learned) a practice check. */
+  function practice(concept: Concept) {
     run(`Getting “${concept.title}” ready…`, () => api.startAt(curriculum.id, concept.key));
+  }
+
+  // A learned concept opens as the learner left it: its lesson, conversation and refreshers.
+  // Never taught here (passed by a check)? Then a practice check, as before.
+  async function revisit(concept: Concept) {
+    setPhase({ kind: "loading", message: `Opening “${concept.title}”…` });
+    try {
+      const history = await api.history(curriculum.id, concept.key);
+      if (history.lesson)
+        setPhase({ kind: "revisit", lesson: history.lesson, earlier: history.earlier });
+      else show(await api.startAt(curriculum.id, concept.key));
+    } catch (err) {
+      setPhase({ kind: "error", message: (err as Error).message });
+    }
   }
 
   async function moveOn(key: string) {
@@ -147,7 +170,9 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       phase: phase.kind === "lesson" && phase.lesson.finished ? "lesson (finished)" : phase.kind,
     });
   }, [curriculum.id, phase]);
-  const currentKey = lessonPhase?.lesson.concept_key ?? curriculum.current_concept;
+  const revisitPhase = phase.kind === "revisit" ? phase : null;
+  const currentKey =
+    (lessonPhase ?? revisitPhase)?.lesson.concept_key ?? curriculum.current_concept;
   const upNext = lessonPhase && !lessonPhase.lesson.finished ? lessonPhase.lesson.up_next : null;
   const nextKey = upNext?.kind === "lesson" ? upNext.concept_key : null;
   const nextHint = upNext ? upNextText(upNext, titles) : undefined;
@@ -213,7 +238,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
             </p>
           )}
           <LoadGauge refreshKey={activity} />
-          <p className="muted">Click any idea to learn it, practice it, or start there.</p>
+          <p className="muted">Click any idea to learn it or start there, or to look back at one you know.</p>
         </div>
       </section>
 
@@ -302,6 +327,49 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           </div>
         )}
 
+        {revisitPhase && (
+          <article className="card lesson revisit">
+            <div className="lesson-header">
+              <div>
+                <p className="eyebrow">✓ Learned: looking back</p>
+                <h1>{titles.get(revisitPhase.lesson.concept_key)}</h1>
+              </div>
+              <div className="actions">
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    const concept = curriculum.concepts.find(
+                      (c) => c.key === revisitPhase.lesson.concept_key,
+                    );
+                    if (concept) practice(concept);
+                  }}
+                  title="A fresh question on this, to check it's still there"
+                >
+                  Quiz me on this
+                </button>
+                <button className="secondary" onClick={loadNext}>
+                  Back to where I was
+                </button>
+              </div>
+            </div>
+            <LessonChat
+              key={revisitPhase.lesson.id}
+              lesson={revisitPhase.lesson}
+              askOnly
+              intro={
+                <>
+                  <LessonIntro lesson={revisitPhase.lesson} titles={titles} />
+                  <EarlierSessions sessions={revisitPhase.earlier} />
+                </>
+              }
+              onReply={(result) => {
+                setActivity((n) => n + 1);
+                setPhase({ ...revisitPhase, lesson: result.lesson });
+              }}
+            />
+          </article>
+        )}
+
         {lessonPhase && (
           <article
             className={`card lesson ${REFRESHERS.has(lessonPhase.lesson.reason) ? "refresher" : ""}`}
@@ -343,40 +411,14 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
               key={lessonPhase.lesson.id}
               lesson={lessonPhase.lesson}
               intro={
-                <>
-                {lessonPhase.lesson.gaps.length > 0 && (
-                  <p className="note small">
-                    This builds on ideas you haven't covered yet:{" "}
-                    {lessonPhase.lesson.gaps.map((key, i) => (
-                      <span key={key}>
-                        {i > 0 && ", "}
-                        <button
-                          className="link"
-                          onClick={() => {
-                            const concept = curriculum.concepts.find((c) => c.key === key);
-                            if (concept) selectConcept(concept);
-                          }}
-                        >
-                          {titles.get(key)}
-                        </button>
-                      </span>
-                    ))}
-                    . We'll explain what you need as we go, or you can learn one of them first.
-                  </p>
-                )}
-                {lessonPhase.lesson.explanation && (
-                  <>
-                    <p className="explanation">{lessonPhase.lesson.explanation}</p>
-                    <p className="example">
-                      <strong>Example: </strong>
-                      {lessonPhase.lesson.example}
-                    </p>
-                    {lessonPhase.lesson.new_terms.length > 0 && (
-                      <p className="muted small">New terms: {lessonPhase.lesson.new_terms.join(", ")}</p>
-                    )}
-                  </>
-                )}
-                </>
+                <LessonIntro
+                  lesson={lessonPhase.lesson}
+                  titles={titles}
+                  onGap={(key) => {
+                    const concept = curriculum.concepts.find((c) => c.key === key);
+                    if (concept) selectConcept(concept);
+                  }}
+                />
               }
               controls={
                 lessonPhase.lesson.is_quick_check
@@ -411,6 +453,87 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
         )}
       </div>
     </div>
+  );
+}
+
+/** The lesson's own text: what it bridges, the explanation, the example, new terms. */
+function LessonIntro({
+  lesson,
+  titles,
+  onGap,
+}: {
+  lesson: Lesson;
+  titles: Map<string, string>;
+  onGap?: (key: string) => void;
+}) {
+  return (
+    <>
+      {lesson.gaps.length > 0 && onGap && (
+        <p className="note small">
+          This builds on ideas you haven't covered yet:{" "}
+          {lesson.gaps.map((key, i) => (
+            <span key={key}>
+              {i > 0 && ", "}
+              <button className="link" onClick={() => onGap(key)}>
+                {titles.get(key)}
+              </button>
+            </span>
+          ))}
+          . We'll explain what you need as we go, or you can learn one of them first.
+        </p>
+      )}
+      {lesson.explanation && (
+        <>
+          <p className="explanation">{lesson.explanation}</p>
+          <p className="example">
+            <strong>Example: </strong>
+            {lesson.example}
+          </p>
+          {lesson.new_terms.length > 0 && (
+            <p className="muted small">New terms: {lesson.new_terms.join(", ")}</p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+const PAST_LABELS: Record<PastSession["reason"], string> = {
+  new: "Earlier lesson",
+  continue: "Earlier lesson",
+  review: "Review",
+  verify: "Check",
+  probe: "Question before a lesson",
+  retrieval: "Refresher",
+};
+
+/** Refreshers and other sessions on a learned concept, collapsed until wanted. */
+function EarlierSessions({ sessions }: { sessions: PastSession[] }) {
+  if (sessions.length === 0) return null;
+  return (
+    <details className="earlier-sessions">
+      <summary className="small">
+        {sessions.length === 1 ? "1 other session" : `${sessions.length} other sessions`} on
+        this idea (refreshers and checks)
+      </summary>
+      {sessions.map((session, i) => (
+        <section key={i} className="earlier-session">
+          <p className="muted small">
+            {PAST_LABELS[session.reason]} ·{" "}
+            {new Date(session.finished_at).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+            })}
+            {session.passed !== null && (session.passed ? " · recalled" : " · needed practice")}
+          </p>
+          {session.messages.map((m, j) => (
+            <p key={j} className={`bubble ${m.role} ${m.mode}`}>
+              {m.text}
+            </p>
+          ))}
+        </section>
+      ))}
+    </details>
   );
 }
 

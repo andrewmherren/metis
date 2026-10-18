@@ -110,6 +110,29 @@ class SessionView:
 
 
 @dataclass(frozen=True)
+class PastSession:
+    """A finished session shown when the learner revisits a concept: a refresher, say."""
+
+    reason: Reason
+    finished_at: datetime
+    messages: list[Message]
+    passed: bool | None
+
+
+@dataclass(frozen=True)
+class RevisitView:
+    """A concept the learner has learned, as they left it (ToDo: revisits).
+
+    `lesson` is the latest lesson that taught it, which still takes questions; None when it
+    was never taught here (passed by a check), and the learner gets a practice check instead.
+    `earlier` holds every other session on it with the learner's answers, oldest first.
+    """
+
+    lesson: SessionView | None
+    earlier: list[PastSession]
+
+
+@dataclass(frozen=True)
 class ReplyResult:
     session: SessionView
     round_done: bool  # a check round just finished (vs. a follow-up, or an "ask" reply)

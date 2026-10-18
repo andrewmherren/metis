@@ -22,8 +22,10 @@ from app.learning import (
     CurriculumSummaryView,
     CurriculumView,
     NextResult,
+    PastSession,
     QuestionResult,
     ReplyResult,
+    RevisitView,
     SessionView,
     UpNext,
 )
@@ -250,6 +252,36 @@ class ReplyOut(Out):
             round_done=result.round_done,
             passed=result.passed,
             status=result.status,
+        )
+
+
+class PastSessionOut(Out):
+    reason: Reason
+    finished_at: datetime
+    messages: list[Message]
+    passed: bool | None
+
+    @classmethod
+    def of(cls, past: PastSession) -> "PastSessionOut":
+        return cls(
+            reason=past.reason,
+            finished_at=past.finished_at,
+            messages=[Message.of(m) for m in past.messages],
+            passed=past.passed,
+        )
+
+
+class RevisitOut(Out):
+    """A learned concept as the learner left it. No lesson: offer a practice check."""
+
+    lesson: LessonOut | None
+    earlier: list[PastSessionOut]  # refreshers and other sessions on it, oldest first
+
+    @classmethod
+    def of(cls, view: RevisitView) -> "RevisitOut":
+        return cls(
+            lesson=LessonOut.of(view.lesson) if view.lesson else None,
+            earlier=[PastSessionOut.of(p) for p in view.earlier],
         )
 
 

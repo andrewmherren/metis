@@ -684,3 +684,46 @@ def test_lesson_complexity_is_a_map_setting(client):
         client.put(f"/api/curricula/{cid}/settings", json={"complexity": "extreme"}).status_code
         == 422
     )
+
+
+# --- revisiting a learned concept ---
+
+
+def test_revisiting_a_learned_concept_shows_its_lesson_and_takes_questions(client):
+    cid = start(client)
+    first = lesson(client, cid)
+    reply(client, first["id"], GOOD)
+    reply(client, first["id"], GOOD)
+    following = advance(client, first["id"])["lesson"]
+
+    history = client.get(f"/api/curricula/{cid}/concepts/foundations/history").json()
+    assert history["lesson"]["id"] == first["id"] and history["lesson"]["finished"]
+    assert history["lesson"]["explanation"] and history["earlier"] == []
+
+    # It still takes questions (not answers), and the lesson in progress stays open.
+    asked = reply(client, first["id"], "How does this connect to the rest?", mode="ask")
+    assert asked["lesson"]["messages"][-1]["mode"] == "ask"
+    answer = client.post(
+        f"/api/lessons/{first['id']}/reply", json={"message": GOOD, "mode": "answer"}
+    )
+    assert answer.status_code == 409
+    assert lesson(client, cid)["id"] == following["id"]
+
+
+def test_revisiting_includes_refreshers_and_offers_practice_when_never_taught(client):
+    cid = start(client)
+    first = lesson(client, cid)
+    reply(client, first["id"], GOOD)
+    reply(client, first["id"], GOOD)
+    advance(client, first["id"])
+    practice = client.post(
+        f"/api/curricula/{cid}/start", json={"concept_key": "foundations"}
+    ).json()["lesson"]
+    reply(client, practice["id"], GOOD)
+
+    history = client.get(f"/api/curricula/{cid}/concepts/foundations/history").json()
+    assert [p["reason"] for p in history["earlier"]] == ["review"]
+    assert history["earlier"][0]["messages"][1]["role"] == "learner"
+
+    never = client.get(f"/api/curricula/{cid}/concepts/key_terms/history").json()
+    assert never == {"lesson": None, "earlier": []}

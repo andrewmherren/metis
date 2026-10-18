@@ -19,6 +19,8 @@ export type Lesson = Schemas["LessonOut"];
 export type UpNext = Schemas["UpNextOut"]; // where leaving a lesson leads (a preview)
 export type ReplyResult = Schemas["ReplyOut"];
 export type QuestionResult = Schemas["QuestionOut"];
+export type Revisit = Schemas["RevisitOut"]; // a learned concept as the learner left it
+export type PastSession = Schemas["PastSessionOut"];
 export type LessonResources = Schemas["LessonResources"];
 export type Assessment = Schemas["AssessmentOut"];
 export type LoadReading = Schemas["LoadOut"]; // the learning gauge (TECH_SPEC D26)
@@ -88,6 +90,8 @@ export const api = {
     request<NextStep>("POST", `/curricula/${id}/choose`, { concept_key: conceptKey }),
   startAt: (id: string, conceptKey: string) =>
     request<NextStep>("POST", `/curricula/${id}/start`, { concept_key: conceptKey }),
+  history: (id: string, conceptKey: string) =>
+    request<Revisit>("GET", `/curricula/${id}/concepts/${encodeURIComponent(conceptKey)}/history`),
   moveOn: (id: string, conceptKey: string) =>
     request<Curriculum>("POST", `/curricula/${id}/move-on`, { concept_key: conceptKey }),
   reply: (lessonId: string, message: string, mode: ChatMode, latencyMs?: number | null) =>
