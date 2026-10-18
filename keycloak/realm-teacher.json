@@ -14,6 +14,8 @@
   "failureFactor": 10,
   "passwordPolicy": "length(10) and notUsername and notEmail",
   "accessTokenLifespan": 300,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
   "ssoSessionIdleTimeout": 86400,
   "eventsEnabled": true,
   "eventsExpiration": 7776000,

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import audit
 from app.accounts import Unauthorized
@@ -71,10 +72,46 @@ async def lifespan(_: FastAPI):
     purger.cancel()
 
 
-app = FastAPI(title=f"{get_settings().app_name} API", lifespan=lifespan)
+_settings = get_settings()
+# The interactive docs and schema are for development (the frontend's types are generated
+# from them); in production they'd only map the API for attackers (review S3).
+_dev = not _settings.is_prod
+app = FastAPI(
+    title=f"{_settings.app_name} API",
+    lifespan=lifespan,
+    docs_url="/docs" if _dev else None,
+    redoc_url="/redoc" if _dev else None,
+    openapi_url="/openapi.json" if _dev else None,
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=_settings.hosts or ["*"])
 app.include_router(router)
 app.include_router(client.router)
 app.include_router(account.router)
+
+
+# On every API response (review S3). The API only returns JSON, so its policy forbids
+# everything; the web app's own Content-Security-Policy is set where it's served (CloudFront
+# in Stage 2), since it must name the sign-in provider. HSTS only over HTTPS.
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+_HSTS = "max-age=31536000; includeSubDomains"
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/docs") or request.url.path == "/openapi.json":
+        return response  # the dev docs page needs its own scripts
+    for name, value in _SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if get_settings().cookie_secure:
+        response.headers.setdefault("Strict-Transport-Security", _HSTS)
+    return response
 
 
 @app.middleware("http")

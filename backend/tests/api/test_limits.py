@@ -86,3 +86,31 @@ def test_feedback_context_is_typed_and_capped(client):
     assert client.post("/api/feedback", json=note).status_code == 201  # unknown keys dropped
     note["client"] = {"lastAction": "x" * 1000}
     assert client.post("/api/feedback", json=note).status_code == 422
+
+
+def test_api_responses_carry_security_headers(client):
+    headers = client.get("/api/health").headers
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["X-Frame-Options"] == "DENY"
+    assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+    assert "Strict-Transport-Security" not in headers  # only over HTTPS
+
+
+def test_production_refuses_unsafe_settings():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    base = {
+        "app_name": "T",
+        "environment": "prod",
+        "llm_provider": "anthropic",
+        "writes_per_minute_per_ip": 30,
+    }
+    with pytest.raises(ValidationError, match="AUTH_PROVIDER=none") as refused:
+        Settings(**base, auth_provider="none", cookie_secure=False, allowed_hosts="*")
+    assert "COOKIE_SECURE" in str(refused.value) and "ALLOWED_HOSTS" in str(refused.value)
+    safe = Settings(
+        **base, auth_provider="cognito", cookie_secure=True, allowed_hosts="api.example.com"
+    )
+    assert safe.is_prod and safe.hosts == ["api.example.com"]
