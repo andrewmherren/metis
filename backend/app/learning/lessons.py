@@ -1,0 +1,301 @@
+"""The lesson conversation: answers and questions, advancing, and resources.
+
+Each reply reads what it needs, closes the transaction, lets the tutor grade or answer, then
+writes in a short transaction that locks the lesson and checks its version, so a double-click
+or a retry can't lose a message (code review #3, #4). The rules (follow-up limits, practice,
+when a session ends) come from the engine's SessionPolicy (code review #1).
+"""
+
+import copy
+import uuid
+from dataclasses import dataclass
+
+from app import audit
+from app.audit.context import set_ids
+from app.domain import ChatMode, Message
+from app.engine import ConceptGraph, LearnerModel, LoadReading, Reason, Standing, is_quick_check
+from app.learning.base import MapContext, UseCase
+from app.learning.curricula import MAX_TEXT_LENGTH, clean
+from app.learning.errors import Conflict, InvalidInput
+from app.learning.path import Path, set_focus
+from app.learning.presenters import status
+from app.learning.repository import messages
+from app.learning.views import NextResult, ReplyResult
+from app.models import LessonRow, ParkedQuestionRow, StudyEventRow
+from app.tutor import Turn
+from app.tutor.resources import LessonResources
+
+
+@dataclass(frozen=True)
+class _Read:
+    """What a reply needs from the database, captured before the model call."""
+
+    ctx: MapContext
+    lesson_id: uuid.UUID
+    version: int
+    key: str
+    reason: Reason
+    explanation: str | None
+    messages: list[Message]
+    round_start: int
+    follow_ups: int
+    mastered_before: bool
+    reading: LoadReading  # the gauge before this message, for validation (D26)
+
+
+class Lessons(UseCase):
+    def reply(
+        self,
+        lesson_id: uuid.UUID,
+        message: str,
+        mode: str = "answer",
+        latency_ms: int | None = None,
+    ) -> ReplyResult:
+        """The learner's message in a session: an answer to the check, or their own question.
+
+        Lessons (new/continue) are ongoing: each answered round updates the tutor's confidence
+        and a fresh question follows. Quick checks are one round that finishes the session.
+        """
+        if mode not in ("answer", "ask"):
+            raise InvalidInput(f"Unknown mode {mode!r}")
+        read = self._read(lesson_id)
+        if mode == "ask":
+            return self._ask(read, clean(message, "Question", MAX_TEXT_LENGTH))
+        answer = clean(message, "Answer", MAX_TEXT_LENGTH, allow_empty=True)
+        return self._answer(read, answer, latency_ms)
+
+    def advance(self, lesson_id: uuid.UUID) -> NextResult:
+        """Leave a lesson the tutor is confident about, and go on to what's next."""
+        lesson = self._repo.lesson(lesson_id)
+        set_ids(lesson_id=lesson.id)
+        ctx = self._map(lesson.curriculum_id)
+        standing = ctx.learner.standing(lesson.concept_key)
+        if not self._policies.session.can_advance(Reason(lesson.reason), standing):
+            raise Conflict("Keep going until the tutor is confident, or move on anyway")
+        if lesson.finished_at is None:
+            lesson.finished_at = self._clock()
+            lesson.passed = True
+            self._session.commit()
+        audit.record(audit.Kind.ACTION, f"Advanced past {lesson.concept_key}", lesson_id=lesson.id)
+        return self._path().next(lesson.curriculum_id)
+
+    def resources(self, lesson_id: uuid.UUID) -> LessonResources:
+        """Practice ideas and links for a lesson, generated once per link source and cached."""
+        lesson = self._repo.lesson(lesson_id)
+        set_ids(lesson_id=lesson.id)
+        ctx = self._map(lesson.curriculum_id, active=False)
+        source = ctx.curriculum.resource_links
+        cached = LessonResources.model_validate(lesson.resources) if lesson.resources else None
+        if cached is not None and cached.source == source:
+            return cached
+        key, graph, cleared = lesson.concept_key, ctx.graph, ctx.learner.cleared()
+        self._end_read()
+        resources = self._tutor.suggest_resources(graph, key, cleared, source)  # type: ignore[arg-type]
+        self._repo.lesson(lesson_id, for_update=True).resources = resources.model_dump()
+        self._session.commit()
+        return resources
+
+    # --- answering the check ---
+
+    def _answer(self, read: _Read, answer: str, latency_ms: int | None) -> ReplyResult:
+        graph, key, policy = read.ctx.graph, read.key, self._policies.session
+        round_messages = [m for m in read.messages[read.round_start :] if m.mode == "answer"]
+        transcript = [Turn(m.role, m.text) for m in round_messages]
+        transcript.append(Turn("learner", answer))
+        must_finish = policy.must_finish_round(read.reason, read.follow_ups)
+        learner_before = copy.deepcopy(read.ctx.learner)
+        self._end_read()
+
+        turn = self._tutor.continue_check(graph, key, transcript, must_finish)
+        if not turn.done:
+            lesson = self._lock(read)
+            self._append(lesson, Message("learner", answer), Message("tutor", turn.reply))
+            lesson.follow_ups += 1
+            self._record_event(read, "answer", latency_ms, score=None)
+            self._session.commit()
+            audit.record(
+                audit.Kind.RESULT,
+                f"Follow-up asked on {key} (score so far {turn.score:.2f})",
+                data={
+                    "concept": key,
+                    "reason": read.reason.value,
+                    "done": False,
+                    "score": turn.score,
+                    "follow_ups": lesson.follow_ups,
+                },
+                sensitive={"answer": answer, "follow_up": turn.reply},
+            )
+            return self._result(read.ctx, lesson, round_done=False)
+
+        # Grade on a copy first: a lesson continues with a new question, which the tutor
+        # writes for what the learner knows *after* this round, before anything is saved.
+        now = self._clock()
+        preview = copy.deepcopy(learner_before)
+        policy.grade_round(graph, preview, key, read.reason, turn.score, now)
+        next_question = None
+        if not is_quick_check(read.reason):
+            next_question = self._tutor.write_check_question(graph, key, preview.cleared())
+
+        lesson = self._lock(read)
+        read.ctx.forget_learner()  # re-read the learner in this transaction, then grade it
+        learner = read.ctx.learner
+        outcome = policy.grade_round(graph, learner, key, read.reason, turn.score, now)
+        curriculum = read.ctx.curriculum
+        if outcome.probe_known is not None:
+            curriculum.probe_results = {**curriculum.probe_results, key: outcome.probe_known}
+        self._repo.save_learner(read.ctx.id, learner)
+        if curriculum.focus_concept == key and learner.standing(key) is Standing.PASSED:
+            set_focus(curriculum, None)
+
+        lesson.score = turn.score
+        lesson.misconceptions = turn.misconceptions
+        lesson.passed = learner.standing(key) is Standing.PASSED
+        self._append(lesson, Message("learner", answer), Message("tutor", turn.reply))
+        if next_question is None:
+            lesson.finished_at = now
+        else:  # keep the lesson going with a fresh question from a new angle
+            self._append(lesson, Message("tutor", next_question))
+            lesson.round_start = len(lesson.messages) - 1
+            lesson.follow_ups = 0
+        self._record_event(read, "answer", latency_ms, score=turn.score)
+        self._session.commit()
+
+        changed = {
+            k: f"{s.standing.value} → {learner.standing(k).value}"
+            for k, s in learner_before.states().items()
+            if s.standing is not learner.standing(k)
+        }
+        changed |= {
+            k: f"new → {s.standing.value}"
+            for k, s in learner.states().items()
+            if k not in learner_before.states()
+        }
+        audit.record(
+            audit.Kind.RESULT,
+            f"{read.reason.value} round on {key}: score {turn.score:.2f} → "
+            f"{learner.standing(key).value}{'' if outcome.counted else ' (practice)'}",
+            data={
+                "concept": key,
+                "reason": read.reason.value,
+                "done": True,
+                "score": turn.score,
+                "practice": not outcome.counted,
+                "confidence": policy.confidence(learner, key),
+                "standing_changes": changed,
+                "focus_after": curriculum.focus_concept,
+            },
+            sensitive={
+                "round": [
+                    *(m.to_json() for m in round_messages),
+                    Message("learner", answer).to_json(),
+                ],
+                "feedback": turn.reply,
+                "misconceptions": turn.misconceptions,
+            },
+        )
+        return self._result(read.ctx, lesson, round_done=True)
+
+    # --- asking the tutor ---
+
+    def _ask(self, read: _Read, question: str) -> ReplyResult:
+        graph, key, learner = read.ctx.graph, read.key, read.ctx.learner
+        # The whole lesson conversation: the learner's check answers show what they already
+        # understand, which the answer should build on (dev note #94).
+        history = [Turn(m.role, m.text, m.mode) for m in read.messages]
+        cleared = learner.cleared()
+        self._end_read()
+        reply = self._tutor.discuss(graph, key, question, cleared, read.explanation, history)
+
+        lesson = self._lock(read)
+        self._append(
+            lesson, Message("learner", question, "ask"), Message("tutor", reply.answer, "ask")
+        )
+        about = reply.about_concept_id
+        parked = about != key and learner.standing(about) is not Standing.PASSED
+        if parked:  # it'll come up properly in that concept's lesson
+            self._session.add(
+                ParkedQuestionRow(
+                    curriculum_id=read.ctx.id,
+                    concept_key=about,
+                    question=question,
+                    short_answer=reply.answer,
+                    asked_at=self._clock(),
+                )
+            )
+        self._record_event(read, "ask", None, score=None)
+        self._session.commit()
+        audit.record(
+            audit.Kind.ACTION,
+            f"Asked a question during {key} (about {about})",
+            data={"concept": key, "about": about, "parked": parked},
+            sensitive={"question": question, "answer": reply.answer},
+        )
+        return self._result(read.ctx, lesson, round_done=False)
+
+    # --- helpers ---
+
+    def _read(self, lesson_id: uuid.UUID) -> _Read:
+        lesson = self._repo.lesson(lesson_id)
+        if lesson.finished_at is not None:
+            raise Conflict("This session is already finished")
+        set_ids(lesson_id=lesson.id)
+        ctx = self._map(lesson.curriculum_id)
+        return _Read(
+            ctx=ctx,
+            lesson_id=lesson.id,
+            version=lesson.version,
+            key=lesson.concept_key,
+            reason=Reason(lesson.reason),
+            explanation=lesson.explanation,
+            messages=messages(lesson.messages),
+            round_start=lesson.round_start,
+            follow_ups=lesson.follow_ups,
+            mastered_before=ctx.learner.standing(lesson.concept_key) is Standing.PASSED,
+            reading=self._gauge.reading(),
+        )
+
+    def _lock(self, read: _Read) -> LessonRow:
+        """Lock the lesson for writing; refuse if another reply changed it meanwhile."""
+        lesson = self._repo.lesson(read.lesson_id, for_update=True)
+        if lesson.version != read.version or lesson.finished_at is not None:
+            self._session.rollback()
+            raise Conflict("This lesson changed in the meantime. Reload to see the latest.")
+        lesson.version += 1
+        return lesson
+
+    @staticmethod
+    def _append(lesson: LessonRow, *new: Message) -> None:
+        lesson.messages = [*lesson.messages, *(m.to_json() for m in new)]
+
+    def _record_event(
+        self, read: _Read, kind: ChatMode, latency_ms: int | None, score: float | None
+    ) -> None:
+        self._session.add(
+            StudyEventRow(
+                occurred_at=self._clock(),
+                curriculum_id=read.ctx.id,
+                lesson_id=read.lesson_id,
+                concept_key=read.key,
+                kind=kind,
+                reason=read.reason.value,
+                mastered_before=read.mastered_before,
+                score=score,
+                latency_ms=latency_ms if kind == "answer" else None,
+                load=read.reading.load,
+                zone=read.reading.zone.value,
+            )
+        )
+        self._gauge.invalidate()
+
+    def _result(self, ctx: MapContext, lesson: LessonRow, round_done: bool) -> ReplyResult:
+        learner: LearnerModel = ctx.learner
+        graph: ConceptGraph = ctx.graph
+        return ReplyResult(
+            session=self._path().session_view(ctx, lesson),
+            round_done=round_done,
+            passed=learner.standing(lesson.concept_key) is Standing.PASSED,
+            status=status(graph, learner, lesson.concept_key),
+        )
+
+    def _path(self) -> Path:
+        return Path(self._session, self._tutor, self._clock, self._policies)

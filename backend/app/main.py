@@ -16,8 +16,8 @@ from app.api.routes import router
 from app.audit.context import bind
 from app.audit.retention import purge_expired
 from app.config import ConfigError, get_settings
-from app.db import SessionLocal, database_is_reachable
-from app.learning import Conflict, InvalidInput, NotFound
+from app.db import database_is_reachable, session_factory
+from app.learning import Conflict, InvalidInput, NotFound, fail_stale_generation
 from app.llm import LLMError, LLMRefusalError
 
 logger = logging.getLogger(__name__)
@@ -26,10 +26,18 @@ PURGE_EVERY_SECONDS = 6 * 60 * 60
 
 
 def _purge() -> None:
-    with SessionLocal() as session:
+    with session_factory()() as session:
         removed = purge_expired(session, get_settings().audit_retention_days, datetime.now(UTC))
     if removed:
         logger.info("Purged %d expired audit events", removed)
+
+
+def _fail_interrupted_generation() -> None:
+    """Maps left "generating" by a previous run (a crash or a reload) are failed, not stuck
+    (code review #5)."""
+    with suppress(Exception), session_factory()() as session:
+        if failed := fail_stale_generation(session, datetime.now(UTC)):
+            logger.info("Marked %d interrupted map generation(s) as failed", failed)
 
 
 async def _purge_periodically() -> None:
@@ -42,7 +50,8 @@ async def _purge_periodically() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = get_settings()
-    audit.configure(audit.DatabaseSink(SessionLocal), settings.audit_level)
+    audit.configure(audit.DatabaseSink(session_factory()), settings.audit_level)
+    await run_in_threadpool(_fail_interrupted_generation)
     purger = asyncio.create_task(_purge_periodically())
     yield
     purger.cancel()

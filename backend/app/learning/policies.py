@@ -1,0 +1,25 @@
+"""Every swappable rule the use cases need, built from settings in one place (code review #9)."""
+
+from dataclasses import dataclass, field
+
+from app.config import Settings
+from app.engine import LoadGauge, PathPolicies, SessionPolicy, load_gauge, path_policies
+
+
+@dataclass(frozen=True)
+class LearningPolicies:
+    path: PathPolicies = field(default_factory=PathPolicies)  # what to teach next
+    session: SessionPolicy = field(default_factory=SessionPolicy)  # how a session runs
+    gauge: LoadGauge = field(default_factory=load_gauge)  # the learning gauge (D26)
+
+
+def build_policies(settings: Settings) -> LearningPolicies:
+    return LearningPolicies(
+        path=path_policies(
+            verify_every_n_lessons=settings.verify_every_n_lessons,
+            max_probes=settings.max_probes,
+            retrieve_every_n_lessons=settings.retrieve_every_n_lessons,
+        ),
+        session=SessionPolicy(max_follow_ups=settings.max_check_follow_ups),
+        gauge=load_gauge(settings.load_gauge, settings.daily_study_minutes),
+    )

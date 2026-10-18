@@ -31,7 +31,7 @@ export interface Concept {
   importance: number; // 1 (elective) .. 5 (essential)
   goal_relevance: number; // 0 (unrelated to their topic) .. 5 (answers it directly)
   priority: number; // 0-100, personal
-  tags: string[]; // on branch options
+  tags: { code: "most_important" | "shortest_to_goal" | "elective"; label: string }[]; // branch options
 }
 
 export interface Curriculum extends CurriculumSummary {
@@ -73,7 +73,9 @@ export interface Lesson {
   messages: Message[];
   finished: boolean;
   confidence: number; // the tutor's confidence (0..1) that you have this concept
-  can_advance: boolean;
+  is_quick_check: boolean; // one round: no Answer/Ask switch or lesson controls
+  can_advance: boolean; // "Next lesson" is open
+  can_move_on: boolean; // "Move on anyway" is open
   up_next: UpNext | null; // lessons only
 }
 
@@ -92,7 +94,6 @@ export interface ReplyResult {
   round_done: boolean;
   passed: boolean;
   status: ConceptStatus;
-  can_move_on: boolean;
 }
 
 export interface QuestionResult {
@@ -122,6 +123,7 @@ export interface Assessment {
 export interface LoadReading {
   load: number; // 0-100
   zone: "green" | "yellow" | "red";
+  reason_code: "fresh" | "sharp" | "accuracy" | "latency" | "daily";
   reason: string;
   session_minutes: number;
   today_minutes: number;

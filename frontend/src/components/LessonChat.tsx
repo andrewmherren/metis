@@ -248,7 +248,7 @@ function LessonBar({
           </button>
         </div>
         <span className="lesson-bar-spacer" />
-        {!lesson.can_advance && answered && (
+        {lesson.can_move_on && answered && (
           <button
             type="button"
             className="link small"

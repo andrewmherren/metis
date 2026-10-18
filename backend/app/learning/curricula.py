@@ -1,0 +1,123 @@
+"""Curricula: create, list, view, approve, settings, delete, and the debug snapshot."""
+
+import uuid
+from typing import get_args
+
+from app.audit.context import set_ids
+from app.domain import CurriculumStatus, LinkSource
+from app.engine import BranchMode
+from app.learning.background import fail_stale_generation
+from app.learning.base import UseCase
+from app.learning.errors import Conflict, InvalidInput
+from app.learning.presenters import concept_views, curriculum_view, summary_view
+from app.learning.views import CurriculumSummaryView, CurriculumView
+from app.models import CurriculumRow
+
+MAX_TOPIC_LENGTH = 200
+MAX_TEXT_LENGTH = 4000
+
+
+class Curricula(UseCase):
+    def start(self, topic: str) -> CurriculumSummaryView:
+        """Create the curriculum row; the map itself is drawn by `CurriculumGenerator`."""
+        now = self._clock()
+        curriculum = CurriculumRow(
+            topic=clean(topic, "Topic", MAX_TOPIC_LENGTH),
+            created_at=now,
+            generation_heartbeat_at=now,
+        )
+        self._session.add(curriculum)
+        self._session.commit()
+        set_ids(curriculum_id=curriculum.id)
+        return summary_view(curriculum)
+
+    def list(self) -> list[CurriculumSummaryView]:
+        return [summary_view(c) for c in self._repo.curricula()]
+
+    def get(self, curriculum_id: uuid.UUID) -> CurriculumView:
+        ctx = self._map(curriculum_id, active=False)
+        if ctx.curriculum.status is CurriculumStatus.GENERATING and fail_stale_generation(
+            self._session, self._clock()
+        ):
+            ctx = self._map(curriculum_id, active=False)  # its generation died: now failed
+        if ctx.curriculum.status in (CurriculumStatus.GENERATING, CurriculumStatus.FAILED):
+            return curriculum_view(ctx.curriculum, None, None, None, self._clock())
+        pending = self._repo.pending_lesson(curriculum_id)
+        return curriculum_view(
+            ctx.curriculum,
+            ctx.graph,
+            ctx.learner,
+            pending.concept_key if pending else None,
+            self._clock(),
+        )
+
+    def approve(self, curriculum_id: uuid.UUID, branch_mode: str) -> CurriculumView:
+        curriculum = self._map(curriculum_id, active=False).curriculum
+        if curriculum.status is not CurriculumStatus.DRAFT:
+            raise Conflict("Only a finished, unapproved map can be approved")
+        curriculum.branch_mode = branch_mode_of(branch_mode)
+        curriculum.status = CurriculumStatus.ACTIVE
+        self._session.commit()
+        return self.get(curriculum_id)
+
+    def update_settings(
+        self,
+        curriculum_id: uuid.UUID,
+        branch_mode: str | None = None,
+        resource_links: str | None = None,
+    ) -> CurriculumView:
+        curriculum = self._map(curriculum_id, active=False).curriculum
+        if branch_mode is not None:
+            curriculum.branch_mode = branch_mode_of(branch_mode)
+        if resource_links is not None:
+            if resource_links not in get_args(LinkSource):
+                raise InvalidInput(f"Unknown resource link source {resource_links!r}")
+            curriculum.resource_links = resource_links
+        self._session.commit()
+        return self.get(curriculum_id)
+
+    def delete(self, curriculum_id: uuid.UUID) -> None:
+        self._session.delete(self._map(curriculum_id, active=False).curriculum)
+        self._session.commit()
+
+    def snapshot(self, curriculum_id: uuid.UUID) -> dict:
+        """The learner's situation right now, saved with a dev note (TECH_SPEC D20)."""
+        ctx = self._map(curriculum_id, active=False)
+        curriculum = ctx.curriculum
+        snapshot: dict = {
+            "topic": curriculum.topic,
+            "status": curriculum.status.value,
+            "branch_mode": curriculum.branch_mode,
+            "focus": curriculum.focus_concept,
+            "focus_area": curriculum.focus_area,
+            "probe_results": curriculum.probe_results,
+        }
+        pending = self._repo.pending_lesson(curriculum_id)
+        if pending is not None:
+            snapshot["open_session"] = {
+                "lesson_id": str(pending.id),
+                "concept": pending.concept_key,
+                "reason": pending.reason,
+                "gaps": pending.gaps,
+                "follow_ups": pending.follow_ups,
+                "messages": pending.messages,
+            }
+        if curriculum.status in (CurriculumStatus.DRAFT, CurriculumStatus.ACTIVE):
+            views = concept_views(ctx.graph, ctx.learner, self._clock())
+            snapshot["concepts"] = {v.key: v.status for v in views}
+        return snapshot
+
+
+def branch_mode_of(mode: str) -> str:
+    if mode not in get_args(BranchMode):
+        raise InvalidInput(f"Unknown branch mode {mode!r}")
+    return mode
+
+
+def clean(text: str, field: str, max_length: int, allow_empty: bool = False) -> str:
+    text = text.strip()
+    if not text and not allow_empty:
+        raise InvalidInput(f"{field} must not be empty")
+    if len(text) > max_length:
+        raise InvalidInput(f"{field} must be at most {max_length} characters")
+    return text

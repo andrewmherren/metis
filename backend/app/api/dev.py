@@ -7,7 +7,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from app import audit
-from app.api.deps import Service
+from app.api.deps import CurriculaDep
 from app.config import get_settings
 from app.learning import InvalidInput, NotFound
 
@@ -32,7 +32,7 @@ def client_config() -> ClientConfig:
 
 
 @router.post("/dev-notes", status_code=status.HTTP_201_CREATED)
-def add_dev_note(body: DevNoteRequest, service: Service) -> dict[str, bool]:
+def add_dev_note(body: DevNoteRequest, curricula: CurriculaDep) -> dict[str, bool]:
     """Drew's note about odd behavior, saved with a snapshot of what was happening."""
     if not get_settings().dev_notes_enabled:
         raise NotFound("Dev notes are disabled")
@@ -43,7 +43,7 @@ def add_dev_note(body: DevNoteRequest, service: Service) -> dict[str, bool]:
     snapshot = None
     if body.curriculum_id is not None:
         try:
-            snapshot = service.snapshot(body.curriculum_id)
+            snapshot = curricula.snapshot(body.curriculum_id)
         except NotFound:
             snapshot = {"error": "curriculum not found"}
     audit.record(

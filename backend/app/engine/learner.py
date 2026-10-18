@@ -29,6 +29,10 @@ class Standing(StrEnum):
 
 
 CLEARED = frozenset({Standing.PASSED, Standing.SKIPPED, Standing.UNPROVEN})
+# Per-learner priority multiplier (TECH_SPEC D24): far down if they already have most of what
+# a concept offers, up to double for keen interest or shaky footing. One range, used everywhere.
+MIN_PRIORITY_ADJUSTMENT = 0.2
+MAX_PRIORITY_ADJUSTMENT = 2.0
 NEEDS_VERIFICATION = frozenset({Standing.SKIPPED, Standing.UNPROVEN})
 
 
@@ -143,8 +147,11 @@ class LearnerModel:
 
     def adjust_priority(self, concept_id: str, factor: float) -> None:
         """Set this learner's priority multiplier for a concept (from an assessment)."""
-        if not 0 < factor <= 3:
-            raise ValueError(f"factor must be in (0, 3], got {factor}")
+        if not MIN_PRIORITY_ADJUSTMENT <= factor <= MAX_PRIORITY_ADJUSTMENT:
+            raise ValueError(
+                f"factor must be in [{MIN_PRIORITY_ADJUSTMENT}, {MAX_PRIORITY_ADJUSTMENT}], "
+                f"got {factor}"
+            )
         self._set(concept_id, replace(self.state(concept_id), priority_adjustment=factor))
 
     def move_on(self, concept_id: str) -> None:

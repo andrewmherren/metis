@@ -117,7 +117,8 @@ def test_concepts_are_saved_while_generation_streams(client, llm, session, monke
 
     monkeypatch.setattr(session, "commit", counting_commit)
     create(client)
-    assert counts[:7] == [0, 1, 2, 3, 4, 5, 6], "concepts should appear one commit at a time"
+    streamed = [c for c in counts if c][:6]
+    assert streamed == [1, 2, 3, 4, 5, 6], "concepts should appear one commit at a time"
 
 
 def test_generation_failure_is_reported_on_the_curriculum(client, llm, monkeypatch):
@@ -266,7 +267,7 @@ def test_a_finished_quick_check_cannot_be_answered_again(client):
 def test_moving_on_without_passing_marks_the_concept_unproven(client):
     cid = start(client)
     result = reply(client, lesson(client, cid)["id"], WEAK)
-    assert result["can_move_on"]
+    assert result["lesson"]["can_move_on"]
 
     response = client.post(f"/api/curricula/{cid}/move-on", json={"concept_key": "foundations"})
     assert response.status_code == 200
@@ -348,7 +349,7 @@ def test_unknown_prerequisites_lead_deeper_then_become_gaps_the_lesson_bridges(c
         probe = lesson(client, cid)
         assert (probe["concept_key"], probe["reason"]) == (expected, "probe")
         result = reply(client, probe["id"], WEAK)
-        assert result["round_done"] and not result["passed"] and not result["can_move_on"]
+        assert result["round_done"] and not result["passed"] and not result["lesson"]["can_move_on"]
 
     target = lesson(client, cid)
     assert (target["concept_key"], target["reason"]) == ("risk_advanced", "new")
@@ -599,11 +600,11 @@ def test_branch_choices_come_with_tags_and_a_suggested_path(client):
 
     step = next_step(client, cid)
     assert step["kind"] == "choice"
-    tags = {o["key"]: o["tags"] for o in step["options"]}
+    tags = {o["key"]: [(t["code"], t["label"]) for t in o["tags"]] for o in step["options"]}
     # Both lead to the essential "putting it together"; risk reaches the goal concept sooner.
     assert tags == {
-        "growth_basics": ["Most important next"],
-        "risk_basics": ["Shortest path to your goal"],
+        "growth_basics": [("most_important", "Most important next")],
+        "risk_basics": [("shortest_to_goal", "Shortest path to your goal")],
     }
     assert step["suggested"] == "growth_basics"
     assert "most important idea still ahead" in step["suggestion_reason"]
@@ -619,6 +620,7 @@ def test_answers_are_recorded_for_the_learning_gauge(client, session):
     assert client.get("/api/load").json() == {
         "load": 0.0,
         "zone": "green",
+        "reason_code": "fresh",
         "reason": "Fresh and ready",
         "session_minutes": 0.0,
         "today_minutes": 0.0,

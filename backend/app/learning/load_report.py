@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
-from app.db import SessionLocal
+from app.db import session_factory
 from app.engine import MasteryPolicy
 from app.models import StudyEventRow
 
@@ -76,7 +76,7 @@ def retention_by_zone(
 
 def main(argv: list[str] | None = None) -> None:
     argparse.ArgumentParser(prog="python -m app.learning.load_report").parse_args(argv)
-    with SessionLocal() as session:
+    with session_factory()() as session:
         rows = session.scalars(select(StudyEventRow).where(StudyEventRow.kind == "answer"))
         answers = [
             Answer(

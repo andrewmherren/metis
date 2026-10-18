@@ -7,14 +7,32 @@ The LLM generates the concept graph and grades answers; this package owns everyt
 from app.engine.graph import Concept, ConceptGraph, GraphError
 from app.engine.learner import (
     CLEARED,
+    MAX_PRIORITY_ADJUSTMENT,
+    MIN_PRIORITY_ADJUSTMENT,
     NEEDS_VERIFICATION,
     ConceptState,
     LearnerModel,
     MasteryPolicy,
     Standing,
 )
-from app.engine.load import LoadGauge, LoadReading, SignalLoadGauge, StudyEvent, Zone, load_gauge
-from app.engine.picker import NextStep, PickerState, Reason, peek_after, pick_next_concept
+from app.engine.load import (
+    LoadGauge,
+    LoadReading,
+    LoadReason,
+    SignalLoadGauge,
+    StudyEvent,
+    Zone,
+    load_gauge,
+)
+from app.engine.picker import (
+    NextStep,
+    PathPolicies,
+    PickerState,
+    Reason,
+    path_policies,
+    peek_after,
+    pick_next_concept,
+)
 from app.engine.placement import place
 from app.engine.policies import (
     BranchMode,
@@ -33,6 +51,7 @@ from app.engine.policies import (
 )
 from app.engine.priority import (
     PriorityModel,
+    RouteTag,
     Suggestion,
     WeightedPriority,
     lessons_to_goal,
@@ -41,9 +60,12 @@ from app.engine.priority import (
     suggest,
 )
 from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, probe_strategy
+from app.engine.session import QUICK_CHECKS, RoundOutcome, SessionPolicy, is_quick_check
 
 __all__ = [
     "CLEARED",
+    "MAX_PRIORITY_ADJUSTMENT",
+    "MIN_PRIORITY_ADJUSTMENT",
     "NEEDS_VERIFICATION",
     "BranchMode",
     "BranchPolicy",
@@ -59,15 +81,21 @@ __all__ = [
     "LearnerModel",
     "LoadGauge",
     "LoadReading",
+    "LoadReason",
     "MasteryPolicy",
     "NamedBranchPolicy",
     "NextStep",
     "PathContext",
+    "PathPolicies",
     "PickerState",
     "PriorityModel",
+    "QUICK_CHECKS",
     "ProbeStrategy",
     "RetrievalPolicy",
     "Reason",
+    "RoundOutcome",
+    "RouteTag",
+    "SessionPolicy",
     "SignalLoadGauge",
     "Standing",
     "StudyEvent",
@@ -76,8 +104,10 @@ __all__ = [
     "WeightedPriority",
     "Zone",
     "branch_policy",
+    "is_quick_check",
     "lessons_to_goal",
     "load_gauge",
+    "path_policies",
     "peek_after",
     "pick_next_concept",
     "recommended_lessons_to_goal",

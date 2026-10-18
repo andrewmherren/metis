@@ -1,0 +1,137 @@
+"""What the use cases return: plain values, built inside the service (code review #6).
+
+No ORM rows cross this boundary, so the API never depends on the database schema and nothing
+can lazy-load outside a session. Learner-facing wording isn't here either: reasons are codes,
+phrased at the API edge (app/api/wording.py).
+"""
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+from typing import Literal
+
+from app.domain import ConceptStatus, CurriculumStatus, LinkSource, Message
+from app.engine import BranchMode, Reason, RouteTag
+
+
+class WhyCode(StrEnum):
+    """Why a session was picked (shown above it, phrased at the edge)."""
+
+    CHOSEN = "chosen"  # the learner clicked or chose it
+    NEXT_IN_AREA = "next_in_area"
+    CONTINUE = "continue"
+    REVIEW = "review"
+    VERIFY = "verify"
+    PROBE = "probe"
+    RETRIEVAL = "retrieval"
+    RETRIEVAL_RESET = "retrieval_reset"  # a refresher because the gauge left green
+    PRACTICE = "practice"  # the learner clicked something they've already passed
+
+
+@dataclass(frozen=True)
+class ConceptView:
+    key: str
+    title: str
+    area: str
+    summary: str
+    why_it_matters: str
+    prerequisites: list[str]
+    status: ConceptStatus
+    mastery: float
+    review_due: bool
+    importance: int
+    goal_relevance: int
+    priority: float  # 0-100, personal (TECH_SPEC D24)
+    tags: tuple[RouteTag, ...] = ()  # only on branch options
+
+
+@dataclass(frozen=True)
+class CurriculumSummaryView:
+    id: uuid.UUID
+    topic: str
+    status: CurriculumStatus
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class CurriculumView(CurriculumSummaryView):
+    error: str | None
+    branch_mode: BranchMode
+    resource_links: LinkSource
+    focus_concept: str | None
+    current_concept: str | None
+    concepts: list[ConceptView]
+    lessons_to_goal: int | None = None  # nearest idea serving the learner's goal (#212)
+    recommended_to_goal: int | None = None  # all the essentials for their goal (#212)
+    needs_scoring: bool = False  # an older map without importance scores (D24)
+
+
+@dataclass(frozen=True)
+class ChoiceView:
+    options: list[ConceptView]
+    suggested: str  # the option "Suggest a path" recommends
+    suggestion_target: str  # the important concept it leads to (may be itself)
+    suggestion_target_title: str
+
+
+@dataclass(frozen=True)
+class UpNext:
+    """A preview of the step after the current lesson (a hint; nothing is decided yet)."""
+
+    kind: Literal["lesson", "choice", "done"]
+    concept_key: str | None = None
+    reason: Reason | None = None
+    options: tuple[str, ...] = ()  # at a choice
+
+
+@dataclass(frozen=True)
+class SessionView:
+    """An open (or just finished) session, with what the learner can do next."""
+
+    id: uuid.UUID
+    concept_key: str
+    reason: Reason
+    why: WhyCode | None
+    why_area: str  # the concept's branch, for "the next step in {area}"
+    explanation: str | None
+    example: str | None
+    new_terms: list[str]
+    gaps: list[str]  # uncovered prerequisites the lesson bridges
+    messages: list[Message]
+    finished: bool
+    confidence: float  # 0..1: the tutor's confidence that the learner has this concept
+    is_quick_check: bool  # a single round (review, verify, probe, retrieval)
+    can_advance: bool  # "Next lesson"
+    can_move_on: bool  # "Move on anyway"
+    up_next: UpNext | None = None  # lessons only: where leaving would lead (#203)
+
+
+@dataclass(frozen=True)
+class ReplyResult:
+    session: SessionView
+    round_done: bool  # a check round just finished (vs. a follow-up, or an "ask" reply)
+    passed: bool
+    status: ConceptStatus
+
+
+@dataclass(frozen=True)
+class QuestionResult:
+    concept_key: str
+    concept_title: str
+    short_answer: str
+    parked: bool  # False when the concept is already passed: nothing to wait for
+
+
+@dataclass(frozen=True)
+class AssessmentView:
+    id: uuid.UUID
+    messages: list[Message]
+    finished: bool
+    questions_left: int
+    level: str | None
+    summary: str | None
+    placed: list[str] = field(default_factory=list)  # concepts now "skipped ahead"
+
+
+NextResult = SessionView | ChoiceView | None

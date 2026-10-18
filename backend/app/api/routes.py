@@ -5,10 +5,20 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, status
 
-from app.api.deps import Generator, Scorer, Service
+from app.api.deps import (
+    AssessmentsDep,
+    CurriculaDep,
+    GaugeDep,
+    Generator,
+    LessonsDep,
+    PathDep,
+    Scorer,
+    TangentsDep,
+)
 from app.api.schemas import (
     ApproveRequest,
     AssessmentOut,
+    AssessmentReplyRequest,
     ConceptKeyRequest,
     CreateCurriculumRequest,
     CurriculumOut,
@@ -27,116 +37,121 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/curricula")
-def list_curricula(service: Service) -> list[CurriculumSummary]:
-    return [CurriculumSummary.of(row) for row in service.list_curricula()]
+def list_curricula(curricula: CurriculaDep) -> list[CurriculumSummary]:
+    return [CurriculumSummary.of(view) for view in curricula.list()]
 
 
 @router.post("/curricula", status_code=status.HTTP_202_ACCEPTED)
 def create_curriculum(
     body: CreateCurriculumRequest,
-    service: Service,
+    curricula: CurriculaDep,
     generator: Generator,
     background: BackgroundTasks,
 ) -> CurriculumSummary:
     """Starts generating the map; poll GET /curricula/{id} to watch it grow."""
-    curriculum = service.start_curriculum(body.topic)
+    curriculum = curricula.start(body.topic)
     background.add_task(generator.run, curriculum.id)
     return CurriculumSummary.of(curriculum)
 
 
 @router.get("/curricula/{curriculum_id}")
 def get_curriculum(
-    curriculum_id: uuid.UUID, service: Service, scorer: Scorer, background: BackgroundTasks
+    curriculum_id: uuid.UUID,
+    curricula: CurriculaDep,
+    scorer: Scorer,
+    background: BackgroundTasks,
 ) -> CurriculumOut:
-    view = service.get_curriculum(curriculum_id)
-    if scorer.needs_scoring(view.curriculum):  # maps made before scores existed
+    view = curricula.get(curriculum_id)
+    if view.needs_scoring:  # maps made before scores existed
         background.add_task(scorer.run, curriculum_id)
     return CurriculumOut.of_view(view)
 
 
 @router.post("/curricula/{curriculum_id}/approve")
 def approve_curriculum(
-    curriculum_id: uuid.UUID, body: ApproveRequest, service: Service
+    curriculum_id: uuid.UUID, body: ApproveRequest, curricula: CurriculaDep
 ) -> CurriculumOut:
-    return CurriculumOut.of_view(service.approve(curriculum_id, body.branch_mode))
+    return CurriculumOut.of_view(curricula.approve(curriculum_id, body.branch_mode))
 
 
 @router.put("/curricula/{curriculum_id}/settings")
 def update_settings(
-    curriculum_id: uuid.UUID, body: SettingsRequest, service: Service
+    curriculum_id: uuid.UUID, body: SettingsRequest, curricula: CurriculaDep
 ) -> CurriculumOut:
     return CurriculumOut.of_view(
-        service.update_settings(curriculum_id, body.branch_mode, body.resource_links)
+        curricula.update_settings(curriculum_id, body.branch_mode, body.resource_links)
     )
 
 
 @router.delete("/curricula/{curriculum_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_curriculum(curriculum_id: uuid.UUID, service: Service) -> None:
-    service.delete(curriculum_id)
+def delete_curriculum(curriculum_id: uuid.UUID, curricula: CurriculaDep) -> None:
+    curricula.delete(curriculum_id)
 
 
 @router.post("/curricula/{curriculum_id}/next")
-def next_step(curriculum_id: uuid.UUID, service: Service) -> NextOut:
-    return NextOut.of(service.next(curriculum_id))
+def next_step(curriculum_id: uuid.UUID, path: PathDep) -> NextOut:
+    return NextOut.of(path.next(curriculum_id))
 
 
 @router.post("/curricula/{curriculum_id}/choose")
-def choose(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service) -> NextOut:
-    return NextOut.of(service.choose(curriculum_id, body.concept_key))
+def choose(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> NextOut:
+    return NextOut.of(path.choose(curriculum_id, body.concept_key))
 
 
 @router.post("/curricula/{curriculum_id}/start")
-def start_concept(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service) -> NextOut:
-    return NextOut.of(service.start_concept(curriculum_id, body.concept_key))
+def start_concept(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> NextOut:
+    return NextOut.of(path.start_concept(curriculum_id, body.concept_key))
 
 
 @router.post("/curricula/{curriculum_id}/move-on")
-def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, service: Service) -> CurriculumOut:
-    return CurriculumOut.of_view(service.move_on(curriculum_id, body.concept_key))
+def move_on(curriculum_id: uuid.UUID, body: ConceptKeyRequest, path: PathDep) -> CurriculumOut:
+    return CurriculumOut.of_view(path.move_on(curriculum_id, body.concept_key))
 
 
 @router.post("/lessons/{lesson_id}/reply")
-def reply(lesson_id: uuid.UUID, body: ReplyRequest, service: Service) -> ReplyOut:
-    return ReplyOut.of(service.reply(lesson_id, body.message, body.mode, body.latency_ms))
+def reply(lesson_id: uuid.UUID, body: ReplyRequest, lessons: LessonsDep) -> ReplyOut:
+    return ReplyOut.of(lessons.reply(lesson_id, body.message, body.mode, body.latency_ms))
 
 
 @router.get("/load")
-def load(service: Service) -> LoadOut:
+def load(gauge: GaugeDep) -> LoadOut:
     """The learning gauge, across all maps: how close the learner is to diminishing returns."""
-    return LoadOut.of(service.load_reading())
+    return LoadOut.of(gauge.reading())
 
 
 @router.get("/lessons/{lesson_id}/resources")
-def lesson_resources(lesson_id: uuid.UUID, service: Service) -> LessonResources:
+def lesson_resources(lesson_id: uuid.UUID, lessons: LessonsDep) -> LessonResources:
     """Practice ideas and further-reading links for a lesson (generated on first request)."""
-    return service.lesson_resources(lesson_id)
+    return lessons.resources(lesson_id)
 
 
 @router.post("/lessons/{lesson_id}/advance")
-def advance(lesson_id: uuid.UUID, service: Service) -> NextOut:
+def advance(lesson_id: uuid.UUID, lessons: LessonsDep) -> NextOut:
     """Leave a lesson the tutor is confident about and get what's next."""
-    return NextOut.of(service.advance(lesson_id))
+    return NextOut.of(lessons.advance(lesson_id))
 
 
 @router.post("/curricula/{curriculum_id}/questions")
-def ask_question(curriculum_id: uuid.UUID, body: QuestionRequest, service: Service) -> QuestionOut:
-    return QuestionOut.of(service.ask_question(curriculum_id, body.question))
+def ask_question(
+    curriculum_id: uuid.UUID, body: QuestionRequest, tangents: TangentsDep
+) -> QuestionOut:
+    return QuestionOut.of(tangents.ask(curriculum_id, body.question))
 
 
 @router.post("/curricula/{curriculum_id}/assessment")
-def start_assessment(curriculum_id: uuid.UUID, service: Service) -> AssessmentOut:
+def start_assessment(curriculum_id: uuid.UUID, assessments: AssessmentsDep) -> AssessmentOut:
     """Start (or resume) a brief placement conversation."""
-    return AssessmentOut.of(service.start_assessment(curriculum_id))
+    return AssessmentOut.of(assessments.start(curriculum_id))
 
 
 @router.post("/assessments/{assessment_id}/reply")
 def reply_assessment(
-    assessment_id: uuid.UUID, body: ReplyRequest, service: Service
+    assessment_id: uuid.UUID, body: AssessmentReplyRequest, assessments: AssessmentsDep
 ) -> AssessmentOut:
-    return AssessmentOut.of(service.reply_assessment(assessment_id, body.message))
+    return AssessmentOut.of(assessments.reply(assessment_id, body.message))
 
 
 @router.post("/assessments/{assessment_id}/finish")
-def finish_assessment(assessment_id: uuid.UUID, service: Service) -> AssessmentOut:
+def finish_assessment(assessment_id: uuid.UUID, assessments: AssessmentsDep) -> AssessmentOut:
     """Place the learner now with what the conversation has shown so far."""
-    return AssessmentOut.of(service.finish_assessment(assessment_id))
+    return AssessmentOut.of(assessments.finish(assessment_id))

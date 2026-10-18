@@ -6,6 +6,7 @@ from app.engine import (
     Concept,
     ConceptGraph,
     LearnerModel,
+    RouteTag,
     WeightedPriority,
     lessons_to_goal,
     priorities,
@@ -55,22 +56,25 @@ def test_suggestion_prefers_the_option_that_leads_to_the_most_important_idea(for
     result = suggest(fork, learner, ["a", "b"], priorities(fork, learner))
 
     assert result.concept_id == "a"  # a itself is minor, but it leads to a_deep
-    assert "A_Deep" in result.reason
-    assert result.tags["a"] == ("Most important next", "Shortest path to your goal")
-    assert result.tags["b"] == ("Elective",)
+    assert result.target_id == "a_deep"
+    assert result.tags["a"] == (RouteTag.MOST_IMPORTANT, RouteTag.SHORTEST_TO_GOAL)
+    assert result.tags["b"] == (RouteTag.ELECTIVE,)
 
 
 def test_assessment_adjustments_change_the_suggestion(fork):
     learner = LearnerModel()
     learner.record_check("root", 1.0, T0)
-    learner.adjust_priority("a_deep", 0.1)  # they already have most of it
-    learner.adjust_priority("b", 3.0)  # and they're keen on b
+    learner.adjust_priority("a_deep", 0.2)  # they already have most of it
+    learner.adjust_priority("a", 0.5)  # and much of the step towards it
+    learner.adjust_priority("b", 2.0)  # and they're keen on b
     assert suggest(fork, learner, ["a", "b"], priorities(fork, learner)).concept_id == "b"
 
 
 def test_adjustments_must_be_sensible():
     with pytest.raises(ValueError):
-        LearnerModel().adjust_priority("x", 0)
+        LearnerModel().adjust_priority("x", 0.1)
+    with pytest.raises(ValueError):
+        LearnerModel().adjust_priority("x", 2.5)
 
 
 def test_lessons_to_goal_counts_the_nearest_goal_idea_and_what_it_still_needs(fork):

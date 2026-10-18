@@ -1,13 +1,8 @@
 """How much detail the audit trail keeps. Production may hold user input it shouldn't store."""
 
-from enum import StrEnum
 from typing import Any
 
-
-class AuditLevel(StrEnum):
-    FULL = "full"  # development: prompts, model output and learner text, verbatim
-    STANDARD = "standard"  # decisions and metadata; free text reduced to its length
-    OFF = "off"  # record nothing
+from app.domain import AuditLevel
 
 
 def redact(sensitive: dict[str, Any], level: AuditLevel) -> dict[str, Any]:

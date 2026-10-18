@@ -10,12 +10,13 @@ don't change the engine's ordering.
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol
 
 from app.engine.graph import Concept, ConceptGraph
 from app.engine.learner import LearnerModel
 
-ELECTIVE_BELOW = 40  # priority under this is tagged "Elective"
+ELECTIVE_BELOW = 40  # priority under this is tagged elective
 GOAL_RELEVANT = 4  # goal relevance at or above this counts as "your goal"
 ESSENTIAL_FROM = 3  # importance at or above this is more than nice-to-know
 
@@ -44,11 +45,19 @@ def priorities(
     return {c.id: model.priority(c, learner.state(c.id).priority_adjustment) for c in graph}
 
 
+class RouteTag(StrEnum):
+    """Why a branch option stands out (phrased for the learner at the API edge)."""
+
+    MOST_IMPORTANT = "most_important"  # leads to the highest-priority uncovered concept
+    SHORTEST_TO_GOAL = "shortest_to_goal"  # fewest steps to a goal-relevant concept
+    ELECTIVE = "elective"  # everything it leads to is low priority
+
+
 @dataclass(frozen=True, slots=True)
 class Suggestion:
     concept_id: str  # the recommended option
-    reason: str
-    tags: dict[str, tuple[str, ...]]  # option -> tags, e.g. ("Most important next",)
+    target_id: str  # the most important uncovered concept it leads to (may be itself)
+    tags: dict[str, tuple[RouteTag, ...]]  # option -> tags
 
 
 def suggest(
@@ -66,23 +75,17 @@ def suggest(
     leads_to = {opt: _best_ahead(graph, opt, cleared, scores) for opt in options}
     goal_steps = {opt: _steps_to_goal(graph, opt, cleared) for opt in options}
 
-    tags: dict[str, list[str]] = {opt: [] for opt in options}
+    tags: dict[str, list[RouteTag]] = {opt: [] for opt in options}
     best = max(options, key=lambda o: (scores[leads_to[o]], -graph.rank(o)))
-    tags[best].append("Most important next")
+    tags[best].append(RouteTag.MOST_IMPORTANT)
     reachable = [o for o in options if goal_steps[o] is not None]
     if reachable:
         nearest = min(reachable, key=lambda o: (goal_steps[o], graph.rank(o)))
-        tags[nearest].append("Shortest path to your goal")
+        tags[nearest].append(RouteTag.SHORTEST_TO_GOAL)
     for opt in options:
         if scores[leads_to[opt]] < ELECTIVE_BELOW:
-            tags[opt].append("Elective")
-
-    target = graph[leads_to[best]]
-    if target.id == best:
-        reason = f"“{target.title}” is the most important idea you can learn next."
-    else:
-        reason = f"It leads to “{target.title}”, the most important idea still ahead of you."
-    return Suggestion(best, reason, {opt: tuple(t) for opt, t in tags.items()})
+            tags[opt].append(RouteTag.ELECTIVE)
+    return Suggestion(best, leads_to[best], {opt: tuple(t) for opt, t in tags.items()})
 
 
 def lessons_to_goal(graph: ConceptGraph, learner: LearnerModel) -> int | None:

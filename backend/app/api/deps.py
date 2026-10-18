@@ -6,9 +6,22 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import SessionLocal, get_session
-from app.engine import load_gauge
-from app.learning import CurriculumGenerator, CurriculumScorer, LearningService, SessionFactory
+from app.db import get_session, session_factory
+from app.learning import (
+    Assessments,
+    Clock,
+    Curricula,
+    CurriculumGenerator,
+    CurriculumScorer,
+    LearningGauge,
+    LearningPolicies,
+    Lessons,
+    Path,
+    SessionFactory,
+    Tangents,
+    build_policies,
+)
+from app.learning.base import UseCase
 from app.tutor import Tutor
 from app.tutor.factory import build_tutor
 
@@ -18,47 +31,54 @@ def get_tutor() -> Tutor:
     return build_tutor(get_settings())
 
 
-def get_clock():
+@lru_cache
+def get_policies() -> LearningPolicies:
+    """Every swappable rule, built from settings once (code review #9)."""
+    return build_policies(get_settings())
+
+
+def get_clock() -> Clock:
     return lambda: datetime.now(UTC)
 
 
 def get_session_factory() -> SessionFactory:
     """For work that outlives the request (background generation)."""
-    return SessionLocal
+    return session_factory()
 
 
-def get_service(
-    session: Annotated[Session, Depends(get_session)],
-    tutor: Annotated[Tutor, Depends(get_tutor)],
-    clock: Annotated[object, Depends(get_clock)],
-) -> LearningService:
-    settings = get_settings()
-    return LearningService(
-        session,
-        tutor,
-        clock,
-        verify_every_n_lessons=settings.verify_every_n_lessons,
-        max_follow_ups=settings.max_check_follow_ups,
-        max_probes=settings.max_probes,
-        retrieve_every_n_lessons=settings.retrieve_every_n_lessons,
-        gauge=load_gauge(settings.load_gauge, settings.daily_study_minutes),
-    )
+def _use_case[T: UseCase](cls: type[T]):
+    def build(
+        session: Annotated[Session, Depends(get_session)],
+        tutor: Annotated[Tutor, Depends(get_tutor)],
+        clock: Annotated[Clock, Depends(get_clock)],
+        policies: Annotated[LearningPolicies, Depends(get_policies)],
+    ) -> T:
+        return cls(session, tutor, clock, policies)
+
+    return build
 
 
 def get_generator(
-    session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    factory: Annotated[SessionFactory, Depends(get_session_factory)],
     tutor: Annotated[Tutor, Depends(get_tutor)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> CurriculumGenerator:
-    return CurriculumGenerator(session_factory, tutor)
+    return CurriculumGenerator(factory, tutor, clock)
 
 
 def get_scorer(
-    session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    factory: Annotated[SessionFactory, Depends(get_session_factory)],
     tutor: Annotated[Tutor, Depends(get_tutor)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> CurriculumScorer:
-    return CurriculumScorer(session_factory, tutor)
+    return CurriculumScorer(factory, tutor, clock)
 
 
-Service = Annotated[LearningService, Depends(get_service)]
-Scorer = Annotated[CurriculumScorer, Depends(get_scorer)]
+CurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula))]
+PathDep = Annotated[Path, Depends(_use_case(Path))]
+LessonsDep = Annotated[Lessons, Depends(_use_case(Lessons))]
+AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
+TangentsDep = Annotated[Tangents, Depends(_use_case(Tangents))]
+GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
 Generator = Annotated[CurriculumGenerator, Depends(get_generator)]
+Scorer = Annotated[CurriculumScorer, Depends(get_scorer)]

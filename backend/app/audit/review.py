@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 
 from app.audit.recorder import Kind
-from app.db import SessionLocal
+from app.db import session_factory
 from app.models import AuditEventRow
 
 TRUNCATE = 300
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     resolve.add_argument("ids", type=int, nargs="+")
 
     args = parser.parse_args(argv)
-    with SessionLocal() as session:
+    with session_factory()() as session:
         if args.command == "notes":
             query = select(AuditEventRow).where(AuditEventRow.kind == Kind.DEV_NOTE.value)
             if not args.all:

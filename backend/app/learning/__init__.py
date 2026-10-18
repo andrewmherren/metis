@@ -1,33 +1,60 @@
-"""Application service: orchestrates engine, tutor and database for the learning flow."""
+"""Application use cases: orchestrate engine, tutor and database for the learning flow.
 
-from app.learning.service import (
+Split by use case (code review #2): curricula, the learning path, the lesson conversation,
+assessments, tangent questions and the learning gauge, plus background map work. Each takes
+the same dependencies (session, tutor, clock, policies) and returns plain views.
+"""
+
+from app.learning.assessments import Assessments
+from app.learning.background import CurriculumGenerator, CurriculumScorer, fail_stale_generation
+from app.learning.base import Clock, SessionFactory
+from app.learning.curricula import Curricula
+from app.learning.errors import Conflict, InvalidInput, NotFound
+from app.learning.gauge import LearningGauge
+from app.learning.lessons import Lessons
+from app.learning.path import Path
+from app.learning.policies import LearningPolicies, build_policies
+from app.learning.tangents import Tangents
+from app.learning.views import (
+    AssessmentView,
     ChoiceView,
     ConceptView,
-    Conflict,
-    CurriculumGenerator,
-    CurriculumScorer,
+    CurriculumSummaryView,
     CurriculumView,
-    InvalidInput,
-    LearningService,
-    NotFound,
+    NextResult,
     QuestionResult,
     ReplyResult,
-    SessionFactory,
     SessionView,
+    UpNext,
+    WhyCode,
 )
 
 __all__ = [
+    "AssessmentView",
+    "Assessments",
     "ChoiceView",
+    "Clock",
     "ConceptView",
     "Conflict",
+    "Curricula",
     "CurriculumGenerator",
     "CurriculumScorer",
+    "CurriculumSummaryView",
     "CurriculumView",
     "InvalidInput",
-    "LearningService",
+    "LearningGauge",
+    "LearningPolicies",
+    "Lessons",
+    "NextResult",
     "NotFound",
+    "Path",
     "QuestionResult",
     "ReplyResult",
     "SessionFactory",
     "SessionView",
+    "Tangents",
+    "UpNext",
+    "WhyCode",
+    "build_policies",
+    "fail_stale_generation",
 ]

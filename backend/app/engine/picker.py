@@ -10,6 +10,7 @@ from app.engine.graph import ConceptGraph
 from app.engine.learner import NEEDS_VERIFICATION, LearnerModel, Standing
 from app.engine.load import Zone
 from app.engine.policies import (
+    BranchMode,
     BranchPolicy,
     Choice,
     EveryNthLesson,
@@ -18,8 +19,11 @@ from app.engine.policies import (
     PathContext,
     RetrievalPolicy,
     VerificationCadence,
+    branch_policy,
+    retrieval_policy,
+    verification_cadence,
 )
-from app.engine.probing import FrontierProbe, ProbeStrategy
+from app.engine.probing import FrontierProbe, ProbeStrategy, probe_strategy
 
 
 class _Always:
@@ -58,15 +62,39 @@ class PickerState:
     load_zone: Zone = Zone.GREEN  # from the learning gauge (TECH_SPEC D26)
 
 
+@dataclass(frozen=True, slots=True)
+class PathPolicies:
+    """Every swappable rule the picker uses, chosen together from settings (`path_policies`).
+
+    The branch policy is per curriculum (the learner picks it), so it's swapped in with
+    `for_branch_mode`; the rest come from app configuration.
+    """
+
+    branch: BranchPolicy = NamedBranchPolicy()
+    cadence: VerificationCadence = EveryNthLesson()
+    probes: ProbeStrategy = FrontierProbe()
+    retrieval: RetrievalPolicy = EveryNthOrWhenTiring()
+
+    def for_branch_mode(self, mode: BranchMode) -> "PathPolicies":
+        return replace(self, branch=branch_policy(mode))
+
+
+def path_policies(
+    verify_every_n_lessons: int = 3, max_probes: int = 4, retrieve_every_n_lessons: int = 4
+) -> PathPolicies:
+    return PathPolicies(
+        cadence=verification_cadence(verify_every_n_lessons),
+        probes=probe_strategy(max_probes),
+        retrieval=retrieval_policy(retrieve_every_n_lessons),
+    )
+
+
 def pick_next_concept(
     graph: ConceptGraph,
     learner: LearnerModel,
     now: datetime,
     state: PickerState | None = None,
-    branch_policy: BranchPolicy | None = None,
-    cadence: VerificationCadence | None = None,
-    probes: ProbeStrategy | None = None,
-    retrieval: RetrievalPolicy | None = None,
+    policies: PathPolicies | None = None,
 ) -> NextStep | Choice | None:
     """Choose what to teach next, ask the learner to choose, or None when nothing is left.
 
@@ -84,14 +112,15 @@ def pick_next_concept(
     Ties fall back to teaching order, so the same state always gives the same answer.
     """
     state = state or PickerState()
+    policies = policies or PathPolicies()
     picker = _Picker(graph, learner, now)
     return (
-        picker.focus(state.focus_concept, probes or FrontierProbe(), state.probe_results)
-        or picker.verification(cadence or EveryNthLesson(), state.lessons_since_verification)
-        or picker.retrieval(retrieval or EveryNthOrWhenTiring(), state)
+        picker.focus(state.focus_concept, policies.probes, state.probe_results)
+        or picker.verification(policies.cadence, state.lessons_since_verification)
+        or picker.retrieval(policies.retrieval, state)
         or picker.due_review()
         or picker.continue_learning()
-        or picker.new(branch_policy or NamedBranchPolicy(), state.path)
+        or picker.new(policies.branch, state.path)
         or picker.verification(_ALWAYS, 0)
     )
 
@@ -102,10 +131,7 @@ def peek_after(
     now: datetime,
     concept_id: str,
     state: PickerState | None = None,
-    branch_policy: BranchPolicy | None = None,
-    cadence: VerificationCadence | None = None,
-    probes: ProbeStrategy | None = None,
-    retrieval: RetrievalPolicy | None = None,
+    policies: PathPolicies | None = None,
 ) -> NextStep | Choice | None:
     """What comes after the learner leaves the lesson on `concept_id`, changing nothing.
 
@@ -125,7 +151,7 @@ def peek_after(
         lessons_since_verification=state.lessons_since_verification + 1,
         lessons_since_retrieval=state.lessons_since_retrieval + 1,
     )
-    return pick_next_concept(graph, after, now, state, branch_policy, cadence, probes, retrieval)
+    return pick_next_concept(graph, after, now, state, policies)
 
 
 class _Picker:

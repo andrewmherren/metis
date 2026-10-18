@@ -1,0 +1,115 @@
+"""Use-case tests below the HTTP layer: transactions, locking and background work
+(code review #3, #4, #5, #11)."""
+
+from contextlib import nullcontext
+from datetime import timedelta
+
+import pytest
+
+from app.domain import CurriculumStatus
+from app.learning import (
+    Conflict,
+    Curricula,
+    CurriculumGenerator,
+    CurriculumScorer,
+    LearningPolicies,
+    Lessons,
+    Path,
+)
+from app.learning.background import STALE_AFTER
+from app.models import CurriculumRow, LessonRow
+from app.tutor import Tutor
+
+GOOD = "a long and thoughtful answer that clearly explains the idea in my own words here"
+
+
+@pytest.fixture
+def tutor(llm) -> Tutor:
+    return Tutor(llm, tutor_model="t", grader_model="g")
+
+
+@pytest.fixture
+def make(session, tutor, clock):
+    def make(cls):
+        return cls(session, tutor, clock, LearningPolicies())
+
+    return make
+
+
+@pytest.fixture
+def curriculum_id(session, tutor, clock, make):
+    view = make(Curricula).start("stock investing")
+    CurriculumGenerator(lambda: nullcontext(session), tutor, clock).run(view.id)
+    make(Curricula).approve(view.id, "branch")
+    return view.id
+
+
+def test_no_transaction_is_open_while_the_tutor_writes(session, tutor, make, curriculum_id):
+    seen = []
+    write_lesson = tutor.write_lesson
+
+    def watching(*args, **kwargs):
+        seen.append(session.in_transaction())
+        return write_lesson(*args, **kwargs)
+
+    tutor.write_lesson = watching  # type: ignore[method-assign]
+    make(Path).next(curriculum_id)
+    assert seen == [False]
+
+
+def test_a_reply_that_raced_another_is_refused_not_lost(session, tutor, make, curriculum_id):
+    lesson = make(Path).next(curriculum_id)
+    continue_check = tutor.continue_check
+
+    def meanwhile_another_reply(*args, **kwargs):
+        row = session.get(LessonRow, lesson.id)
+        row.messages = [*row.messages, {"role": "learner", "text": "x", "mode": "answer"}]
+        row.version += 1  # what the other reply's write did
+        session.commit()
+        return continue_check(*args, **kwargs)
+
+    tutor.continue_check = meanwhile_another_reply  # type: ignore[method-assign]
+    with pytest.raises(Conflict):
+        make(Lessons).reply(lesson.id, GOOD)
+
+    messages = session.get(LessonRow, lesson.id).messages
+    assert [m["text"] for m in messages][-1] == "x"  # the other reply's message survived
+
+
+def test_a_map_whose_generation_died_is_marked_failed(session, make, clock):
+    view = make(Curricula).start("gardening")  # generation never runs: the process "died"
+    assert make(Curricula).get(view.id).status is CurriculumStatus.GENERATING
+
+    clock.advance(seconds=STALE_AFTER.total_seconds() + 1)
+    stale = make(Curricula).get(view.id)
+    assert stale.status is CurriculumStatus.FAILED
+    assert "interrupted" in (stale.error or "")
+
+
+def test_an_unexpected_generation_error_still_ends_in_failed(session, tutor, clock, make):
+    view = make(Curricula).start("gardening")
+
+    def broken(*args, **kwargs):
+        raise KeyError("a bug")
+
+    tutor.generate_concept_graph = broken  # type: ignore[method-assign]
+    CurriculumGenerator(lambda: nullcontext(session), tutor, clock).run(view.id)
+    assert make(Curricula).get(view.id).status is CurriculumStatus.FAILED
+
+
+def test_scoring_is_claimed_so_it_runs_once_at_a_time(session, tutor, clock, curriculum_id):
+    row = session.get(CurriculumRow, curriculum_id)
+    for concept in row.concepts:
+        concept.importance = None  # an older map, from before scores
+    row.scoring_claimed_at = clock() - timedelta(minutes=1)  # another worker is on it
+    session.commit()
+
+    scorer = CurriculumScorer(lambda: nullcontext(session), tutor, clock)
+    scorer.run(curriculum_id)
+    assert all(c.importance is None for c in session.get(CurriculumRow, curriculum_id).concepts)
+
+    clock.advance(minutes=10)  # that claim has been abandoned
+    scorer.run(curriculum_id)
+    row = session.get(CurriculumRow, curriculum_id)
+    assert all(c.importance is not None for c in row.concepts)
+    assert row.scoring_claimed_at is None

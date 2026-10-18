@@ -11,6 +11,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     DateTime,
+    Enum,
     Float,
     ForeignKey,
     ForeignKeyConstraint,
@@ -21,6 +22,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from app.domain import CurriculumStatus
 
 
 class Base(DeclarativeBase):
@@ -42,9 +45,22 @@ class CurriculumRow(Base):
     topic: Mapped[str] = mapped_column(String(200))
     version: Mapped[int] = mapped_column(default=1)
     # generating → draft (map ready for review) → active; or generating → failed
-    status: Mapped[str] = mapped_column(String(16), default="generating")
+    status: Mapped[CurriculumStatus] = mapped_column(
+        Enum(
+            CurriculumStatus,
+            native_enum=False,
+            length=16,
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        default=CurriculumStatus.GENERATING,
+    )
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Background work (code review #5). Generation touches the heartbeat as concepts stream
+    # in, so a map whose generation died (a crash, a restart) can be marked failed. Scoring
+    # an older map claims it first, so two workers never score the same map.
+    generation_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scoring_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Learning path (TECH_SPEC D17)
     branch_mode: Mapped[str] = mapped_column(String(16), default="branch")  # engine.BranchMode
@@ -132,13 +148,17 @@ class LessonRow(Base):
     messages: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
     follow_ups: Mapped[int] = mapped_column(default=0)  # in the current round
     round_start: Mapped[int] = mapped_column(default=0)  # index of the round's first message
-    why: Mapped[str] = mapped_column(Text, default="")  # learner-facing reason for this session
+    why: Mapped[str] = mapped_column(Text, default="")  # learning.WhyCode: why it was picked
     # Practice ideas and links for further reading, generated on first request (TECH_SPEC D23)
     resources: Mapped[dict | None] = mapped_column(JSONB)
     score: Mapped[float | None]
     misconceptions: Mapped[list[str] | None] = mapped_column(JSONB)
     passed: Mapped[bool | None]
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Optimistic locking for the conversation (code review #4): a reply reads it, calls the
+    # model, then writes only if it's unchanged (under SELECT ... FOR UPDATE) and bumps it,
+    # so two replies racing on one lesson can't overwrite each other's messages.
+    version: Mapped[int] = mapped_column(default=1, server_default="1")
 
 
 class ParkedQuestionRow(Base):

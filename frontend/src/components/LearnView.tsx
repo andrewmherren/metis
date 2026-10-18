@@ -26,8 +26,6 @@ type Phase =
   | { kind: "done" }
   | { kind: "error"; message: string };
 
-const QUICK_CHECKS: Lesson["reason"][] = ["probe", "review", "verify", "retrieval"];
-
 const REASON_LABELS: Record<Lesson["reason"], string> = {
   new: "New idea",
   continue: "Continuing",
@@ -266,8 +264,11 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                   {option.tags.length > 0 && (
                     <span className="tags">
                       {option.tags.map((tag) => (
-                        <span key={tag} className={`tag ${tag === "Elective" ? "muted-tag" : ""}`}>
-                          {tag}
+                        <span
+                          key={tag.code}
+                          className={`tag ${tag.code === "elective" ? "muted-tag" : ""}`}
+                        >
+                          {tag.label}
                         </span>
                       ))}
                     </span>
@@ -286,7 +287,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                 <p className="eyebrow">{REASON_LABELS[lessonPhase.lesson.reason]}</p>
                 <h1>{titles.get(lessonPhase.lesson.concept_key)}</h1>
               </div>
-              {!QUICK_CHECKS.includes(lessonPhase.lesson.reason) && (
+              {!lessonPhase.lesson.is_quick_check && (
                 <ResourcesButton
                   lessonId={lessonPhase.lesson.id}
                   source={curriculum.resource_links}
@@ -341,7 +342,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                 </>
               }
               controls={
-                QUICK_CHECKS.includes(lessonPhase.lesson.reason)
+                lessonPhase.lesson.is_quick_check
                   ? undefined
                   : {
                       onAdvance: () => advance(lessonPhase.lesson.id),

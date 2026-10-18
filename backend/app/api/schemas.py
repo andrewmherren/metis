@@ -1,28 +1,34 @@
-"""API request/response shapes (the contract the React app codes against)."""
+"""API request/response shapes: the contract the React app codes against.
+
+The frontend's TypeScript types are generated from the OpenAPI schema these produce
+(`npm run gen:api`), so the two can't drift (code review #7). Responses are built from the
+use cases' plain views; nothing here touches the database.
+"""
 
 import uuid
-from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.engine import LoadReading
+from app.api import wording
+from app.domain import ChatMode, ConceptStatus, CurriculumStatus, LinkSource, Role
+from app.domain import Message as DomainMessage
+from app.engine import BranchMode, LoadReading, Reason, RouteTag
 from app.learning import (
+    AssessmentView,
     ChoiceView,
     ConceptView,
+    CurriculumSummaryView,
     CurriculumView,
+    NextResult,
     QuestionResult,
     ReplyResult,
     SessionView,
+    UpNext,
 )
-from app.learning.service import assessment_questions_left
-from app.models import AssessmentRow, CurriculumRow
 
-ConceptStatus = Literal["locked", "available", "learning", "passed", "skipped", "unproven"]
-CurriculumStatus = Literal["generating", "draft", "active", "failed"]
-BranchMode = Literal["branch", "fork"]
-SessionReason = Literal["new", "continue", "review", "verify", "probe", "retrieval"]
+# --- requests ---
 
 
 class CreateCurriculumRequest(BaseModel):
@@ -35,7 +41,7 @@ class ApproveRequest(BaseModel):
 
 class SettingsRequest(BaseModel):
     branch_mode: BranchMode | None = None
-    resource_links: Literal["search", "model"] | None = None
+    resource_links: LinkSource | None = None
 
 
 class ConceptKeyRequest(BaseModel):
@@ -44,13 +50,20 @@ class ConceptKeyRequest(BaseModel):
 
 class ReplyRequest(BaseModel):
     message: str
-    mode: Literal["answer", "ask"] = "answer"  # answer the check, or ask the tutor
+    mode: ChatMode = "answer"  # answer the check, or ask the tutor
     # Question shown → first keystroke, counting only time the page was visible (D26)
     latency_ms: int | None = Field(default=None, ge=0, le=3_600_000)
 
 
+class AssessmentReplyRequest(BaseModel):
+    message: str
+
+
 class QuestionRequest(BaseModel):
     question: str
+
+
+# --- responses ---
 
 
 class CurriculumSummary(BaseModel):
@@ -60,8 +73,13 @@ class CurriculumSummary(BaseModel):
     created_at: datetime
 
     @classmethod
-    def of(cls, row: CurriculumRow) -> "CurriculumSummary":
-        return cls(id=row.id, topic=row.topic, status=row.status, created_at=row.created_at)
+    def of(cls, view: CurriculumSummaryView) -> "CurriculumSummary":
+        return cls(id=view.id, topic=view.topic, status=view.status, created_at=view.created_at)
+
+
+class RouteTagOut(BaseModel):
+    code: RouteTag
+    label: str
 
 
 class ConceptOut(BaseModel):
@@ -77,17 +95,18 @@ class ConceptOut(BaseModel):
     importance: int  # 1 (elective) .. 5 (essential)
     goal_relevance: int  # 0 (unrelated to their topic) .. 5 (answers it directly)
     priority: float  # 0-100, personal
-    tags: list[str]  # on branch options: "Most important next", "Elective", ...
+    tags: list[RouteTagOut]  # on branch options only
 
     @classmethod
     def of(cls, view: ConceptView) -> "ConceptOut":
-        return cls(**{**vars(view), "tags": list(view.tags)})
+        tags = [RouteTagOut(code=t, label=wording.ROUTE_TAGS[t]) for t in view.tags]
+        return cls(**{**vars(view), "tags": tags})
 
 
 class CurriculumOut(CurriculumSummary):
     error: str | None
     branch_mode: BranchMode
-    resource_links: Literal["search", "model"]
+    resource_links: LinkSource
     focus_concept: str | None
     current_concept: str | None
     lessons_to_goal: int | None  # fewest lessons to an idea serving the learner's goal
@@ -96,16 +115,15 @@ class CurriculumOut(CurriculumSummary):
 
     @classmethod
     def of_view(cls, view: CurriculumView) -> "CurriculumOut":
-        row = view.curriculum
         return cls(
-            id=row.id,
-            topic=row.topic,
-            status=row.status,
-            created_at=row.created_at,
-            error=row.error,
-            branch_mode=row.branch_mode,
-            resource_links=row.resource_links,
-            focus_concept=row.focus_concept,
+            id=view.id,
+            topic=view.topic,
+            status=view.status,
+            created_at=view.created_at,
+            error=view.error,
+            branch_mode=view.branch_mode,
+            resource_links=view.resource_links,
+            focus_concept=view.focus_concept,
             current_concept=view.current_concept,
             lessons_to_goal=view.lessons_to_goal,
             recommended_to_goal=view.recommended_to_goal,
@@ -114,9 +132,13 @@ class CurriculumOut(CurriculumSummary):
 
 
 class Message(BaseModel):
-    role: Literal["tutor", "learner"]
+    role: Role
     text: str
-    mode: Literal["answer", "ask"] = "answer"
+    mode: ChatMode
+
+    @classmethod
+    def of(cls, message: DomainMessage) -> "Message":
+        return cls(role=message.role, text=message.text, mode=message.mode)
 
 
 class UpNextOut(BaseModel):
@@ -124,17 +146,26 @@ class UpNextOut(BaseModel):
 
     kind: Literal["lesson", "choice", "done"]
     concept_key: str | None
-    reason: SessionReason | None
+    reason: Reason | None
     options: list[str]
+
+    @classmethod
+    def of(cls, view: UpNext) -> "UpNextOut":
+        return cls(
+            kind=view.kind,
+            concept_key=view.concept_key,
+            reason=view.reason,
+            options=list(view.options),
+        )
 
 
 class LessonOut(BaseModel):
     """A learning session: for new/continue an ongoing lesson with check rounds and Q&A;
-    for probe/review/verify a single quick check."""
+    for the quick checks (review, verify, probe, retrieval) a single round."""
 
     id: uuid.UUID
     concept_key: str
-    reason: SessionReason
+    reason: Reason
     why: str  # learner-facing reason this session was picked
     explanation: str | None
     example: str | None
@@ -143,28 +174,29 @@ class LessonOut(BaseModel):
     messages: list[Message]
     finished: bool
     confidence: float  # the tutor's confidence (0..1) that the learner has this concept
-    can_advance: bool  # confident enough to move on (lessons only)
+    is_quick_check: bool  # one round; no Answer/Ask switch or lesson controls
+    can_advance: bool  # "Next lesson" is open
+    can_move_on: bool  # "Move on anyway" is open
     up_next: UpNextOut | None  # lessons only
 
     @classmethod
     def of(cls, view: SessionView) -> "LessonOut":
-        row = view.lesson
         return cls(
-            id=row.id,
-            concept_key=row.concept_key,
-            reason=row.reason,
-            why=row.why,
-            explanation=row.explanation,
-            example=row.example,
-            new_terms=row.new_terms,
-            gaps=row.gaps,
-            messages=[Message(**m) for m in row.messages],
-            finished=row.finished_at is not None,
+            id=view.id,
+            concept_key=view.concept_key,
+            reason=view.reason,
+            why=wording.why(view.why, view.why_area),
+            explanation=view.explanation,
+            example=view.example,
+            new_terms=view.new_terms,
+            gaps=view.gaps,
+            messages=[Message.of(m) for m in view.messages],
+            finished=view.finished,
             confidence=view.confidence,
+            is_quick_check=view.is_quick_check,
             can_advance=view.can_advance,
-            up_next=UpNextOut(**{**vars(view.up_next), "options": list(view.up_next.options)})
-            if view.up_next
-            else None,
+            can_move_on=view.can_move_on,
+            up_next=UpNextOut.of(view.up_next) if view.up_next else None,
         )
 
 
@@ -178,7 +210,7 @@ class NextOut(BaseModel):
     suggestion_reason: str | None = None
 
     @classmethod
-    def of(cls, result: SessionView | ChoiceView | None) -> "NextOut":
+    def of(cls, result: NextResult) -> "NextOut":
         if result is None:
             return cls(kind="done")
         if isinstance(result, ChoiceView):
@@ -186,7 +218,9 @@ class NextOut(BaseModel):
                 kind="choice",
                 options=[ConceptOut.of(o) for o in result.options],
                 suggested=result.suggested,
-                suggestion_reason=result.reason,
+                suggestion_reason=wording.suggestion(
+                    result.suggestion_target_title, result.suggestion_target == result.suggested
+                ),
             )
         return cls(kind="lesson", lesson=LessonOut.of(result))
 
@@ -196,7 +230,6 @@ class ReplyOut(BaseModel):
     round_done: bool  # a check round finished (feedback given; a new question may follow)
     passed: bool
     status: ConceptStatus
-    can_move_on: bool
 
     @classmethod
     def of(cls, result: ReplyResult) -> "ReplyOut":
@@ -205,7 +238,6 @@ class ReplyOut(BaseModel):
             round_done=result.round_done,
             passed=result.passed,
             status=result.status,
-            can_move_on=result.can_move_on,
         )
 
 
@@ -232,16 +264,8 @@ class AssessmentOut(BaseModel):
     placed: list[str]  # concepts now marked "skipped ahead"
 
     @classmethod
-    def of(cls, row: AssessmentRow) -> "AssessmentOut":
-        return cls(
-            id=row.id,
-            messages=[Message(**m) for m in row.messages],
-            finished=row.finished_at is not None,
-            questions_left=assessment_questions_left(row),
-            level=row.level,
-            summary=row.summary,
-            placed=row.placed,
-        )
+    def of(cls, view: AssessmentView) -> "AssessmentOut":
+        return cls(**{**vars(view), "messages": [Message.of(m) for m in view.messages]})
 
 
 class LoadOut(BaseModel):
@@ -249,6 +273,7 @@ class LoadOut(BaseModel):
 
     load: float  # 0-100
     zone: Literal["green", "yellow", "red"]
+    reason_code: str
     reason: str
     session_minutes: float
     today_minutes: float
@@ -256,4 +281,12 @@ class LoadOut(BaseModel):
 
     @classmethod
     def of(cls, reading: LoadReading) -> "LoadOut":
-        return cls(**{**asdict(reading), "zone": reading.zone.value})
+        return cls(
+            load=reading.load,
+            zone=reading.zone.value,
+            reason_code=reading.reason.value,
+            reason=wording.load_reason(reading),
+            session_minutes=reading.session_minutes,
+            today_minutes=reading.today_minutes,
+            daily_low=reading.daily_low,
+        )

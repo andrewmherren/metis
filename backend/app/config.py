@@ -1,14 +1,9 @@
 from functools import lru_cache
-from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 
-from app.audit.redaction import AuditLevel
-from app.engine.load import GaugeName
-
-# "fake" returns canned responses with no model (UI development and e2e tests).
-LLMProvider = Literal["anthropic", "openai", "ollama", "fake"]
+from app.domain import AuditLevel, GaugeName, LLMProvider
 
 
 class ConfigError(ValueError):

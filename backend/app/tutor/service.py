@@ -4,7 +4,13 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
-from app.engine import Concept, ConceptGraph, GraphError
+from app.engine import (
+    MAX_PRIORITY_ADJUSTMENT,
+    MIN_PRIORITY_ADJUSTMENT,
+    Concept,
+    ConceptGraph,
+    GraphError,
+)
 from app.llm import LLMError, StructuredLLM
 from app.tutor import prompts
 from app.tutor.conversation import Turn
@@ -197,7 +203,11 @@ class Tutor:
             turn = turn.model_copy(update={"done": True})
         known = [cid for cid in turn.known_concept_ids if cid in graph]
         nudges = [
-            n.model_copy(update={"factor": min(2.0, max(0.2, n.factor))})
+            n.model_copy(
+                update={
+                    "factor": min(MAX_PRIORITY_ADJUSTMENT, max(MIN_PRIORITY_ADJUSTMENT, n.factor))
+                }
+            )
             for n in turn.nudges
             if n.concept_id in graph and math.isfinite(n.factor)
         ]

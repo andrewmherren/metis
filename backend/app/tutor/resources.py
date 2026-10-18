@@ -12,7 +12,10 @@ from urllib.parse import quote_plus, urlparse
 
 from pydantic import BaseModel, Field
 
-LinkSource = Literal["search", "model"]
+from app.domain import LinkSource
+
+__all__ = ["LinkSource"]  # re-exported for callers of this module
+
 SEARCH_URL = "https://duckduckgo.com/?q="
 
 

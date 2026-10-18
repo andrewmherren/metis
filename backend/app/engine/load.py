@@ -1,8 +1,9 @@
 """The learning gauge: how close the learner is to diminishing returns (dev note #253, D26).
 
 A `LoadGauge` reads the learner's recent study events and returns a 0-100 load with a zone
-and a plain-language reason. It is advisory only: it never stops the learner. In yellow the
-picker weaves in a retrieval check (an attention reset); in red the UI recommends a break.
+and a reason code (phrased for the learner at the API edge). It is advisory only: it never
+stops the learner. In yellow the picker weaves in a retrieval check (an attention reset); in
+red the UI recommends a break.
 
 This is expected to be replaced or offered in several variants as we learn what works, so
 everything goes through the `LoadGauge` protocol and the `load_gauge` factory.
@@ -14,6 +15,19 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Literal, Protocol
+
+from app.domain import GaugeName
+from app.engine.learner import MasteryPolicy
+
+
+class LoadReason(StrEnum):
+    """Why the gauge reads what it does: the signal that dominates."""
+
+    FRESH = "fresh"  # nothing studied this session yet
+    SHARP = "sharp"  # studying, and no signal is worrying
+    ACCURACY = "accuracy"  # mistakes on ideas already mastered
+    LATENCY = "latency"  # slower or erratic to start answering
+    DAILY = "daily"  # a lot of study today (see today_minutes)
 
 
 class Zone(StrEnum):
@@ -37,7 +51,7 @@ class StudyEvent:
 class LoadReading:
     load: float  # 0-100: how much of the learner's effective capacity is used
     zone: Zone
-    reason: str  # learner-facing, e.g. "Accuracy on ideas you'd mastered is dropping"
+    reason: LoadReason
     session_minutes: float
     today_minutes: float
     daily_low: bool  # the day's reserve is nearly spent: stop for today, not just a break
@@ -65,7 +79,7 @@ class SignalLoadGauge:
 
     window: int = 10
     min_mastered: int = 3  # mastered answers in the window before accuracy counts
-    pass_score: float = 0.7  # below this, an answer on a mastered idea is an error
+    pass_score: float = MasteryPolicy().passing_score  # below this, a mastered idea was missed
     prior_error_rate: float = 0.15  # baseline until the learner has their own
     baseline_sessions: int = 3
     min_latencies: int = 5
@@ -101,7 +115,7 @@ class SignalLoadGauge:
         return LoadReading(
             load=load,
             zone=zone,
-            reason=self._reason(accuracy, latency, daily_load, today_minutes, current),
+            reason=self._reason(accuracy, latency, daily_load, current),
             session_minutes=round(self._active_minutes(current), 1),
             today_minutes=round(today_minutes, 1),
             daily_low=daily_load >= self.yellow_at,
@@ -147,17 +161,14 @@ class SignalLoadGauge:
             total += min(after.at - before.at, self.idle_cap)
         return total.total_seconds() / 60
 
-    def _reason(self, accuracy, latency, daily, today_minutes, current) -> str:
+    @staticmethod
+    def _reason(accuracy, latency, daily, current) -> LoadReason:
         top = max(accuracy, latency, daily)
         if top < 25:
-            return "Your answers are sharp" if current else "Fresh and ready"
+            return LoadReason.SHARP if current else LoadReason.FRESH
         if top == daily:
-            hours, minutes = divmod(round(today_minutes), 60)
-            spent = f"{hours}h {minutes}m" if hours else f"{minutes} minutes"
-            return f"You've studied about {spent} today"
-        if top == accuracy:
-            return "Accuracy on ideas you'd mastered is dropping"
-        return "You're answering more slowly than usual"
+            return LoadReason.DAILY
+        return LoadReason.ACCURACY if top == accuracy else LoadReason.LATENCY
 
 
 def _split(events: Sequence[StudyEvent], gap: timedelta) -> list[list[StudyEvent]]:
@@ -175,9 +186,6 @@ def _spread(values: Sequence[int]) -> float:
     """Relative variability (coefficient of variation): erratic answering, not just slow."""
     mean = statistics.fmean(values)
     return statistics.pstdev(values) / mean if mean else 0.0
-
-
-GaugeName = Literal["signals"]
 
 
 def load_gauge(name: GaugeName = "signals", daily_minutes: float = 180) -> LoadGauge:

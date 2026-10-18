@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.engine.load import SignalLoadGauge, StudyEvent, Zone, load_gauge
+from app.engine.load import LoadReason, SignalLoadGauge, StudyEvent, Zone, load_gauge
 
 from .conftest import T0
 
@@ -25,14 +25,14 @@ def read(events, now=None):
 
 def test_a_fresh_learner_is_green():
     reading = GAUGE.read([], T0)
-    assert (reading.load, reading.zone, reading.reason) == (0, Zone.GREEN, "Fresh and ready")
+    assert (reading.load, reading.zone, reading.reason) == (0, Zone.GREEN, LoadReason.FRESH)
 
 
 def test_missing_ideas_already_mastered_turns_the_gauge_yellow_then_red():
     assert read(answers(T0, [0.9, 0.9, 0.9, 0.3])).zone is Zone.GREEN  # one slip
     yellow = read(answers(T0, [0.9, 0.9, 0.3, 0.3]))
     assert yellow.zone is Zone.YELLOW
-    assert yellow.reason == "Accuracy on ideas you'd mastered is dropping"
+    assert yellow.reason is LoadReason.ACCURACY
     assert read(answers(T0, [0.9, 0.3, 0.3, 0.3])).zone is Zone.RED
 
 
@@ -61,7 +61,7 @@ def test_slow_and_erratic_answers_count_once_there_is_a_baseline():
     today = [StudyEvent(T0 + 3 * day + i * MIN, latency_ms=ms) for i, ms in enumerate(slow)]
     reading = read(usual + today)
     assert reading.zone is Zone.YELLOW
-    assert reading.reason == "You're answering more slowly than usual"
+    assert reading.reason is LoadReason.LATENCY
     assert read(today).zone is Zone.GREEN  # no baseline yet: latency isn't judged
 
 
@@ -70,7 +70,8 @@ def test_the_daily_reserve_drains_with_active_time_and_refills_after_sleep():
     reading = read(steady)
     assert reading.zone is Zone.YELLOW
     assert reading.daily_low
-    assert reading.reason == "You've studied about 2h 30m today"
+    assert reading.reason is LoadReason.DAILY
+    assert reading.today_minutes == 150
 
     next_morning = steady[-1].at + timedelta(hours=9)
     assert GAUGE.read(steady, next_morning).today_minutes == 0

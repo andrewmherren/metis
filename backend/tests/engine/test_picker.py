@@ -8,8 +8,10 @@ from app.engine import (
     EveryNthLesson,
     EveryNthOrWhenTiring,
     LearnerModel,
+    NamedBranchPolicy,
     NextStep,
     PathContext,
+    PathPolicies,
     PickerState,
     Reason,
     Standing,
@@ -34,7 +36,10 @@ def learn(learner: LearnerModel, *cids: str, now=T0) -> None:
 def pick(graph, learner, now=T0, **state):
     policy = state.pop("policy", None)
     cadence = state.pop("cadence", None)
-    return pick_next_concept(graph, learner, now, PickerState(**state), policy, cadence)
+    policies = PathPolicies(
+        branch=policy or NamedBranchPolicy(), cadence=cadence or EveryNthLesson()
+    )
+    return pick_next_concept(graph, learner, now, PickerState(**state), policies)
 
 
 def test_fresh_learner_starts_at_the_root(investing):
@@ -224,7 +229,7 @@ def test_peek_shows_what_follows_a_lesson_without_changing_anything(investing):
     learner = LearnerModel()
     learner.record_lesson_answer("shares", 0.5, T0)  # still learning it
 
-    step = peek_after(investing, learner, T0, "shares", PickerState(), FORK)
+    step = peek_after(investing, learner, T0, "shares", PickerState(), PathPolicies(FORK))
 
     assert step == Choice(("markets", "earnings"))  # as if they'd moved on from shares
     assert learner.standing("shares") is Standing.LEARNING
@@ -236,7 +241,9 @@ def test_peek_counts_the_lesson_being_left_toward_verification(investing):
     learn(learner, "markets")
     state = PickerState(lessons_since_verification=2)
 
-    step = peek_after(investing, learner, T0, "markets", state, cadence=EveryNthLesson(3))
+    step = peek_after(
+        investing, learner, T0, "markets", state, PathPolicies(cadence=EveryNthLesson(3))
+    )
 
     assert step == NextStep("shares", Reason.VERIFY)
 
@@ -246,7 +253,7 @@ def test_peek_ends_the_focus_on_the_concept_being_left(investing):
     learn(learner, "shares", "markets", "price")
     state = PickerState(focus_concept="diversification")
 
-    step = peek_after(investing, learner, T0, "diversification", state, FORK)
+    step = peek_after(investing, learner, T0, "diversification", state, PathPolicies(FORK))
 
     assert step == NextStep("earnings", Reason.NEW)
 
