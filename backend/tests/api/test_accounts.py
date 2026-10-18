@@ -13,7 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from app.accounts import COOKIE, Learners, OidcIdentityProvider
-from app.api.deps import get_identity
+from app.accounts.email import RecordingEmailSender
+from app.api.deps import get_identity, get_mailer, get_settings
 from app.main import app
 from app.models import CurriculumRow, LearnerRow, SecurityEventRow
 
@@ -188,3 +189,49 @@ def test_the_client_config_says_how_to_sign_in(client, monkeypatch):
         "authority": ISSUER,
         "client_id": CLIENT,
     }
+
+
+# --- admins and proven emails (TECH_SPEC D38) ---
+
+
+@pytest.fixture
+def mailbox():
+    sent = RecordingEmailSender()
+    app.dependency_overrides[get_mailer] = lambda: sent
+    return sent
+
+
+def test_admin_email_becomes_admin_once_the_provider_vouches_for_it(accounts, monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_email", "Boss@Example.test")
+    accounts.headers["Authorization"] = f"Bearer {token('boss', 'boss@example.test')}"
+    assert accounts.get("/api/me").json()["is_admin"] is False  # not proven yet
+
+    proven = token("boss", "boss@example.test", email_verified=True)
+    accounts.headers["Authorization"] = f"Bearer {proven}"
+    me = accounts.get("/api/me").json()
+    assert me["email_verified"] and me["is_admin"]
+
+
+def test_an_email_is_proven_by_the_link_the_app_sends(accounts, mailbox, monkeypatch, session):
+    monkeypatch.setattr(get_settings(), "admin_email", "learner@example.test")
+    signed_in(accounts)
+    assert accounts.post("/api/me/verify-email").status_code == 202
+    accounts.post("/api/me/verify-email")  # moments later: no second email
+    [(to, _subject, body)] = mailbox.sent
+    assert to == "learner@example.test"
+    link_token = body.split("token=")[1].split()[0]
+
+    assert accounts.post("/api/verify-email", json={"token": link_token}).status_code == 204
+    me = accounts.get("/api/me").json()
+    assert me["email_verified"] and me["is_admin"]  # ADMIN_EMAIL, now proven
+    assert accounts.post("/api/verify-email", json={"token": link_token}).status_code == 400
+    assert len(security(session, "admin_granted")) == 1
+
+
+def test_a_link_for_an_old_email_proves_nothing(accounts, mailbox):
+    signed_in(accounts)
+    accounts.post("/api/me/verify-email")
+    link_token = mailbox.sent[0][2].split("token=")[1].split()[0]
+    accounts.headers["Authorization"] = f"Bearer {token(email='changed@example.test')}"
+    accounts.get("/api/me")  # the provider now says another email
+    assert accounts.post("/api/verify-email", json={"token": link_token}).status_code == 400

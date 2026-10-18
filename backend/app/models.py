@@ -61,10 +61,28 @@ class LearnerRow(Base):
     settings: Mapped[dict] = mapped_column(JSONB, default=dict)  # domain.LearnerSettings
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Accounts only: the email is proven, by the sign-in provider or by our own link (D38).
+    email_verified: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Set by an operator to try a model profile on this learner (app/llm/profiles.py, D32).
     model_profile: Mapped[str | None] = mapped_column(String(32))
     # An anonymous learner who later signed in: their maps moved to this account.
     merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
+
+
+class EmailVerificationRow(Base):
+    """A link sent to prove an email (D38). Only the token's hash is stored."""
+
+    __tablename__ = "email_verifications"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AppSettingRow(Base):

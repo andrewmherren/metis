@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import audit
 from app.accounts import Unauthorized
 from app.accounts.usage import SpendLimitReached
+from app.accounts.verification import VerificationFailed
 from app.api import account, client, wording
 from app.api.deps import get_runtime, get_write_limit
 from app.api.limits import Busy
@@ -194,6 +195,7 @@ def _audit_error(request: Request, exc: Exception, code: int) -> None:
 _APP_ERRORS: list[tuple[type[AppError], int]] = [
     (NotFound, status.HTTP_404_NOT_FOUND),
     (Unauthorized, status.HTTP_401_UNAUTHORIZED),
+    (VerificationFailed, status.HTTP_400_BAD_REQUEST),
     (LimitReached, status.HTTP_403_FORBIDDEN),
     (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS),
     (Busy, status.HTTP_429_TOO_MANY_REQUESTS),

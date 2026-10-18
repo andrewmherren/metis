@@ -16,7 +16,9 @@ from app.accounts import (
     Principal,
     identity_provider,
 )
+from app.accounts.email import EmailSender, email_sender
 from app.accounts.usage import UsageMeter
+from app.accounts.verification import EmailVerifications
 from app.api.limits import InFlight, WriteRateLimit
 from app.audit.context import set_ids
 from app.config import Settings, get_settings
@@ -118,7 +120,23 @@ def get_learners(
     clock: Annotated[Clock, Depends(get_clock)],
     identity: Annotated[IdentityProvider | None, Depends(get_identity)],
 ) -> Learners:
-    return Learners(session, clock, identity)
+    return Learners(session, clock, identity, get_settings().admin_email)
+
+
+@lru_cache
+def get_mailer() -> EmailSender:
+    return email_sender(get_settings())
+
+
+def get_verifications(
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    mailer: Annotated[EmailSender, Depends(get_mailer)],
+) -> EmailVerifications:
+    settings = get_settings()
+    return EmailVerifications(
+        session, clock, mailer, settings.app_url, settings.app_name, settings.admin_email
+    )
 
 
 async def get_principal(

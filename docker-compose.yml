@@ -36,6 +36,7 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-teacher-web}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/teacher/protocol/openid-connect/certs}
       DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+      SMTP_HOST: ${SMTP_HOST:-mailpit} # emails go to Mailpit locally (http://localhost:8025)
       WATCHFILES_FORCE_POLLING: "true" # file events don't cross Windows bind mounts
     ports:
       - "127.0.0.1:8000:8000" # this machine only, not the LAN (review S13)
@@ -60,6 +61,13 @@ services:
       - /app/node_modules # keep the image's node_modules, not the host's (empty) folder
     depends_on:
       - backend
+
+  # Catches every email the app sends in development (invites, verification links) and
+  # shows them at http://localhost:8025. Nothing leaves this machine (TECH_SPEC D38).
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    ports:
+      - "127.0.0.1:8025:8025" # the inbox; SMTP (1025) is only reachable inside compose
 
   # Sign-in for local development and testing (TECH_SPEC D27): Keycloak with the "teacher"
   # realm imported from keycloak/. Its own data (accounts, events) lives in a dev-mode file

@@ -23,6 +23,11 @@ class SecurityKind(StrEnum):
     LIMIT_REACHED = "limit_reached"
     SETTINGS_CHANGED = "settings_changed"  # e.g. what the audit trail may record
     MAP_DELETED = "map_deleted"
+    EMAIL_VERIFIED = "email_verified"
+    ADMIN_GRANTED = "admin_granted"  # ADMIN_EMAIL signed in, verified (D38)
+    ADMIN_SETTINGS_CHANGED = "admin_settings_changed"  # runtime settings (D38)
+    INVITED = "invited"  # an email added to the invite list
+    INVITE_REVOKED = "invite_revoked"
 
 
 def record_security(

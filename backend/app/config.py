@@ -64,6 +64,17 @@ class Settings(BaseSettings):
     oidc_client_id: str = ""  # the public (PKCE) client the frontend signs in with
     oidc_jwks_url: str = ""  # signing keys; defaults to the provider's path under the issuer
     cookie_secure: bool = False  # True when served over HTTPS (forced in prod)
+    # The first admin (D38): an account that signs in with this email, once verified.
+    admin_email: str = ""
+    app_url: str = "http://localhost:5173"  # for links in emails
+
+    # --- email (invites, verification): Mailpit in development, SES in production ---
+    smtp_host: str = ""  # empty: emails are only logged
+    smtp_port: int = 1025
+    smtp_username: str = ""
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    email_from: str = "no-reply@localhost"
     payments: PaymentsName = "none"
 
     # --- limits (TECH_SPEC D27; review S1, S2). Dollars per UTC day ---

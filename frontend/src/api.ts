@@ -118,7 +118,9 @@ export const api = {
   config: () => request<ClientConfig>("GET", "/config"),
   me: () => request<Me>("GET", "/me"),
   updateMe: (settings: Partial<AccountSettings>) => request<Me>("PUT", "/me/settings", settings),
-  signIn: () => request<Me>("POST", "/session"), // after signing in: bring over anonymous maps
+  signIn: () => request<Me>("POST", "/session"),
+  sendVerification: () => request<void>("POST", "/me/verify-email"),
+  verifyEmail: (token: string) => request<void>("POST", "/verify-email", { token }), // after signing in: bring over anonymous maps
   sendFeedback: (note: Feedback) => request<Schemas["FeedbackOut"]>("POST", "/feedback", note),
   ask: (id: string, question: string) =>
     request<QuestionResult>("POST", `/curricula/${id}/questions`, { question }),

@@ -29,6 +29,7 @@ class Identity:
     issuer: str
     subject: str  # the provider's stable user id
     email: str | None
+    email_verified: bool = False  # the provider vouches for the email (D38)
 
 
 class IdentityProvider(Protocol):
@@ -76,7 +77,9 @@ class OidcIdentityProvider:
             raise InvalidToken(f"token was issued to another client ({self._client_claim})")
         if claims.get("token_use", "access") != "access":  # Cognito also issues id tokens
             raise InvalidToken("not an access token")
-        return Identity(claims["iss"], claims["sub"], claims.get("email"))
+        return Identity(
+            claims["iss"], claims["sub"], claims.get("email"), claims.get("email_verified") is True
+        )
 
 
 # Per provider: the claim naming the client a token was issued to, and where the signing

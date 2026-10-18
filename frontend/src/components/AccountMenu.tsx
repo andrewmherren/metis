@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { type AccountSettings, type AuditLevel, type Me } from "../api";
+import { api, type AccountSettings, type AuditLevel, type Me } from "../api";
 import { useAccount } from "../account";
 import "../styles/account.css";
 
@@ -61,6 +61,7 @@ export default function AccountMenu() {
           aria-label="Account settings"
           title="Account settings"
         >
+          {!me.email_verified && <span className="dot-alert" aria-label="Email not confirmed" />}
           {`${me.email ?? "Account"} ▾`}
         </button>
       )}
@@ -77,6 +78,7 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
 
   return (
     <div className="flyout card account-panel" role="dialog" aria-label="Account settings">
+      {!me.email_verified && <ConfirmEmail />}
       <h2>Appearance</h2>
       <div className="mode-switch" role="radiogroup" aria-label="Theme">
         {THEMES.map((option) => (
@@ -126,6 +128,34 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
           Close
         </button>
       </div>
+    </div>
+  );
+}
+
+/** An email that isn't proven yet (TECH_SPEC D38): invites and admin rights wait on it. */
+function ConfirmEmail() {
+  const [status, setStatus] = useState<string | null>(null);
+  return (
+    <div className="note small">
+      <p>
+        <strong>Confirm your email.</strong> Invitations and some features need it.
+      </p>
+      {status ? (
+        <p className="muted">{status}</p>
+      ) : (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() =>
+            api.sendVerification().then(
+              () => setStatus("Sent. Open the link in the email to confirm."),
+              (err: Error) => setStatus(err.message),
+            )
+          }
+        >
+          Send me a link
+        </button>
+      )}
     </div>
   );
 }

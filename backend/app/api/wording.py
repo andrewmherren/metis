@@ -102,6 +102,11 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.RATE_LIMITED: "That's a lot of requests at once. Please slow down a little.",
     ErrorCode.SIGN_IN_FIRST: "Please sign in first.",
     ErrorCode.SIGN_IN_EXPIRED: "Your sign-in has expired. Please sign in again.",
+    ErrorCode.VERIFICATION_FAILED: (
+        "That link has expired or was already used. Send yourself a new one from the account menu."
+    ),
+    ErrorCode.INVITE_ONLY: "We're invite only right now. Check back soon.",
+    ErrorCode.ADMINS_ONLY: "That's for admins only.",
     ErrorCode.NOTHING_TO_SAVE: "There's nothing to save settings for yet.",
     ErrorCode.GENERATION_FAILED: "Something went wrong drawing the map. Please try again.",
     ErrorCode.GENERATION_INTERRUPTED: "Drawing the map was interrupted. Please try again.",

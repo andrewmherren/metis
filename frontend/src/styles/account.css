@@ -20,3 +20,18 @@
 .account-panel h2 {
   margin: 0.5rem 0 0;
 }
+
+/* An unconfirmed email (TECH_SPEC D38). */
+.dot-alert {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--warn);
+  vertical-align: 0.1rem;
+}
+
+.account-panel .note p {
+  margin: 0 0 0.4rem;
+}

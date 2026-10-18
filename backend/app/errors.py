@@ -43,6 +43,9 @@ class ErrorCode(StrEnum):
     SIGN_IN_FIRST = "sign_in_first"
     SIGN_IN_EXPIRED = "sign_in_expired"
     NOTHING_TO_SAVE = "nothing_to_save"
+    VERIFICATION_FAILED = "verification_failed"  # an email link that's used, expired or wrong
+    INVITE_ONLY = "invite_only"  # invite-only mode, and this learner isn't invited (D38)
+    ADMINS_ONLY = "admins_only"
     # a map that couldn't be drawn (stored on the curriculum, shown on its page)
     GENERATION_FAILED = "generation_failed"
     GENERATION_INTERRUPTED = "generation_interrupted"

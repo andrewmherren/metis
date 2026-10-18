@@ -42,6 +42,8 @@ class Principal:
     email: str | None = None
     settings: LearnerSettings = LearnerSettings()
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
+    email_verified: bool = False
+    is_admin: bool = False
 
 
 SEEN_EVERY = timedelta(days=1)  # how stale last_seen_at may get
@@ -56,8 +58,10 @@ class Learners:
         session: Session,
         clock: Callable[[], datetime],
         identity: IdentityProvider | None,
+        admin_email: str = "",
     ) -> None:
         self._session, self._clock, self._identity = session, clock, identity
+        self._admin_email = admin_email
 
     def resolve(self, bearer: str | None, cookie: str | None) -> Principal:
         if bearer and self._identity is not None:
@@ -178,6 +182,7 @@ class Learners:
                 oidc_issuer=identity.issuer,
                 oidc_subject=identity.subject,
                 email=identity.email,
+                email_verified=identity.email_verified,
                 settings=LearnerSettings().to_json(),
                 created_at=now,
                 last_seen_at=now,
@@ -195,9 +200,14 @@ class Learners:
                 assert row is not None
         else:
             if identity.email and identity.email != row.email:
-                row.email = identity.email
+                row.email = identity.email  # a new email isn't proven yet
+                row.email_verified = identity.email_verified
+                self._session.commit()
+            elif identity.email_verified and not row.email_verified:
+                row.email_verified = True
                 self._session.commit()
             self._seen(row)
+        promote_admin(self._session, row, self._admin_email, now)
         return _principal(row)
 
     def _seen(self, row: LearnerRow) -> None:
@@ -247,7 +257,21 @@ def _principal(row: LearnerRow) -> Principal:
         email=row.email,
         settings=LearnerSettings.from_json(row.settings),
         model_profile=row.model_profile,
+        email_verified=row.email_verified,
+        is_admin=row.is_admin,
     )
+
+
+def promote_admin(session: Session, row: LearnerRow, admin_email: str, now: datetime) -> None:
+    """The account with ADMIN_EMAIL becomes an admin once that email is verified (D38). A
+    blank app gets its first admin this way; later admins are made from the dashboard."""
+    if row.is_admin or not admin_email or not row.email_verified or not row.email:
+        return
+    if row.email.strip().lower() != admin_email.strip().lower():
+        return
+    row.is_admin = True
+    record_security(session, SecurityKind.ADMIN_GRANTED, row.id, now, by="ADMIN_EMAIL")
+    session.commit()
 
 
 def _hash(token: str) -> str:
