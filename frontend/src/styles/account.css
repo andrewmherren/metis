@@ -40,3 +40,10 @@
   align-self: center;
   font-weight: 600;
 }
+
+.account-panel .menu-link {
+  font-weight: 600;
+  text-decoration: none;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}

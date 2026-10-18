@@ -25,6 +25,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Courses
+         * @description The learner's maps with where they are in each, for "My courses" (D39).
+         */
+        get: operations["courses_api_courses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/curricula/{curriculum_id}": {
         parameters: {
             query?: never;
@@ -755,6 +775,39 @@ export interface components {
             /** Tags */
             tags: components["schemas"]["RouteTagOut"][];
         };
+        /**
+         * CourseOut
+         * @description A course on "My courses" (TECH_SPEC D39).
+         */
+        CourseOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string;
+            status: components["schemas"]["CurriculumStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Concepts */
+            concepts: number;
+            /** Learned */
+            learned: number;
+            /** Current Title */
+            current_title: string | null;
+            /** Lessons To Goal */
+            lessons_to_goal: number | null;
+            /** Recommended To Goal */
+            recommended_to_goal: number | null;
+            /** Last Studied At */
+            last_studied_at: string | null;
+        };
         /** CreateCurriculumRequest */
         CreateCurriculumRequest: {
             /** Topic */
@@ -1365,6 +1418,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    courses_api_courses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"][];
                 };
             };
         };

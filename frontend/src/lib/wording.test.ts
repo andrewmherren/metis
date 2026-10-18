@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lessons, upNextText } from "./wording";
+import { ago, lessons, upNextText } from "./wording";
 
 const titles = new Map([
   ["a", "Emergency fund"],
@@ -31,5 +31,17 @@ describe("lessons", () => {
   it("pluralizes", () => {
     expect(lessons(1)).toBe("1 lesson");
     expect(lessons(3)).toBe("3 lessons");
+  });
+});
+
+describe("ago (TECH_SPEC D39)", () => {
+  const now = new Date("2026-10-18T12:00:00Z");
+  it("says how long since, in plain words", () => {
+    expect(ago("2026-10-18T11:59:30Z", now)).toBe("just now");
+    expect(ago("2026-10-18T11:55:00Z", now)).toBe("5 minutes ago");
+    expect(ago("2026-10-18T09:00:00Z", now)).toBe("3 hours ago");
+    expect(ago("2026-10-17T10:00:00Z", now)).toBe("yesterday");
+    expect(ago("2026-10-08T12:00:00Z", now)).toBe("10 days ago");
+    expect(ago("2026-09-20T12:00:00Z", now)).toBe("4 weeks ago");
   });
 });

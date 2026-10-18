@@ -6,6 +6,7 @@ use cases' plain views; nothing here touches the database.
 """
 
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
@@ -19,6 +20,7 @@ from app.learning import (
     AssessmentView,
     ChoiceView,
     ConceptView,
+    CourseView,
     CurriculumSummaryView,
     CurriculumView,
     NextResult,
@@ -96,6 +98,26 @@ class CurriculumSummary(Out):
             status=view.status,
             created_at=view.created_at,
         )
+
+
+class CourseOut(Out):
+    """A course on "My courses" (TECH_SPEC D39)."""
+
+    id: uuid.UUID
+    title: str
+    topic: str  # the learner's own description of what they wanted
+    status: CurriculumStatus
+    created_at: datetime
+    concepts: int
+    learned: int
+    current_title: str | None
+    lessons_to_goal: int | None
+    recommended_to_goal: int | None
+    last_studied_at: datetime | None
+
+    @classmethod
+    def of(cls, view: CourseView) -> "CourseOut":
+        return cls.model_validate(asdict(view))
 
 
 class RouteTagOut(Out):

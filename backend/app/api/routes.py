@@ -23,6 +23,7 @@ from app.api.schemas import (
     AssessmentOut,
     AssessmentReplyRequest,
     ConceptKeyRequest,
+    CourseOut,
     CreateCurriculumRequest,
     CurriculumOut,
     CurriculumSummary,
@@ -44,6 +45,12 @@ router = APIRouter(prefix="/api")
 @router.get("/curricula")
 def list_curricula(curricula: CurriculaDep) -> list[CurriculumSummary]:
     return [CurriculumSummary.of(view) for view in curricula.list()]
+
+
+@router.get("/courses")
+def courses(curricula: CurriculaDep) -> list[CourseOut]:
+    """The learner's maps with where they are in each, for "My courses" (D39)."""
+    return [CourseOut.of(c) for c in curricula.courses()]
 
 
 @router.post("/curricula", status_code=status.HTTP_202_ACCEPTED)

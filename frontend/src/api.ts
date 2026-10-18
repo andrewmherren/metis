@@ -19,6 +19,7 @@ export type Lesson = Schemas["LessonOut"];
 export type UpNext = Schemas["UpNextOut"]; // where leaving a lesson leads (a preview)
 export type ReplyResult = Schemas["ReplyOut"];
 export type QuestionResult = Schemas["QuestionOut"];
+export type Course = Schemas["CourseOut"]; // a map on "My courses" (TECH_SPEC D39)
 export type Revisit = Schemas["RevisitOut"]; // a learned concept as the learner left it
 export type PastSession = Schemas["PastSessionOut"];
 export type LessonResources = Schemas["LessonResources"];
@@ -98,6 +99,7 @@ export const api = {
   ) => request<Curriculum>("PUT", `/curricula/${id}/settings`, settings),
   lessonResources: (lessonId: string) =>
     request<LessonResources>("POST", `/lessons/${lessonId}/resources`),
+  courses: () => request<Course[]>("GET", "/courses"),
   deleteCurriculum: (id: string) => request<void>("DELETE", `/curricula/${id}`),
   next: (id: string) => request<NextStep>("POST", `/curricula/${id}/next`),
   choose: (id: string, conceptKey: string) =>

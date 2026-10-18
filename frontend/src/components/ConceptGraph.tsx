@@ -137,8 +137,18 @@ export default function ConceptGraph({
       const timer = setTimeout(() => {
         const current = currentKey ? nodeCache.get(currentKey) : undefined;
         if (view === "focus" && current?.x !== undefined && current.y !== undefined) {
-          graph.centerAt(current.x, current.y, 500);
-          graph.zoom(FOCUS_ZOOM, 500);
+          // Zoom first, at once: animating zoom and pan together cut the pan short, leaving
+          // the idea off-center (feedback #14). Then center it across, and up and down as
+          // far as the map allows, so an idea at the bottom sits near the bottom edge
+          // instead of leaving half the panel empty.
+          graph.zoom(FOCUS_ZOOM, 0);
+          const box = graph.getGraphBbox();
+          const halfHeight = graphHeight / 2 / FOCUS_ZOOM;
+          const labelRoom = 30 / FOCUS_ZOOM;
+          const y = box
+            ? clampCenter(current.y, box.y[0] - labelRoom, box.y[1] + labelRoom, halfHeight)
+            : current.y;
+          graph.centerAt(current.x, y, 500);
         } else {
           graph.zoomToFit(400, 70 /* room for labels */);
         }
@@ -303,6 +313,13 @@ function drawPulse(ctx: CanvasRenderingContext2D, x: number, y: number, radius: 
 /** Roughly how wide a label is at scale 1 (11px system-ui), for collision spacing. */
 function labelWidth(title: string): number {
   return Math.min(title.length, LABEL_CHARS) * 5.6;
+}
+
+/** A center for `value` that keeps the view inside [low, high] when the map is taller than
+ * the view; when it's shorter, the middle of the map. */
+function clampCenter(value: number, low: number, high: number, half: number): number {
+  if (high - low <= 2 * half) return (low + high) / 2;
+  return Math.min(Math.max(value, low + half), high - half);
 }
 
 function hash(id: string): number {

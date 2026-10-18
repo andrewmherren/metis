@@ -82,6 +82,27 @@ class Repository:
         )
         return list(self.session.scalars(query))
 
+    def last_studied(self) -> dict[uuid.UUID, datetime]:
+        """When the learner last studied each map: their latest answer or question, or else
+        the latest session opened on it (study events only began with the gauge, D26)."""
+        if not isinstance(self.owner, uuid.UUID):
+            return {}
+        latest: dict[uuid.UUID, datetime] = {}
+        for column, key in (
+            (StudyEventRow.occurred_at, StudyEventRow.curriculum_id),
+            (LessonRow.created_at, LessonRow.curriculum_id),
+        ):
+            rows = self.session.execute(
+                select(key, func.max(column))
+                .join(CurriculumRow, CurriculumRow.id == key)
+                .where(CurriculumRow.owner_id == self.owner)
+                .group_by(key)
+            )
+            for curriculum, when in rows:
+                if when is not None and (curriculum not in latest or when > latest[curriculum]):
+                    latest[curriculum] = when
+        return latest
+
     def count_curricula(self) -> int:
         if not isinstance(self.owner, uuid.UUID):
             return 0

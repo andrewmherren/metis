@@ -70,6 +70,23 @@ class CurriculumView(CurriculumSummaryView):
 
 
 @dataclass(frozen=True)
+class CourseView:
+    """A map on the learner's "My courses" page (TECH_SPEC D39): where they are in it."""
+
+    id: uuid.UUID
+    title: str
+    topic: str  # what they asked for: the course's description
+    status: CurriculumStatus
+    created_at: datetime
+    concepts: int
+    learned: int  # passed or skipped ahead
+    current_title: str | None  # the idea they're on, if any
+    lessons_to_goal: int | None
+    recommended_to_goal: int | None
+    last_studied_at: datetime | None
+
+
+@dataclass(frozen=True)
 class ChoiceView:
     options: list[ConceptView]
     suggested: str  # the option "Suggest a path" recommends

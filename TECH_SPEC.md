@@ -420,6 +420,15 @@ From Drew's ToDo, with his choices: an emailed allowlist; runtime knobs (not eve
   - Invites, usage statistics, the settings, and dev options (alternatives for admins to compare, such as the map view).
 - **Alternatives for later:** making and removing admins from the dashboard; invite links; Keycloak verification on a fresh realm.
 
+### D39. "My courses": a page per learner, not a list on the start screen: **Decided** (2026-10-18)
+Drew's request: signed-in learners get a dedicated page in the account menu instead of their maps listed on the start screen.
+- `/courses` lists each map: its short title, the learner's own description (what they typed), progress (ideas learned, passed or skipped ahead), the idea they're on, lessons to their goal (and to all the essentials), and when they last studied it. It also has Continue and Delete, with an inline "are you sure".
+- `GET /api/courses` (`Curricula.courses`), most recently studied first. "Last studied" is the latest answer or question, or else the latest session opened (study events only began with D26).
+- Anonymous learners have no account menu, so they still see their maps on the start screen.
+- "Courses" rather than "curricula": plainer for non-AI people.
+
+Also (feedback #14): in the "Follow my place" map view the zoom now happens before the pan (animating both cut the pan short, leaving the idea off-center). The view centers the idea across, and up and down only as far as the map allows, so an idea at the bottom sits near the bottom edge.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

@@ -79,6 +79,9 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
 
   return (
     <div className="flyout card account-panel" role="dialog" aria-label="Account settings">
+      <Link className="menu-link" to="/courses" onClick={onClose}>
+        📚 My courses
+      </Link>
       {!me.email_verified && <ConfirmEmail />}
       <h2>Appearance</h2>
       <div className="mode-switch" role="radiogroup" aria-label="Theme">

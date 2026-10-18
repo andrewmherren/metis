@@ -827,3 +827,18 @@ def test_a_long_topic_gets_a_short_title(client):
     cid = create(client, topic.strip())
     assert curriculum(client, cid)["topic"] == topic.strip()
     assert len(curriculum(client, cid)["title"]) <= 120
+
+
+def test_my_courses_shows_where_the_learner_is(client):
+    """TECH_SPEC D39: name, description, progress, place, distance to goal, last studied."""
+    cid = start(client)
+    current = lesson(client, cid)
+    reply(client, current["id"], GOOD)
+    [course] = client.get("/api/courses").json()
+    assert course["id"] == cid and course["topic"] == TOPIC and course["title"]
+    assert course["concepts"] == 7 and course["learned"] == 0
+    assert course["current_title"] and course["last_studied_at"]
+    assert course["lessons_to_goal"] is not None
+
+    assert client.delete(f"/api/curricula/{cid}").status_code == 204
+    assert client.get("/api/courses").json() == []

@@ -118,7 +118,12 @@ export default function HomePage() {
         )}
       </section>
 
-      {curricula.length > 0 && (
+      {account.me?.signed_in && curricula.length > 0 && (
+        <p className="home-courses-link">
+          <Link to="/courses">📚 Continue one of your courses</Link>
+        </p>
+      )}
+      {!account.me?.signed_in && curricula.length > 0 && (
         <section className="card">
           <h2>Your subjects</h2>
           <ul className="subject-list">

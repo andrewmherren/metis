@@ -1,23 +1,36 @@
 """Curricula: create, list, view, approve, settings, delete, and the debug snapshot."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import get_args
 
 from app.accounts import SecurityKind, record_security
 from app.audit.context import set_ids
 from app.domain import Complexity, CurriculumStatus, LinkSource
-from app.engine import BranchMode
+from app.engine import (
+    BranchMode,
+    Standing,
+    lessons_to_goal,
+    priorities,
+    recommended_lessons_to_goal,
+)
 from app.errors import ErrorCode
 from app.learning.background import INTERRUPTED, generation_stalled
 from app.learning.base import UseCase
 from app.learning.errors import Conflict, InvalidInput, LimitReached
+from app.learning.mapping import graph_from_rows
 from app.learning.presenters import concept_views, curriculum_view, summary_view
-from app.learning.views import CurriculumSummaryView, CurriculumView
+from app.learning.views import CourseView, CurriculumSummaryView, CurriculumView
 from app.models import CurriculumRow
 
 MAX_TOPIC_LENGTH = 1000  # room to explain what you're after (D37)
 MAX_TEXT_LENGTH = 4000
+
+
+# What counts as learned on "My courses": passed, or skipped ahead (not "keep practicing").
+CLEARED_FOR_PROGRESS = frozenset({Standing.PASSED, Standing.SKIPPED})
 
 
 class Curricula(UseCase):
@@ -49,6 +62,41 @@ class Curricula(UseCase):
 
     def list(self) -> list[CurriculumSummaryView]:
         return [summary_view(c) for c in self._repo.curricula()]
+
+    def courses(self) -> Sequence[CourseView]:
+        """Every map with where the learner is in it, most recently studied first (D39)."""
+        studied = self._repo.last_studied()
+        courses = [self._course(row, studied.get(row.id)) for row in self._repo.curricula()]
+        epoch = datetime.min.replace(tzinfo=UTC)
+        return sorted(
+            courses, key=lambda c: c.last_studied_at or c.created_at or epoch, reverse=True
+        )
+
+    def _course(self, row: CurriculumRow, last_studied: datetime | None) -> CourseView:
+        learned = 0
+        current = to_goal = recommended = None
+        if row.status is CurriculumStatus.ACTIVE and row.concepts:
+            graph = graph_from_rows(row)
+            learner = self._repo.learner(row.id)
+            learned = len([c for c in graph if learner.standing(c.id) in CLEARED_FOR_PROGRESS])
+            pending = self._repo.pending_lesson(row.id)
+            key = pending.concept_key if pending else row.focus_concept
+            current = graph[key].title if key and key in graph else None
+            to_goal = lessons_to_goal(graph, learner)
+            recommended = recommended_lessons_to_goal(graph, learner, priorities(graph, learner))
+        return CourseView(
+            id=row.id,
+            title=row.title or row.topic,
+            topic=row.topic,
+            status=row.status,
+            created_at=row.created_at,
+            concepts=len(row.concepts),
+            learned=learned,
+            current_title=current,
+            lessons_to_goal=to_goal,
+            recommended_to_goal=recommended,
+            last_studied_at=last_studied,
+        )
 
     def get(self, curriculum_id: uuid.UUID) -> CurriculumView:
         """A map as it stands. Only reads (review B3, B4): it's polled while a map grows."""

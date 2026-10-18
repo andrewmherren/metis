@@ -1,0 +1,113 @@
+/* "My courses" (TECH_SPEC D39). */
+
+.courses {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.courses-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.course {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 1.5rem;
+}
+
+.course h2 {
+  margin: 0;
+}
+
+.course h2 a {
+  text-decoration: none;
+}
+
+.course-topic {
+  margin: 0.25rem 0 0.5rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.course-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.5rem 1.25rem;
+  margin: 0.5rem 0 0;
+}
+
+.course-facts dt {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.course-facts dd {
+  margin: 0.1rem 0 0;
+}
+
+.course-meter {
+  display: inline-block;
+  width: 5rem;
+  vertical-align: middle;
+}
+
+.course-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.course-confirm {
+  grid-column: 1 / -1;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--error);
+  border-radius: 8px;
+}
+
+.course-confirm p {
+  margin: 0 0 0.5rem;
+}
+
+.course-confirm .actions {
+  margin-top: 0;
+}
+
+button.danger {
+  color: var(--error);
+}
+
+button.danger-button {
+  background: var(--error);
+  color: #fff;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .course {
+    grid-template-columns: 1fr;
+  }
+
+  .course-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+}

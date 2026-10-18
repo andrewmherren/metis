@@ -28,3 +28,19 @@ export function upNextText(next: UpNext, titles: Map<string, string>): string {
 export function mapName(map: { title: string }, max = 80): string {
   return map.title.length > max ? `${map.title.slice(0, max - 1).trimEnd()}…` : map.title;
 }
+
+/** "just now", "5 minutes ago", "yesterday", "3 weeks ago": how long since a moment. */
+export function ago(when: string | Date, now: Date = new Date()): string {
+  const seconds = Math.max(0, (now.getTime() - new Date(when).getTime()) / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (minutes < 1) return "just now";
+  if (hours < 1) return minutes === 1 ? "a minute ago" : `${minutes} minutes ago`;
+  if (days < 1) return hours === 1 ? "an hour ago" : `${hours} hours ago`;
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  return `${Math.floor(days / 30)} months ago`;
+}
+
