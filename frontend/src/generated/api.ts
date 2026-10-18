@@ -470,6 +470,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings */
+        get: operations["settings_api_admin_settings_get"];
+        /** Change Settings */
+        put: operations["change_settings_api_admin_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage_api_admin_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invites */
+        get: operations["invites_api_admin_invites_get"];
+        put?: never;
+        /** Invite */
+        post: operations["invite_api_admin_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invites/{email}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Invite */
+        delete: operations["revoke_invite_api_admin_invites__email__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feedback */
+        get: operations["feedback_api_admin_feedback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/feedback/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feedback Senders */
+        get: operations["feedback_senders_api_admin_feedback_senders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/feedback/{note_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feedback Timeline */
+        get: operations["feedback_timeline_api_admin_feedback__note_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/feedback/{note_id}/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Resolve Feedback */
+        put: operations["resolve_feedback_api_admin_feedback__note_id__resolved_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -692,6 +830,32 @@ export interface components {
          * @enum {string}
          */
         FeedbackContext: "none" | "anonymous" | "full";
+        /** FeedbackNoteOut */
+        FeedbackNoteOut: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Text */
+            text: string;
+            /** Page */
+            page: string;
+            /** Context Level */
+            context_level: string;
+            /** Resolved */
+            resolved: boolean;
+            /** Learner Id */
+            learner_id: string | null;
+            /** Learner Email */
+            learner_email: string | null;
+            /** Context */
+            context: {
+                [key: string]: unknown;
+            };
+        };
         /** FeedbackOut */
         FeedbackOut: {
             /** Id */
@@ -712,10 +876,67 @@ export interface components {
             /** @default {} */
             client: components["schemas"]["ClientContext"];
         };
+        /** FeedbackSenderOut */
+        FeedbackSenderOut: {
+            /**
+             * Learner Id
+             * Format: uuid
+             */
+            learner_id: string;
+            /** Email */
+            email: string | null;
+            /** Notes */
+            notes: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InviteOut */
+        InviteOut: {
+            /** Email */
+            email: string;
+            /**
+             * Invited At
+             * Format: date-time
+             */
+            invited_at: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Accepted At */
+            accepted_at: string | null;
+        };
+        /** InviteRequest */
+        InviteRequest: {
+            /** Email */
+            email: string;
+            /**
+             * Send
+             * @default true
+             */
+            send: boolean;
+        };
+        /** KnobOut */
+        KnobOut: {
+            /** Name */
+            name: string;
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /** Help */
+            help: string;
+            /** Kind */
+            kind: string;
+            /** Choices */
+            choices: string[];
+            /** Value */
+            value: unknown;
+            /** Default */
+            default: unknown;
+            /** Overridden */
+            overridden: boolean;
         };
         /**
          * LearnerKind
@@ -932,6 +1153,14 @@ export interface components {
             /** Latency Ms */
             latency_ms?: number | null;
         };
+        /** ResolveRequest */
+        ResolveRequest: {
+            /**
+             * Resolved
+             * @default true
+             */
+            resolved: boolean;
+        };
         /**
          * RevisitOut
          * @description A learned concept as the learner left it. No lesson: offer a practice check.
@@ -952,6 +1181,13 @@ export interface components {
             code: components["schemas"]["RouteTag"];
             /** Label */
             label: string;
+        };
+        /** SettingsChange */
+        SettingsChange: {
+            /** Changes */
+            changes: {
+                [key: string]: unknown;
+            };
         };
         /** SettingsOut */
         SettingsOut: {
@@ -979,6 +1215,33 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TallyOut */
+        TallyOut: {
+            /** Key */
+            key: string;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Calls */
+            calls: number;
+        };
+        /** TimelineEventOut */
+        TimelineEventOut: {
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Kind */
+            kind: string;
+            /** Summary */
+            summary: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * UpNextOut
          * @description A preview of where leaving the lesson leads (a hint; the real pick happens then).
@@ -994,6 +1257,37 @@ export interface components {
             reason: components["schemas"]["Reason"] | null;
             /** Options */
             options: string[];
+        };
+        /** UsageOut */
+        UsageOut: {
+            /** Days */
+            days: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Calls */
+            calls: number;
+            /** Web Searches */
+            web_searches: number;
+            /** By Day */
+            by_day: components["schemas"]["TallyOut"][];
+            /** By Task */
+            by_task: components["schemas"]["TallyOut"][];
+            /** By Model */
+            by_model: components["schemas"]["TallyOut"][];
+            /** By Profile */
+            by_profile: components["schemas"]["TallyOut"][];
+            /** Top Learners */
+            top_learners: components["schemas"]["TallyOut"][];
+            /** Accounts */
+            accounts: number;
+            /** Anonymous Learners */
+            anonymous_learners: number;
+            /** New Learners */
+            new_learners: number;
+            /** Maps Created */
+            maps_created: number;
+            /** Lessons Finished */
+            lessons_finished: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1826,6 +2120,291 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    settings_api_admin_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnobOut"][];
+                };
+            };
+        };
+    };
+    change_settings_api_admin_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnobOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_api_admin_usage_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invites_api_admin_invites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"][];
+                };
+            };
+        };
+    };
+    invite_api_admin_invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invite_api_admin_invites__email__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_admin_feedback_get: {
+        parameters: {
+            query?: {
+                include_resolved?: boolean;
+                learner_id?: string | null;
+                anonymous_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackNoteOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_senders_api_admin_feedback_senders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSenderOut"][];
+                };
+            };
+        };
+    };
+    feedback_timeline_api_admin_feedback__note_id__timeline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_feedback_api_admin_feedback__note_id__resolved_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

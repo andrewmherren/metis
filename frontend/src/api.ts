@@ -30,6 +30,13 @@ export type AuthConfig = NonNullable<ClientConfig["auth"]>;
 export type Me = Schemas["MeOut"]; // the learner: anonymous or signed in (TECH_SPEC D27)
 export type AccountSettings = Me["settings"];
 export type AuditLevel = AccountSettings["audit_level"];
+// The admin dashboard (TECH_SPEC D38)
+export type Knob = Schemas["KnobOut"];
+export type Usage = Schemas["UsageOut"];
+export type Invite = Schemas["InviteOut"];
+export type FeedbackNote = Schemas["FeedbackNoteOut"];
+export type FeedbackSender = Schemas["FeedbackSenderOut"];
+export type TimelineEvent = Schemas["TimelineEventOut"];
 type SettingsRequest = Schemas["SettingsRequest"];
 
 // The API guarantees a lesson exactly when kind is "lesson"; this narrowing says so.
@@ -122,6 +129,28 @@ export const api = {
   sendVerification: () => request<void>("POST", "/me/verify-email"),
   verifyEmail: (token: string) => request<void>("POST", "/verify-email", { token }), // after signing in: bring over anonymous maps
   sendFeedback: (note: Feedback) => request<Schemas["FeedbackOut"]>("POST", "/feedback", note),
+  admin: {
+    settings: () => request<Knob[]>("GET", "/admin/settings"),
+    changeSettings: (changes: Record<string, unknown>) =>
+      request<Knob[]>("PUT", "/admin/settings", { changes }),
+    usage: (days: number) => request<Usage>("GET", `/admin/usage?days=${days}`),
+    invites: () => request<Invite[]>("GET", "/admin/invites"),
+    invite: (email: string, send: boolean) =>
+      request<Invite>("POST", "/admin/invites", { email, send }),
+    revokeInvite: (email: string) =>
+      request<void>("DELETE", `/admin/invites/${encodeURIComponent(email)}`),
+    feedback: (filter: { includeResolved: boolean; learnerId?: string; anonymousOnly?: boolean }) => {
+      const query = new URLSearchParams({ include_resolved: String(filter.includeResolved) });
+      if (filter.learnerId) query.set("learner_id", filter.learnerId);
+      if (filter.anonymousOnly) query.set("anonymous_only", "true");
+      return request<FeedbackNote[]>("GET", `/admin/feedback?${query}`);
+    },
+    feedbackSenders: () => request<FeedbackSender[]>("GET", "/admin/feedback/senders"),
+    timeline: (noteId: number) =>
+      request<TimelineEvent[]>("GET", `/admin/feedback/${noteId}/timeline`),
+    resolve: (noteId: number, resolved: boolean) =>
+      request<FeedbackNote>("PUT", `/admin/feedback/${noteId}/resolved`, { resolved }),
+  },
   ask: (id: string, question: string) =>
     request<QuestionResult>("POST", `/curricula/${id}/questions`, { question }),
 };

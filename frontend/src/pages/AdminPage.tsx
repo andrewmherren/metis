@@ -1,0 +1,51 @@
+import { useState } from "react";
+
+import { useAccount } from "../account";
+import DevOptionsPanel from "../components/admin/DevOptionsPanel";
+import FeedbackReview from "../components/admin/FeedbackReview";
+import InvitesPanel from "../components/admin/InvitesPanel";
+import SettingsPanel from "../components/admin/SettingsPanel";
+import UsagePanel from "../components/admin/UsagePanel";
+import "../styles/admin.css";
+
+const TABS = {
+  feedback: "Feedback",
+  invites: "Invites",
+  usage: "Usage",
+  settings: "Settings",
+  dev: "Dev options",
+} as const;
+type Tab = keyof typeof TABS;
+
+/** The admin dashboard (TECH_SPEC D38). The API checks admin rights; this only hides it. */
+export default function AdminPage() {
+  const account = useAccount();
+  const [tab, setTab] = useState<Tab>("feedback");
+  if (!account.me) return <p className="muted">Loading…</p>;
+  if (!account.me.is_admin) return <p className="card">This page is for admins.</p>;
+
+  return (
+    <div className="admin">
+      <h1>Admin</h1>
+      <div className="mode-switch admin-tabs" role="tablist" aria-label="Admin sections">
+        {(Object.keys(TABS) as Tab[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? "active" : ""}
+            onClick={() => setTab(key)}
+          >
+            {TABS[key]}
+          </button>
+        ))}
+      </div>
+      {tab === "feedback" && <FeedbackReview />}
+      {tab === "invites" && <InvitesPanel />}
+      {tab === "usage" && <UsagePanel />}
+      {tab === "settings" && <SettingsPanel />}
+      {tab === "dev" && <DevOptionsPanel />}
+    </div>
+  );
+}

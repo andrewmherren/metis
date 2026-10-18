@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { api, type AccountSettings, type AuditLevel, type Me } from "../api";
 import { useAccount } from "../account";
@@ -121,6 +122,11 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
         {me.maps} of {me.max_maps} maps used
       </p>
       <div className="actions">
+        {me.is_admin && (
+          <Link className="button-link" to="/admin" onClick={onClose}>
+            Admin dashboard
+          </Link>
+        )}
         <button type="button" className="secondary" onClick={account.signOut}>
           Log out
         </button>

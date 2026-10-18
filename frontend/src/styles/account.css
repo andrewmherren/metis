@@ -35,3 +35,8 @@
 .account-panel .note p {
   margin: 0 0 0.4rem;
 }
+
+.account-panel .button-link {
+  align-self: center;
+  font-weight: 600;
+}

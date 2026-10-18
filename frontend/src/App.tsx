@@ -4,6 +4,7 @@ import AccountMenu from "./components/AccountMenu";
 import FeedbackButton from "./components/FeedbackButton";
 import ThemeSwitch from "./components/ThemeSwitch";
 import CurriculumPage from "./pages/CurriculumPage";
+import AdminPage from "./pages/AdminPage";
 import HomePage from "./pages/HomePage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/learn/:id" element={<CurriculumPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           {/* The sign-in provider returns here; the account layer finishes and moves on. */}
           <Route path="/auth/callback" element={<p className="muted">Signing you in…</p>} />
           <Route path="*" element={<p>Page not found.</p>} />
