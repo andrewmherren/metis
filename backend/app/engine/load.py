@@ -1,4 +1,4 @@
-"""The learning gauge: how close the learner is to diminishing returns (dev note #253, D26).
+"""The learning gauge: how close the learner is to diminishing returns (TECH_SPEC D26).
 
 A `LoadGauge` reads the learner's recent study events and returns a 0-100 load with a zone
 and a reason code (phrased for the learner at the API edge). It is advisory only: it never

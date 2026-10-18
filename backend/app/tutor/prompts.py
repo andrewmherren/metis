@@ -310,7 +310,7 @@ def discuss_prompt(
         ("learner", "ask"): "LEARNER (question)",
     }
     # A check question the learner hasn't answered yet is set aside while they ask, so their
-    # questions follow on from the tutor's last reply (dev note #218).
+    # questions follow on from the tutor's last reply (TECH_SPEC D25).
     answers = [turn for turn in history if turn.mode == "answer"]
     waiting = answers[-1] if answers and answers[-1].role == "tutor" else None
     lines = []

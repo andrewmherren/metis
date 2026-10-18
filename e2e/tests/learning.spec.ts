@@ -14,7 +14,7 @@ test("a learner draws a map, learns an idea to 100% and moves on", async ({ page
   await expect(page.getByText("Your understanding: 100%")).toBeVisible();
   await expect(next).toBeEnabled();
 
-  // At 100% the tutor waits for a choice instead of asking again (feedback #3).
+  // At 100% the tutor waits for a choice instead of asking again (TECH_SPEC D34).
   const more = page.getByRole("button", { name: "More questions" });
   await expect(more).toBeVisible();
   await expect(page.getByRole("tab", { name: "Answer" })).toBeDisabled();

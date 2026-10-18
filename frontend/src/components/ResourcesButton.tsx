@@ -5,7 +5,7 @@ import { safeHref } from "../lib/links";
 import "../styles/resources.css";
 
 /**
- * Practice ideas and links for going further (dev note #74, TECH_SPEC D23). Fetched in the
+ * Practice ideas and links for going further (TECH_SPEC D23). Fetched in the
  * background when a lesson opens; the button draws attention once there's something to see.
  */
 export default function ResourcesButton({

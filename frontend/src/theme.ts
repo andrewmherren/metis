@@ -1,4 +1,4 @@
-// Light/dark theme (dev note #205). "system" follows the OS setting. The choice is a per-browser
+// Light/dark theme (TECH_SPEC D25). "system" follows the OS setting. The choice is a per-browser
 // convenience, so it lives in localStorage; the resolved theme is set as <html data-theme>.
 
 export type ThemeChoice = "system" | "light" | "dark";

@@ -126,7 +126,7 @@ class CurriculumRow(Base):
     )
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # Background work (code review #5). Generation touches the heartbeat as concepts stream
+    # Background work (TECH_SPEC D31). Generation touches the heartbeat as concepts stream
     # in, so a map whose generation died (a crash, a restart) can be marked failed. Scoring
     # an older map claims it first, so two workers never score the same map.
     generation_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -221,7 +221,7 @@ class LessonRow(Base):
     follow_ups: Mapped[int] = mapped_column(default=0)  # in the current round
     round_start: Mapped[int] = mapped_column(default=0)  # index of the round's first message
     # False once a lesson is passed and the learner hasn't asked for another question yet
-    # (they choose "More questions" or "Next lesson"; feedback #3).
+    # (they choose "More questions" or "Next lesson"; TECH_SPEC D34).
     question_open: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     why: Mapped[str] = mapped_column(Text, default="")  # learning.WhyCode: why it was picked
     # Sources the lesson and its replies cite, in citation-number order: [{url, title,
@@ -233,7 +233,7 @@ class LessonRow(Base):
     misconceptions: Mapped[list[str] | None] = mapped_column(JSONB)
     passed: Mapped[bool | None]
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Optimistic locking for the conversation (code review #4): a reply reads it, calls the
+    # Optimistic locking for the conversation (TECH_SPEC D31): a reply reads it, calls the
     # model, then writes only if it's unchanged (under SELECT ... FOR UPDATE) and bumps it,
     # so two replies racing on one lesson can't overwrite each other's messages.
     version: Mapped[int] = mapped_column(default=1, server_default="1")

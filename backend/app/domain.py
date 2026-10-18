@@ -1,4 +1,4 @@
-"""Shared vocabulary: small types used across layers (code review #7, #10).
+"""Shared vocabulary: small types used across layers (TECH_SPEC D31).
 
 This module imports nothing from the app, so config, the engine, the service and the API can
 all depend on it without pointing a dependency the wrong way. The API's OpenAPI schema is

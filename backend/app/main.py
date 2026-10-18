@@ -48,7 +48,7 @@ def _purge() -> None:
 
 def _fail_interrupted_generation() -> None:
     """Maps left "generating" by a previous run (a crash or a reload) are failed, not stuck
-    (code review #5)."""
+    (TECH_SPEC D31)."""
     with suppress(Exception), session_factory()() as session:
         if failed := fail_stale_generation(session, datetime.now(UTC)):
             logger.info("Marked %d interrupted map generation(s) as failed", failed)

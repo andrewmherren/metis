@@ -225,7 +225,7 @@ def test_named_branches_fall_back_to_forks_when_the_map_has_no_branches():
     assert pick(flat, learner, path=PathContext(last_concept="a")) == Choice(("b", "c"))
 
 
-# --- previewing what comes next (dev note #203) ---
+# --- previewing what comes next (TECH_SPEC D25) ---
 
 
 def test_peek_shows_what_follows_a_lesson_without_changing_anything(investing):

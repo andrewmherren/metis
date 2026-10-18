@@ -18,7 +18,7 @@ interface GraphLink {
 
 const MAX_HIGHLIGHT_ZOOM = 2.5;
 
-// How essential a concept is to the subject (dev note #201); like required vs elective courses.
+// How essential a concept is to the subject (TECH_SPEC D24); like required vs elective courses.
 const IMPORTANCE_LABELS: Record<number, string> = {
   5: "Essential",
   4: "Important",
@@ -35,7 +35,7 @@ interface Props {
   // A concept to point out (e.g. a branch option being hovered): it's ringed, the rest of
   // its branch stays bright, everything else dims, and the view zooms to the branch.
   highlightKey?: string | null;
-  nextKey?: string | null; // where "Next lesson" leads: a dashed ring (dev note #203)
+  nextKey?: string | null; // where "Next lesson" leads: a dashed ring (TECH_SPEC D25)
 }
 
 /**
@@ -142,7 +142,7 @@ export default function ConceptGraph({
         onDagError={() => undefined}
         cooldownTicks={150}
         // Keep redrawing: colors come from CSS variables at draw time, so a theme switch
-        // (dev note #205) shows at once, and the current idea's pulse animates (#212).
+        // shows at once, and the current idea's pulse animates (TECH_SPEC D25).
         autoPauseRedraw={false}
         d3VelocityDecay={0.3}
         linkColor={() => cssVar("--edge")}
@@ -229,7 +229,7 @@ export default function ConceptGraph({
   );
 }
 
-// The idea being learned now pulses so it's easy to spot (dev note #212): a ring that grows
+// The idea being learned now pulses so it's easy to spot (TECH_SPEC D25): a ring that grows
 // and fades every PULSE_MS. The graph redraws continuously, so this animates for free.
 const PULSE_MS = 1600;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

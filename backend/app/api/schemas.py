@@ -1,7 +1,7 @@
 """API request/response shapes: the contract the React app codes against.
 
 The frontend's TypeScript types are generated from the OpenAPI schema these produce
-(`npm run gen:api`), so the two can't drift (code review #7). Responses are built from the
+(`npm run gen:api`), so the two can't drift (TECH_SPEC D31). Responses are built from the
 use cases' plain views; nothing here touches the database.
 """
 

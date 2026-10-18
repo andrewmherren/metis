@@ -1,6 +1,6 @@
 """Application use cases: orchestrate engine, tutor and database for the learning flow.
 
-Split by use case (code review #2): curricula, the learning path, the lesson conversation,
+Split by use case (TECH_SPEC D31): curricula, the learning path, the lesson conversation,
 assessments, tangent questions and the learning gauge, plus background map work. Each takes
 the same dependencies (session, tutor, clock, policies) and returns plain views.
 """

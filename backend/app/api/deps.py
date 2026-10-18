@@ -67,7 +67,7 @@ def get_write_limit() -> WriteRateLimit:
 
 @lru_cache
 def get_policies() -> LearningPolicies:
-    """Every swappable rule, built from settings once (code review #9)."""
+    """Every swappable rule, built from settings once (TECH_SPEC D31)."""
     return build_policies(get_settings())
 
 

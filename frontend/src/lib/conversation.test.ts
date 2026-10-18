@@ -10,7 +10,7 @@ const learner = (text: string, mode: Message["mode"] = "answer"): Message => ({
   mode,
 });
 
-describe("arrange (dev note #218)", () => {
+describe("arrange (TECH_SPEC D25)", () => {
   it("holds back an unanswered check question", () => {
     const { shown, waiting } = arrange([tutor("Q1")]);
     expect(shown).toEqual([]);

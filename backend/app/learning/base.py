@@ -1,6 +1,6 @@
-"""What every use case shares: its dependencies, and a per-request context (code review #8).
+"""What every use case shares: its dependencies, and a per-request context (TECH_SPEC D31).
 
-Transactions (code review #3): a request reads what it needs, then `end_read()` closes the
+Transactions (TECH_SPEC D31): a request reads what it needs, then `end_read()` closes the
 transaction before any model call, so no connection or row lock is held for the 10-60
 seconds an LLM can take. The results are written in a short new transaction afterwards.
 """

@@ -7,7 +7,7 @@ const titles = new Map([
   ["b", "Index funds"],
 ]);
 
-describe("upNextText (dev note #203)", () => {
+describe("upNextText (TECH_SPEC D25)", () => {
   it("names the next idea and what kind of step it is", () => {
     expect(upNextText({ kind: "lesson", concept_key: "a", reason: "new", options: [] }, titles)).toBe(
       "Emergency fund",

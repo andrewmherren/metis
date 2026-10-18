@@ -2,7 +2,7 @@
 
 /* --- learning layout --- */
 
-/* The learn view fills the window below the header; only panels scroll (dev note #74). */
+/* The learn view fills the window below the header; only panels scroll (TECH_SPEC D23). */
 .app:has(.learn) {
   height: 100vh;
   display: flex;
@@ -117,7 +117,7 @@
   margin-top: -0.25rem;
 }
 
-/* A refresher looks different from a lesson at a glance (feedback #3). */
+/* A refresher looks different from a lesson at a glance (TECH_SPEC D34). */
 .card.lesson.refresher {
   border-color: var(--refresh);
   border-top: 4px solid var(--refresh);
@@ -133,7 +133,7 @@
   margin: 0.15rem 0 0;
 }
 
-/* Revisiting a learned concept (ToDo: revisits). */
+/* Revisiting a learned concept (TECH_SPEC D34). */
 .earlier-sessions {
   margin-top: 0.75rem;
 }
@@ -212,7 +212,7 @@
   border: 2px solid var(--warn);
 }
 
-/* --- under the map: up next, path to goal (dev notes #203, #212) --- */
+/* --- under the map: up next, path to goal (TECH_SPEC D25) --- */
 
 .map-info {
   display: flex;

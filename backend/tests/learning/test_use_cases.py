@@ -1,5 +1,4 @@
-"""Use-case tests below the HTTP layer: transactions, locking and background work
-(code review #3, #4, #5, #11)."""
+"""Use-case tests below the HTTP layer: transactions, locking, background work (D31)."""
 
 from contextlib import nullcontext
 from datetime import timedelta

@@ -1,7 +1,7 @@
 import type { Message } from "../api";
 
 /**
- * Order the conversation for display (dev note #218). A check question waits until the
+ * Order the conversation for display (TECH_SPEC D25). A check question waits until the
  * learner answers it: questions they ask meanwhile show before it, so the asking follows on
  * from the tutor's last reply and the question comes back just as they return to answering.
  * When no question is open (a passed lesson waiting for "More questions"), the tutor's last

@@ -1,4 +1,4 @@
-"""What the use cases return: plain values, built inside the service (code review #6).
+"""What the use cases return: plain values, built inside the service (TECH_SPEC D31).
 
 No ORM rows cross this boundary, so the API never depends on the database schema and nothing
 can lazy-load outside a session. Learner-facing wording isn't here either: reasons are codes,
@@ -63,8 +63,8 @@ class CurriculumView(CurriculumSummaryView):
     focus_concept: str | None
     current_concept: str | None
     concepts: list[ConceptView]
-    lessons_to_goal: int | None = None  # nearest idea serving the learner's goal (#212)
-    recommended_to_goal: int | None = None  # all the essentials for their goal (#212)
+    lessons_to_goal: int | None = None  # nearest idea serving the learner's goal (TECH_SPEC D25)
+    recommended_to_goal: int | None = None  # all the essentials for their goal (TECH_SPEC D25)
     needs_scoring: bool = False  # an older map without importance scores (D24)
 
 
@@ -116,7 +116,7 @@ class SessionView:
     is_quick_check: bool  # a single round (review, verify, probe, retrieval)
     can_advance: bool  # "Next lesson"
     can_move_on: bool  # "Move on anyway"
-    up_next: UpNext | None = None  # lessons only: where leaving would lead (#203)
+    up_next: UpNext | None = None  # lessons only: where leaving would lead (TECH_SPEC D25)
 
 
 @dataclass(frozen=True)
@@ -131,7 +131,7 @@ class PastSession:
 
 @dataclass(frozen=True)
 class RevisitView:
-    """A concept the learner has learned, as they left it (ToDo: revisits).
+    """A concept the learner has learned, as they left it (TECH_SPEC D34).
 
     `lesson` is the latest lesson that taught it, which still takes questions; None when it
     was never taught here (passed by a check), and the learner gets a practice check instead.

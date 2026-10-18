@@ -1,6 +1,6 @@
 // Typed client for the backend API. The types are generated from the backend's OpenAPI
 // schema (`npm run gen:api` → src/generated/api.ts), so they can't drift from
-// backend/app/api/schemas.py (code review #7). Only names and a few narrowings live here.
+// backend/app/api/schemas.py (TECH_SPEC D31). Only names and a few narrowings live here.
 
 import type { components } from "./generated/api";
 

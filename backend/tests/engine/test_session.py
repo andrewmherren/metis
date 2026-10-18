@@ -1,4 +1,4 @@
-"""Session rules (TECH_SPEC D21; code review #1)."""
+"""Session rules (TECH_SPEC D21, D31)."""
 
 import pytest
 

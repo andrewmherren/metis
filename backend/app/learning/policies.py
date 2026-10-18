@@ -1,4 +1,4 @@
-"""Every swappable rule the use cases need, built from settings in one place (code review #9)."""
+"""Every swappable rule the use cases need, built from settings in one place (TECH_SPEC D31)."""
 
 from dataclasses import dataclass, field
 

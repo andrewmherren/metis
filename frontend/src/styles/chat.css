@@ -112,7 +112,7 @@
   margin-top: 0.6rem;
 }
 
-/* Passed at 100%: more questions, or on to the next lesson (feedback #3). */
+/* Passed at 100%: more questions, or on to the next lesson (TECH_SPEC D34). */
 .next-choice {
   align-self: stretch;
   padding: 0.75rem 1rem;
@@ -166,7 +166,7 @@ button.advance:disabled {
   margin-top: 0;
 }
 
-/* --- a check question set aside while the learner asks (dev note #218) --- */
+/* --- a check question set aside while the learner asks (TECH_SPEC D25) --- */
 
 .waiting-question {
   position: sticky;

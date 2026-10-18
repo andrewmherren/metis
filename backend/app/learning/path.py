@@ -233,7 +233,7 @@ class Path(UseCase):
 
     def _prepare(self, ctx: MapContext, step: NextStep, why: WhyCode) -> _Prepared:
         """Have the tutor write the session. Reads first, then calls the model with no
-        transaction open (code review #3)."""
+        transaction open (TECH_SPEC D31)."""
         graph, learner, key = ctx.graph, ctx.learner, step.concept_id
         cleared, level = learner.cleared(), Complexity(ctx.curriculum.complexity)
         if is_quick_check(step.reason):

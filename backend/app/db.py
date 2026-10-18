@@ -1,4 +1,4 @@
-"""Database engine and sessions, created on first use rather than at import (code review #10),
+"""Database engine and sessions, created on first use rather than at import (TECH_SPEC D31),
 so importing the app (tests, tools, the OpenAPI export) never connects to anything."""
 
 from collections.abc import Iterator

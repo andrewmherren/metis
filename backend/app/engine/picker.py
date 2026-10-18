@@ -137,7 +137,7 @@ def peek_after(
 
     Leaving (advancing, or moving on) clears the concept, finishes a lesson and ends any
     focus on it, so the preview is the pick from that state. A preview for "up next"
-    hints (dev note #203); the real pick still happens when the learner leaves.
+    hints (TECH_SPEC D25); the real pick still happens when the learner leaves.
     """
     state = state or PickerState()
     after = copy.deepcopy(learner)

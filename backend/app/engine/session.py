@@ -1,4 +1,4 @@
-"""Session rules: how a learning session runs (TECH_SPEC D21, code review #1).
+"""Session rules: how a learning session runs (TECH_SPEC D21, D31).
 
 A session is one sitting on one concept, of a kind given by its `Reason`:
 - Lessons (new, continue) teach, then run check rounds for as long as the learner stays. Each
@@ -85,7 +85,7 @@ class SessionPolicy:
         """Whether a lesson goes straight on to a fresh question after a graded round.
 
         Until the tutor is confident it does. Once the concept is passed the learner chooses
-        between more questions and the next lesson (feedback #3), rather than being handed
+        between more questions and the next lesson (TECH_SPEC D34), rather than being handed
         another question they didn't ask for. Quick checks are one round: never.
         """
         return not is_quick_check(reason) and standing is not Standing.PASSED

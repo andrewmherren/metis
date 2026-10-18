@@ -8,7 +8,7 @@ import "../styles/chat.css";
 interface LessonControls {
   onAdvance: () => void;
   onMoveOn: () => void;
-  nextHint?: string; // where Next leads, e.g. "Emergency fund" (dev note #203)
+  nextHint?: string; // where Next leads, e.g. "Emergency fund" (TECH_SPEC D25)
   onPointAtNext?: (pointing: boolean) => void; // show on the map where Next leads
 }
 
@@ -17,7 +17,7 @@ interface Props {
   intro?: ReactNode; // lesson text shown above the messages, scrolling with them
   // Lessons get the Answer/Ask switch and the progress controls; quick checks are answer-only.
   controls?: LessonControls;
-  // A finished lesson the learner came back to: questions only, no check (ToDo: revisits).
+  // A finished lesson the learner came back to: questions only, no check (TECH_SPEC D34).
   askOnly?: boolean;
   onReply: (result: ReplyResult) => void;
 }
@@ -30,7 +30,7 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
 export default function LessonChat({ lesson, intro, controls, askOnly, onReply }: Props) {
   const [chosenMode, setMode] = useState<ChatMode>(askOnly ? "ask" : "answer");
-  // Passed at 100%: no question is waiting until the learner asks for more (feedback #3).
+  // Passed at 100%: no question is waiting until the learner asks for more (TECH_SPEC D34).
   const choosing = !!controls && !lesson.finished && !lesson.question_open;
   const mode: ChatMode = askOnly || choosing ? "ask" : chosenMode;
   const [sending, setSending] = useState<Message | null>(null); // shown until the reply lands

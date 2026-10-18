@@ -1,4 +1,4 @@
-"""Background work: drawing a new map, scoring older maps (code review #5), and revising
+"""Background work: drawing a new map, scoring older maps (TECH_SPEC D31), and revising
 placement after a lesson (continuous placement, TECH_SPEC D24).
 
 All run outside the request (FastAPI background tasks until Stage 2's job queue, D18) with

@@ -15,7 +15,7 @@ interface Props {
 }
 
 /**
- * The learning gauge (dev note #253, TECH_SPEC D26): how close the learner is to diminishing
+ * The learning gauge (TECH_SPEC D26): how close the learner is to diminishing
  * returns, across all their maps. Green, then yellow from 75%, red at 100%. Advisory only.
  */
 export default function LoadGauge({ refreshKey }: Props) {

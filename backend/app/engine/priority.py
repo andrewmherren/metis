@@ -1,4 +1,4 @@
-"""Personal priority and path suggestions (TECH_SPEC D24, dev notes #66 and #68).
+"""Personal priority and path suggestions (TECH_SPEC D24).
 
 Each concept has map-level scores (importance: core vs elective; goal relevance: how directly
 it serves the learner's topic) and a per-learner adjustment (from assessments). A
@@ -106,7 +106,7 @@ def lessons_to_goal(graph: ConceptGraph, learner: LearnerModel) -> int | None:
 def recommended_lessons_to_goal(
     graph: ConceptGraph, learner: LearnerModel, scores: dict[str, float]
 ) -> int | None:
-    """Lessons to cover the essentials for the learner's goal (dev note #212).
+    """Lessons to cover the essentials for the learner's goal (TECH_SPEC D25).
 
     The essentials are every goal-relevant concept that's at least "useful" for the subject
     and isn't an elective for this learner (personal priority, so an assessment that found

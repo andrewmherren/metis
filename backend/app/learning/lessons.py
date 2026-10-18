@@ -2,8 +2,8 @@
 
 Each reply reads what it needs, closes the transaction, lets the tutor grade or answer, then
 writes in a short transaction that locks the lesson and checks its version, so a double-click
-or a retry can't lose a message (code review #3, #4). The rules (follow-up limits, practice,
-when a session ends) come from the engine's SessionPolicy (code review #1).
+or a retry can't lose a message (TECH_SPEC D31). The rules (follow-up limits, practice,
+when a session ends) come from the engine's SessionPolicy (TECH_SPEC D31).
 """
 
 import copy
@@ -237,7 +237,7 @@ class Lessons(UseCase):
     def _ask(self, read: _Read, question: str) -> ReplyResult:
         graph, key, learner = read.ctx.graph, read.key, read.ctx.learner
         # The whole lesson conversation: the learner's check answers show what they already
-        # understand, which the answer should build on (dev note #94).
+        # understand, which the answer should build on.
         history = [Turn(m.role, m.text, m.mode) for m in read.messages]
         cleared, existing = learner.cleared(), read.sources
         self._end_read()

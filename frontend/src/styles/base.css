@@ -12,7 +12,7 @@
   --accent-soft: #e4f1ec;
   --warn: #9a5b00;
   --warn-soft: #fbf0dc;
-  --refresh: #6b4fbb; /* refreshers: questions on what's already learned (feedback #3) */
+  --refresh: #6b4fbb; /* refreshers: questions on what's already learned (TECH_SPEC D34) */
   --refresh-soft: #f1ecfb;
   --error: #b42318;
   --locked: #a3a8ae;
@@ -293,7 +293,7 @@ button.link {
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  background: var(--surface); /* stands out from the lesson bar (dev note #199) */
+  background: var(--surface); /* stands out from the lesson bar */
 }
 
 .mode-switch button {

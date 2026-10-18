@@ -1,4 +1,4 @@
-"""Learner-facing wording for the codes the engine and use cases return (code review #10).
+"""Learner-facing wording for the codes the engine and use cases return (TECH_SPEC D31).
 
 All the sentences live here, at the edge, so another UI (or language) can phrase them its own
 way from the same codes. The API sends both: the code to act on, the text to show.
