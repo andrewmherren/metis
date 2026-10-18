@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Deploys the app to AWS (docs/DEPLOY.md, TECH_SPEC D41). From the repo root, in Git Bash:
+# Deploys the app to AWS (docs/DEPLOY.md, TECH_SPEC D41, D43). The Deploy workflow
+# (.github/workflows/deploy.yml) runs it; it also runs from your machine, in Git Bash:
 #
-#   deploy/deploy.sh          everything: build and push images, apply Terraform, upload the site
-#   deploy/deploy.sh images   build and push the images, and record their tag
-#   deploy/deploy.sh infra    terraform plan, ask, apply; wait for the services to settle
-#   deploy/deploy.sh site     build the web app and upload it
+#   deploy/deploy.sh prepare  first time only: the DNS zone and image registries; prints the
+#                             name servers to delegate to
+#   deploy/deploy.sh plan     show what Terraform would change; changes nothing
+#   deploy/deploy.sh deploy   build and push images, apply Terraform, upload the site
+#   deploy/deploy.sh site     only build and upload the web app
 #
-# Everything runs in Docker (the `aws` and `terraform` services in docker-compose.yml) with
-# your AWS profile. Images are tagged with the commit they're built from, so a deploy needs
-# a clean working tree.
+# On your machine the tools run in Docker (the `aws` and `terraform` compose services, with
+# your AWS profile) and it asks before applying. In GitHub Actions (CI=true) they're the
+# runner's own, and starting the workflow is the approval.
+#
+# Terraform's inputs (domain, app_name, admin_email, ...) come from TF_VAR_* in the
+# workflow, or terraform/app/terraform.tfvars on your machine.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1 # Git Bash: leave /paths in docker arguments alone
@@ -16,12 +21,24 @@ export MSYS_NO_PATHCONV=1 # Git Bash: leave /paths in docker arguments alone
 NAME=${NAME:-teacher}
 REGION=${AWS_REGION:-us-east-1}
 PLAN=deploy.tfplan
+IN_CI=${CI:-}
 
-aws() { docker compose run --rm -T aws --region "$REGION" "$@"; }
-tf() { docker compose run --rm -T terraform "$@"; }
+if [[ -n $IN_CI ]]; then
+  aws() { command aws --region "$REGION" "$@"; }
+  tf() { terraform -chdir=terraform/app "$@"; }
+else
+  aws() { docker compose run --rm -T aws --region "$REGION" "$@" | tr -d '\r'; }
+  tf() { docker compose run --rm -T terraform "$@" | tr -d '\r'; }
+fi
 say() { printf '\n== %s\n' "$*"; }
 
-tag() {
+confirm() {
+  [[ -n $IN_CI ]] && return 0
+  read -r -p "$1 [y/N] " answer
+  [[ $answer =~ ^[Yy] ]]
+}
+
+commit_tag() {
   if ! git diff --quiet || ! git diff --cached --quiet; then
     echo "Commit first: a deploy is tagged with the commit it was built from." >&2
     exit 1
@@ -29,18 +46,48 @@ tag() {
   git rev-parse --short=12 HEAD
 }
 
+account() { aws sts get-caller-identity --query Account --output text; }
+
+# The state bucket is named after the account (terraform/bootstrap), so nothing about the
+# backend needs configuring.
+init() {
+  say "Terraform init"
+  tf init -input=false -reconfigure \
+    -backend-config="bucket=$NAME-tfstate-$(account)" -backend-config="region=$REGION" >/dev/null
+}
+
+prepare() {
+  init
+  say "The DNS zone and image registries"
+  tf apply -input=false -auto-approve \
+    -target=aws_route53_zone.site -target=aws_ecr_repository.image
+  say "Delegate the domain: an NS record in the parent zone with these name servers"
+  tf output name_servers
+}
+
+plan() {
+  init
+  tf plan -input=false
+}
+
+# Each commit is built once: ECR tags are immutable, so a re-run reuses the images.
 images() {
-  local tag account registry
-  tag=$(tag)
-  account=$(aws sts get-caller-identity --query Account --output text | tr -d '\r')
-  registry="$account.dkr.ecr.$REGION.amazonaws.com"
-  say "Building and pushing $tag (arm64) to $registry"
-  aws ecr get-login-password | tr -d '\r' |
-    docker login --username AWS --password-stdin "$registry" >/dev/null
-  docker buildx build --platform linux/arm64 -f backend/Dockerfile.prod \
-    -t "$registry/$NAME/api:$tag" --push backend
-  docker buildx build --platform linux/arm64 \
-    -t "$registry/$NAME/proxy:$tag" --push deploy/proxy
+  local tag registry
+  tag=$(commit_tag)
+  registry="$(account).dkr.ecr.$REGION.amazonaws.com"
+  aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
+  for image in api proxy; do
+    if aws ecr describe-images --repository-name "$NAME/$image" \
+      --image-ids imageTag="$tag" >/dev/null 2>&1; then
+      say "$image:$tag is already built"
+      continue
+    fi
+    say "Building $image:$tag (arm64)"
+    local context=backend file=backend/Dockerfile.prod
+    [[ $image == proxy ]] && context=deploy/proxy file=deploy/proxy/Dockerfile
+    docker buildx build --platform linux/arm64 -f "$file" \
+      -t "$registry/$NAME/$image:$tag" --push "$context"
+  done
   aws ssm put-parameter --name "/$NAME/deploy/image_tag" --type String \
     --value "$tag" --overwrite >/dev/null
 }
@@ -48,29 +95,29 @@ images() {
 infra() {
   say "Planning"
   tf plan -input=false -out="$PLAN"
-  read -r -p "Apply this plan? [y/N] " answer
-  if [[ ! $answer =~ ^[Yy] ]]; then
-    tf_rm_plan
+  if ! confirm "Apply this plan?"; then
+    rm -f "terraform/app/$PLAN"
     echo "Nothing applied."
     exit 1
   fi
   tf apply -input=false "$PLAN"
-  tf_rm_plan
+  rm -f "terraform/app/$PLAN"
   say "Waiting for the services to settle"
-  aws ecs wait services-stable --cluster "$(tf output -raw cluster | tr -d '\r')" \
-    --services db api proxy
+  aws ecs wait services-stable --cluster "$(tf output -raw cluster)" --services db api proxy
 }
-
-tf_rm_plan() { rm -f "terraform/app/$PLAN"; }
 
 site() {
   local app_name bucket distribution
-  app_name=$(tf output -raw app_name | tr -d '\r')
-  bucket=$(tf output -raw site_bucket | tr -d '\r')
-  distribution=$(tf output -raw distribution_id | tr -d '\r')
+  app_name=$(tf output -raw app_name)
+  bucket=$(tf output -raw site_bucket)
+  distribution=$(tf output -raw distribution_id)
   say "Building the web app"
-  docker compose run --rm -T --no-deps -e VITE_APP_NAME="$app_name" frontend \
-    sh -c "rm -rf dist && npm run build"
+  if [[ -n $IN_CI ]]; then
+    (cd frontend && rm -rf dist && npm ci --no-audit --no-fund && VITE_APP_NAME="$app_name" npm run build)
+  else
+    docker compose run --rm -T --no-deps -e VITE_APP_NAME="$app_name" frontend \
+      sh -c "rm -rf dist && npm run build"
+  fi
   say "Uploading to $bucket"
   # Hashed file names never change: cache them for a year. Old ones stay, so a page loaded
   # just before the deploy still finds its files. index.html is always revalidated.
@@ -81,13 +128,22 @@ site() {
     --paths "/index.html" "/" >/dev/null
 }
 
-case "${1:-all}" in
-  images) images ;;
-  infra) infra ;;
-  site) site ;;
-  all) images && infra && site && say "Deployed: $(tf output -raw site_url | tr -d '\r')" ;;
+case "${1:-}" in
+  prepare) prepare ;;
+  plan) plan ;;
+  deploy)
+    init
+    images
+    infra
+    site
+    say "Deployed: $(tf output -raw site_url)"
+    ;;
+  site)
+    init
+    site
+    ;;
   *)
-    echo "Usage: deploy/deploy.sh [all|images|infra|site]" >&2
+    echo "Usage: deploy/deploy.sh prepare|plan|deploy|site" >&2
     exit 2
     ;;
 esac

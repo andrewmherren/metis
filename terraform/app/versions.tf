@@ -11,8 +11,8 @@ terraform {
     }
   }
 
-  # State lives in the bootstrap bucket; `bucket` comes from backend.hcl (see
-  # backend.hcl.example), so the account id isn't written into the code.
+  # State lives in the bootstrap bucket, named after the account: deploy/deploy.sh passes
+  # `bucket` to init, so the account id isn't written into the code.
   backend "s3" {
     key          = "app/terraform.tfstate"
     encrypt      = true

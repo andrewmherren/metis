@@ -45,68 +45,68 @@ The model's spend is separate. The app caps it per learner and per day (dashboar
 
 ## First deployment
 
-Everything runs in Docker (the `aws` and `terraform` services in `docker-compose.yml`), from the repo root in Git Bash. Expect about an hour, most of it waiting for DNS and certificates.
+Deploys run from GitHub Actions: the **Deploy** workflow, started by hand on `main` (D43). Only the one-time bootstrap runs from your machine. Expect about an hour, most of it waiting for DNS and certificates.
 
-**1. An AWS profile for the new account.**
+**1. Bootstrap the new account, from your machine (once).** This creates Terraform's state bucket and the role GitHub deploys with.
 - Set `AWS_PROFILE=teacher` (or your profile's name) in `.env`.
 - With IAM Identity Center (SSO): `docker compose run --rm aws configure sso`, then `docker compose run --rm aws sso login --use-device-code`.
 - Check it: `docker compose run --rm aws sts get-caller-identity`.
-
-**2. The Terraform state bucket** (once per account):
-```bash
-docker compose run --rm -w /work/terraform/bootstrap terraform init
-docker compose run --rm -w /work/terraform/bootstrap terraform apply
-```
-
-**3. Configure the app stack.**
-- Copy `terraform/app/backend.hcl.example` to `backend.hcl` and set the bucket name step 2 printed.
-- Copy `terraform/app/terraform.tfvars.example` to `terraform.tfvars` and fill it in.
-- Then initialize:
+- Then:
   ```bash
-  docker compose run --rm terraform init -backend-config=backend.hcl
+  docker compose run --rm -w /work/terraform/bootstrap terraform init
+  docker compose run --rm -w /work/terraform/bootstrap terraform apply
   ```
+- The role trusts only `andrewmherren/teacher` on `main` (`github_repository` in `terraform/bootstrap/main.tf`).
 
-**4. The hosted zone and image registries first**, so you can delegate DNS and push images:
-```bash
-docker compose run --rm terraform apply -target=aws_route53_zone.site -target=aws_ecr_repository.image
-docker compose run --rm terraform output name_servers
-```
+**2. Repository settings** (GitHub > Settings > Secrets and variables > Actions):
 
-**5. Delegate the subdomain (manual: in the parent account).**
-- In the parent domain's hosted zone, add an **NS** record named after your subdomain (e.g. `tutor`) with the four name servers from step 4.
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `AWS_ACCOUNT_ID` | the new account's 12-digit id |
+| Secret | `ADMIN_EMAIL` | the first admin: you |
+| Secret | `ALERT_EMAIL` | optional: budget alerts and Let's Encrypt (default: `ADMIN_EMAIL`) |
+| Variable | `APP_NAME` | the product's name |
+| Variable | `DOMAIN` | the site's address, e.g. `tutor.example.com` |
+| Variable | `AWS_REGION` | optional (default `us-east-1`) |
+
+The emails are secrets because the workflow's logs are public if the repository is; Terraform also keeps them out of plans.
+
+**3. Run Deploy with `prepare`** (Actions > Deploy > Run workflow). It creates the DNS zone and image registries, and its log ends with four name servers.
+
+**4. Delegate the subdomain (manual: in the parent account).**
+- In the parent domain's hosted zone, add an **NS** record named after your subdomain (e.g. `tutor`) with the four name servers from step 3.
 - If the parent domain has **CAA** records, they must allow both `amazon.com` (the site's certificate) and `letsencrypt.org` (the server's).
 
-**6. Deploy.** Commit first: images are tagged with the commit.
-```bash
-deploy/deploy.sh
-```
-- It builds and pushes the images (arm64), then shows a Terraform plan and asks before applying it.
-- The first apply takes 20-40 minutes: it waits for the certificate (which needs step 5), CloudFront and the server.
-- Then it uploads the web app. The site may answer with errors for a few minutes while the server gets its certificate.
+**5. Run Deploy with `deploy`.**
+- It builds and pushes the images (arm64, tagged with the commit), applies Terraform, then uploads the web app.
+- The first run takes 30-60 minutes: it waits for the certificate (which needs step 4), CloudFront and the server.
+- The site may answer with errors for a few minutes afterwards, while the server gets its own certificate.
 
-**7. SES production access (manual, once).**
+**6. SES production access (manual, once).**
 - New accounts can only email verified addresses (the "sandbox").
 - In the SES console, go to Account dashboard > Request production access. Describe it as "transactional: invites and email verification for a small invite-only app."
 - Approval usually takes a day. Until then, invites only reach addresses you verify in SES.
 
-**8. Become the admin and add the model key.**
-- Open the site and sign up with `admin_email`. Cognito emails a code; confirm it.
+**7. Become the admin and set the app up.**
+- Open the site and sign up with `ADMIN_EMAIL`. Cognito emails a code; confirm it.
 - Reload the page: **Admin dashboard** is in the account menu.
 - **Model keys:** paste your Anthropic (or OpenAI) API key.
-- **Settings > Models:** the provider and models (OpenAI needs a smart model named).
+- **Settings:** the provider, models, limits, teaching and retention. Everything the app does while it runs is set here, not in deployment settings.
 - **Invites:** add your friends. The app starts invite only.
 
-**9. Spend limits.**
+**8. Spend limits.**
 - Set a monthly spend limit and an email alert in the model provider's console.
-- AWS Budgets is already set to email `alert_email` at 80% of `monthly_budget_usd` (default $25).
+- AWS Budgets is already set to email `ALERT_EMAIL` at 80% of `monthly_budget_usd` (default $25).
 
 ## Routine work
 
-- **Deploy a change:** commit, then `deploy/deploy.sh`.
-  - Only the web app changed: `deploy/deploy.sh site`. Only infrastructure: `deploy/deploy.sh infra`.
+- **Deploy a change:** push to `main`, then run Deploy.
+  - `plan` shows what Terraform would change and changes nothing. `deploy` does it all; `site` uploads only the web app.
+  - A rerun for the same commit reuses its images.
   - Each service stops its old task before starting the new one, so the API is down for a few seconds per deploy.
   - Migrations run when the API starts (`app/migrate.py`, under a lock).
   - A build that won't start rolls back to the last one that did.
+- **From your machine instead:** `deploy/deploy.sh plan|deploy|site`, with the same inputs in `terraform/app/terraform.tfvars` (see the example). It asks before applying. Both use the same state, and Terraform's lock keeps them from running at once.
 - **Logs:** CloudWatch log groups `/teacher/api`, `/teacher/db` and `/teacher/proxy`, kept 30 days. From the CLI:
   ```bash
   docker compose run --rm aws logs tail /teacher/api --since 1h --follow

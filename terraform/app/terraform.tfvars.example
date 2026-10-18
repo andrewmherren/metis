@@ -1,8 +1,9 @@
-# Copy to terraform.tfvars (gitignored) and fill in.
+# Only for running Terraform from your machine: the Deploy workflow takes these from the
+# repository's variables and secrets (docs/DEPLOY.md). Copy to terraform.tfvars (gitignored).
 domain      = "tutor.example.com" # a subdomain of a domain you own
 app_name    = "Your app's name"
 admin_email = "you@example.com"   # sign up with this email to become the admin
-alert_email = "you@example.com"   # budget alerts; also Let's Encrypt's contact
+# alert_email = ""                 # budget alerts and Let's Encrypt; empty: admin_email
 
 # Optional (defaults shown)
 # region             = "us-east-1"

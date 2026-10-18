@@ -1,4 +1,6 @@
-# Set these in terraform.tfvars (gitignored; see terraform.tfvars.example).
+# The Deploy workflow sets these from the repository's variables and secrets (TECH_SPEC D43,
+# docs/DEPLOY.md). For a run from your machine, put them in terraform.tfvars (gitignored).
+# Everything the app does once it's running is set in its admin dashboard, not here.
 
 variable "domain" {
   description = "The site's address, e.g. tutor.example.com. A hosted zone for it is created here; delegate it from the parent domain (docs/DEPLOY.md)."
@@ -13,11 +15,14 @@ variable "app_name" {
 variable "admin_email" {
   description = "The first admin (ADMIN_EMAIL): this account becomes an admin once Cognito has verified its email."
   type        = string
+  sensitive   = true # kept out of plans: the workflow's logs may be public
 }
 
 variable "alert_email" {
-  description = "Where budget alerts go."
+  description = "Where budget alerts go, and Let's Encrypt's contact. Empty: admin_email."
   type        = string
+  default     = ""
+  sensitive   = true
 }
 
 variable "name" {

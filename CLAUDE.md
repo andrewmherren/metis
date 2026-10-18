@@ -21,7 +21,7 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 - **Frontend:** React (proposed: TypeScript + Vite)
 - **DB:** Postgres (proposed, from Stage 1)
 - **LLM:** all model calls go through the internal provider interface; Claude is the default. Never call an SDK directly from feature code.
-- **Hosting:** AWS via Terraform in `terraform/` (ECS on one server behind CloudFront, TECH_SPEC D41); deploys with `deploy/deploy.sh`. How to run it: [docs/DEPLOY.md](docs/DEPLOY.md). Keep it current when the infrastructure changes.
+- **Hosting:** AWS via Terraform in `terraform/` (ECS on one server behind CloudFront, TECH_SPEC D41); deploys with the manual **Deploy** GitHub workflow, which runs `deploy/deploy.sh` (D43). How to run it: [docs/DEPLOY.md](docs/DEPLOY.md). Keep it current when the infrastructure changes.
 
 ## Shared style guides (required)
 

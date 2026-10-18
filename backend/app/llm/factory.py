@@ -30,7 +30,7 @@ def build_llm(settings: Settings) -> StructuredLLM:
             key = _require(settings.openai_api_key, "OPENAI_API_KEY")
             return OpenAICompatibleLLM(
                 api_key=key,
-                base_url=settings.openai_base_url,
+                base_url=settings.openai_base_url or None,  # empty: OpenAI itself
                 send_reasoning_effort=settings.openai_reasoning_effort,
                 timeout=settings.llm_timeout_seconds,
                 max_retries=settings.llm_max_retries,

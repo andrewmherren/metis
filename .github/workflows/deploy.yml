@@ -1,0 +1,90 @@
+# Deploys main to AWS, when started by hand (Actions > Deploy > Run workflow). TECH_SPEC D43,
+# docs/DEPLOY.md. The work is deploy/deploy.sh, the same script you can run locally.
+#
+# Repository settings (Settings > Secrets and variables > Actions):
+#   secrets:   AWS_ACCOUNT_ID, ADMIN_EMAIL, ALERT_EMAIL (optional; default ADMIN_EMAIL)
+#   variables: APP_NAME, DOMAIN, AWS_REGION (optional; default us-east-1)
+# AWS access is GitHub's OIDC token exchanged for the teacher-deploy role
+# (terraform/bootstrap): no AWS keys are stored here, and only main may take the role.
+
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan: show changes only · deploy: build, apply, upload · site: web app only · prepare: first time, DNS zone and registries"
+        type: choice
+        options: [plan, deploy, site, prepare]
+        default: plan
+
+permissions:
+  contents: read
+  id-token: write # for the OIDC token AWS trusts
+
+# One deploy at a time; a second waits rather than cancelling one mid-apply.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ inputs.action }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90 # a first deploy waits on the certificate and CloudFront
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_VAR_app_name: ${{ vars.APP_NAME }}
+      TF_VAR_domain: ${{ vars.DOMAIN }}
+      TF_VAR_admin_email: ${{ secrets.ADMIN_EMAIL }}
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+    steps:
+      - name: Check the repository's settings
+        env:
+          ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$ACCOUNT" ] || missing="$missing secret:AWS_ACCOUNT_ID"
+          [ -n "$TF_VAR_admin_email" ] || missing="$missing secret:ADMIN_EMAIL"
+          [ -n "$TF_VAR_app_name" ] || missing="$missing variable:APP_NAME"
+          [ -n "$TF_VAR_domain" ] || missing="$missing variable:DOMAIN"
+          if [ -n "$missing" ]; then
+            echo "::error::Set these in Settings > Secrets and variables > Actions:$missing"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/teacher-deploy
+          role-session-name: deploy-${{ github.run_id }}
+          role-duration-seconds: 7200
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false # plain output, so the script can read `terraform output`
+
+      # The server is arm64 (t4g): build its images under emulation.
+      - if: inputs.action == 'deploy'
+        uses: docker/setup-qemu-action@v3
+      - if: inputs.action == 'deploy'
+        uses: docker/setup-buildx-action@v3
+
+      - if: inputs.action == 'deploy' || inputs.action == 'site'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: deploy/deploy.sh ${{ inputs.action }}
+        env:
+          ACTION: ${{ inputs.action }}
+        run: deploy/deploy.sh "$ACTION"

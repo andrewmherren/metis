@@ -181,7 +181,7 @@ resource "aws_ecs_task_definition" "proxy" {
     memory            = 192
     environment = [
       { name = "ORIGIN_DOMAIN", value = local.origin_domain },
-      { name = "ACME_EMAIL", value = var.alert_email },
+      { name = "ACME_EMAIL", value = local.alert_email },
     ]
     secrets          = [{ name = "ORIGIN_SECRET", valueFrom = aws_ssm_parameter.secret["origin_secret"].arn }]
     mountPoints      = [{ sourceVolume = "certificates", containerPath = "/data" }]

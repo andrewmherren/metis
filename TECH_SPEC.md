@@ -455,7 +455,7 @@ For Drew and a few friends, with cost the main concern and a path to more when n
 - **Email:**
   - SES over SMTP, so the same code path as Mailpit, with DKIM and DMARC records.
   - The SMTP login is an IAM user that may only send as the domain. Sending through the SES API with a task role would avoid that stored key, but needs AWS's SDK in the app: later, if ever.
-- **Deploys** (`deploy/deploy.sh`, from Drew's machine in Docker):
+- **Deploys** (`deploy/deploy.sh`, from Drew's machine in Docker; *since D43, from GitHub Actions*):
   1. Build arm64 images tagged with the commit (ECR tags are immutable).
   2. Record the tag in SSM, so a plain `terraform apply` keeps what was deployed.
   3. Show the Terraform plan and ask before applying it.
@@ -482,6 +482,23 @@ Drew's request: the deployed app should work once he enters an Anthropic or Open
   - SSM written by the app (it would need permission to write its own configuration).
   - Secrets Manager (cost).
   - Keeping keys in `.env` only (a redeploy for every change).
+
+### D43. Deploys from GitHub Actions; settings live in the app: **Decided** (2026-10-18)
+Drew's request, once the code was on GitHub: deploy `main` from a workflow started by hand. Infrastructure inputs come from GitHub, and everything else is an admin setting.
+- **The workflow** (`.github/workflows/deploy.yml`):
+  - Started from the Actions tab, with one choice: `plan` (show changes), `deploy`, `site` (web app only) or `prepare` (the first-time DNS zone and registries).
+  - It runs `deploy/deploy.sh`, the same script that runs locally. Starting the run is the approval, and `plan` previews any change.
+  - Only `main` may run it, and one run at a time.
+- **AWS access is OIDC:** GitHub's token is exchanged for the `teacher-deploy` role, created by `terraform/bootstrap`. No AWS keys are stored in GitHub.
+  - The role trusts only this repository's `main` branch.
+  - It has AdministratorAccess, because Terraform creates IAM roles and users of its own. What limits it is who can assume it.
+- **Inputs:** `APP_NAME`, `DOMAIN` and `AWS_REGION` are repository variables; `AWS_ACCOUNT_ID`, `ADMIN_EMAIL` and `ALERT_EMAIL` are secrets.
+  - The workflow's logs are public if the repository is, so secrets are masked in them. The email variables are also `sensitive` in Terraform, so plans don't print them.
+  - The state bucket's name is derived from the account id, so the backend needs no configuration file (`backend.hcl` is gone).
+- **No env files for production:** Terraform's environment for the API holds only infrastructure facts (addresses, the issuer, SMTP, generated secrets) and two starting values: invite only, and the provider.
+  - Everything an operator tunes is an admin setting (D38). That now includes the model connection: the OpenAI-compatible host, reasoning effort, timeouts and retries.
+- **Kept:** running `deploy/deploy.sh` from Drew's machine (with `terraform.tfvars`), for when GitHub isn't the right tool. The same state and lock serve both.
+- **Not done:** pinning actions to commit SHAs (Dependabot can keep them current, Deployment/07) and a required-reviewer environment (needs a paid plan for private repositories). *Changes how D41 deploys.*
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
