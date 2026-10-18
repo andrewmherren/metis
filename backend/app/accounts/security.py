@@ -1,0 +1,38 @@
+"""The security log (TECH_SPEC D27): who did what to which account, for audits.
+
+Kept apart from the audit trail, which each learner can switch off: security events are
+always recorded. They never hold tokens, passwords or other secrets.
+"""
+
+import uuid
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import SecurityEventRow
+
+
+class SecurityKind(StrEnum):
+    ACCOUNT_CREATED = "account_created"
+    SIGNED_IN = "signed_in"
+    TOKEN_REJECTED = "token_rejected"
+    ANONYMOUS_MERGED = "anonymous_merged"  # an anonymous learner's maps moved to an account
+    MAPS_CLAIMED = "maps_claimed"  # maps from before accounts, claimed by the first account
+    LIMIT_REACHED = "limit_reached"
+    SETTINGS_CHANGED = "settings_changed"  # e.g. what the audit trail may record
+    MAP_DELETED = "map_deleted"
+
+
+def record_security(
+    session: Session,
+    kind: SecurityKind,
+    learner_id: uuid.UUID | None,
+    at: datetime,
+    **details: Any,
+) -> None:
+    """Add a security event to the session; it's saved with the caller's commit."""
+    session.add(
+        SecurityEventRow(occurred_at=at, kind=kind.value, learner_id=learner_id, details=details)
+    )

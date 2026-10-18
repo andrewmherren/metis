@@ -7,11 +7,14 @@ from fastapi import APIRouter, BackgroundTasks, status
 
 from app.api.deps import (
     AssessmentsDep,
+    CreatingCurriculaDep,
     CurriculaDep,
     GaugeDep,
     Generator,
+    LearnerDep,
     LessonsDep,
     PathDep,
+    PrincipalDep,
     Scorer,
     TangentsDep,
 )
@@ -44,13 +47,14 @@ def list_curricula(curricula: CurriculaDep) -> list[CurriculumSummary]:
 @router.post("/curricula", status_code=status.HTTP_202_ACCEPTED)
 def create_curriculum(
     body: CreateCurriculumRequest,
-    curricula: CurriculaDep,
+    curricula: CreatingCurriculaDep,
+    learner: LearnerDep,
     generator: Generator,
     background: BackgroundTasks,
 ) -> CurriculumSummary:
     """Starts generating the map; poll GET /curricula/{id} to watch it grow."""
     curriculum = curricula.start(body.topic)
-    background.add_task(generator.run, curriculum.id)
+    background.add_task(generator.run, curriculum.id, learner.settings.audit_level)
     return CurriculumSummary.of(curriculum)
 
 
@@ -58,12 +62,13 @@ def create_curriculum(
 def get_curriculum(
     curriculum_id: uuid.UUID,
     curricula: CurriculaDep,
+    principal: PrincipalDep,
     scorer: Scorer,
     background: BackgroundTasks,
 ) -> CurriculumOut:
     view = curricula.get(curriculum_id)
     if view.needs_scoring:  # maps made before scores existed
-        background.add_task(scorer.run, curriculum_id)
+        background.add_task(scorer.run, curriculum_id, principal.settings.audit_level)
     return CurriculumOut.of_view(view)
 
 

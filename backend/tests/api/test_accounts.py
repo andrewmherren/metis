@@ -1,0 +1,167 @@
+"""Accounts: anonymous learners, limits, privacy, signing in, settings (TECH_SPEC D27).
+
+Tokens here are real RS256 JWTs signed with a key made for the test, verified by the same
+OidcIdentityProvider the app uses (only the key lookup is replaced).
+"""
+
+import time
+import uuid
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from app.accounts import COOKIE, OidcIdentityProvider
+from app.api.deps import get_identity
+from app.main import app
+from app.models import CurriculumRow, SecurityEventRow
+
+from .test_learning_flow import GOOD, create, lesson, reply, start
+
+ISSUER = "http://keycloak.test/realms/teacher"
+CLIENT = "teacher-web"
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def token(subject="user-1", email="learner@example.test", key=KEY, **claims) -> str:
+    now = int(time.time())
+    payload = {
+        "iss": ISSUER,
+        "sub": subject,
+        "azp": CLIENT,
+        "email": email,
+        "iat": now,
+        "exp": now + 300,
+        **claims,
+    }
+    return jwt.encode(payload, key, algorithm="RS256")
+
+
+@pytest.fixture
+def accounts(client):
+    """Accounts switched on, verifying tokens against the test key (Keycloak-style claims)."""
+    provider = OidcIdentityProvider(ISSUER, CLIENT, "azp", keys=KEY.public_key())
+    app.dependency_overrides[get_identity] = lambda: provider
+    return client
+
+
+def security(session, kind):
+    return session.query(SecurityEventRow).filter_by(kind=kind).all()
+
+
+def signed_in(client, subject="user-1"):
+    client.headers["Authorization"] = f"Bearer {token(subject)}"
+    return client
+
+
+# --- anonymous learners ---
+
+
+def test_a_visitor_owns_nothing_until_they_make_a_map(client):
+    assert client.get("/api/curricula").json() == []
+    assert client.get("/api/me").json()["maps"] == 0
+
+    create(client)
+    assert COOKIE in client.cookies  # now an anonymous learner
+    me = client.get("/api/me").json()
+    assert (me["kind"], me["signed_in"], me["maps"], me["max_maps"]) == ("anonymous", False, 1, 2)
+
+
+def test_anonymous_learners_may_make_two_maps(client, session):
+    create(client)
+    create(client)
+    response = client.post("/api/curricula", json={"topic": "a third"})
+    assert response.status_code == 403
+    assert "Create a free account" in response.json()["detail"]
+    assert len(security(session, "limit_reached")) == 1
+
+
+def test_maps_are_private_to_their_learner(client):
+    cid = start(client)
+    current = lesson(client, cid)
+
+    stranger = TestClient(app)  # another browser: no cookie
+    assert stranger.get("/api/curricula").json() == []
+    assert stranger.get(f"/api/curricula/{cid}").status_code == 404
+    assert stranger.post(f"/api/curricula/{cid}/next").status_code == 404
+    assert (
+        stranger.post(f"/api/lessons/{current['id']}/reply", json={"message": GOOD}).status_code
+        == 404
+    )
+    assert stranger.delete(f"/api/curricula/{cid}").status_code == 404
+
+
+# --- signing in ---
+
+
+def test_signing_in_creates_the_account_and_brings_the_anonymous_maps(accounts, session):
+    cid = create(accounts)
+    signed_in(accounts)
+    me = accounts.post("/api/session").json()
+    assert (me["kind"], me["email"], me["maps"], me["max_maps"]) == (
+        "account",
+        "learner@example.test",
+        1,
+        20,
+    )
+    assert COOKIE not in accounts.cookies  # the anonymous learner is part of the account
+    assert accounts.get(f"/api/curricula/{cid}").status_code == 200
+    assert [len(security(session, k)) for k in ("account_created", "anonymous_merged")] == [1, 1]
+
+
+def test_the_first_account_claims_maps_from_before_accounts(accounts, session):
+    legacy = session.get(CurriculumRow, uuid.UUID(create(accounts)))
+    legacy.owner_id = None  # as if made before accounts existed
+    session.commit()
+
+    accounts.cookies.clear()
+    signed_in(accounts).post("/api/session")
+    assert [c["id"] for c in accounts.get("/api/curricula").json()] == [str(legacy.id)]
+    assert len(security(session, "maps_claimed")) == 1
+
+
+def test_bad_tokens_are_refused_and_logged(accounts, session):
+    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    bad = {
+        "forged": token(key=other_key),
+        "expired": token(exp=int(time.time()) - 3600, iat=int(time.time()) - 7200),
+        "another app": token(azp="someone-else"),
+        "another issuer": token(iss="http://evil.test"),
+    }
+    for name, value in bad.items():
+        response = accounts.get("/api/me", headers={"Authorization": f"Bearer {value}"})
+        assert response.status_code == 401, name
+    assert len(security(session, "token_rejected")) == len(bad)
+
+
+def test_cognito_style_tokens_name_the_client_in_client_id():
+    provider = OidcIdentityProvider(ISSUER, CLIENT, "client_id", keys=KEY.public_key())
+    good = token(client_id=CLIENT, token_use="access")
+    assert provider.verify(good).subject == "user-1"
+    with pytest.raises(Exception, match="access token"):
+        provider.verify(token(client_id=CLIENT, token_use="id"))
+
+
+# --- settings ---
+
+
+def test_account_settings_are_saved_and_audit_changes_logged(client, session):
+    create(client)
+    me = client.put("/api/me/settings", json={"theme": "dark", "audit_level": "full"}).json()
+    assert me["settings"] == {"theme": "dark", "audit_level": "full"}
+    assert client.get("/api/me").json()["settings"]["theme"] == "dark"
+    [change] = security(session, "settings_changed")
+    assert change.details["audit_level"] == {"from": "off", "to": "full"}
+
+
+def test_the_audit_trail_records_only_what_the_learner_allows(client, audit_events):
+    cid = start(client)  # a new learner: audit off by default
+    lesson(client, cid)
+    assert audit_events.of_kind("decision") == []
+
+    client.put("/api/me/settings", json={"audit_level": "standard"})
+    current = lesson(client, cid)
+    reply(client, current["id"], GOOD)
+    [result] = audit_events.of_kind("result")
+    assert result.data["round"] != [] and GOOD not in str(result.data["round"])  # no text

@@ -13,6 +13,7 @@ from functools import cached_property
 
 from sqlalchemy.orm import Session
 
+from app.accounts import VISITOR, Principal
 from app.audit.context import set_ids
 from app.engine import ConceptGraph, LearnerModel, LoadReading, PathContext, PickerState, Reason
 from app.learning.mapping import graph_from_rows
@@ -30,14 +31,16 @@ GAUGE_HISTORY = timedelta(days=30)  # enough sessions for the learner's own base
 class Gauge:
     """The learning gauge for this request, read at most once (TECH_SPEC D26)."""
 
-    def __init__(self, repo: Repository, policies: LearningPolicies, clock: Clock) -> None:
-        self._repo, self._policies, self._clock = repo, policies, clock
+    def __init__(
+        self, repo: Repository, policies: LearningPolicies, clock: Clock, owner: uuid.UUID | None
+    ) -> None:
+        self._repo, self._policies, self._clock, self._owner = repo, policies, clock, owner
         self._reading: LoadReading | None = None
 
     def reading(self) -> LoadReading:
         if self._reading is None:
             now = self._clock()
-            events = self._repo.study_events(since=now - GAUGE_HISTORY)
+            events = self._repo.study_events(now - GAUGE_HISTORY, self._owner)
             self._reading = self._policies.gauge.read(events, now)
         return self._reading
 
@@ -86,23 +89,36 @@ class UseCase:
     """Base for the use-case classes: one instance per request."""
 
     def __init__(
-        self, session: Session, tutor: Tutor, clock: Clock, policies: LearningPolicies
+        self,
+        session: Session,
+        tutor: Tutor,
+        clock: Clock,
+        policies: LearningPolicies,
+        principal: Principal = VISITOR,
     ) -> None:
         self._session = session
         self._tutor = tutor
         self._clock = clock
         self._policies = policies
+        self._principal = principal
+        self._owner = principal.learner_id
         self._repo = Repository(session)
-        self._gauge = Gauge(self._repo, policies, clock)
+        self._gauge = Gauge(self._repo, policies, clock, self._owner)
 
     def _map(self, curriculum_id: uuid.UUID, *, active: bool = True) -> MapContext:
         """Load a curriculum for this request and tag the audit trail with it."""
-        repo = self._repo
+        repo, owner = self._repo, self._owner
         curriculum = (
-            repo.active_curriculum(curriculum_id) if active else repo.curriculum(curriculum_id)
+            repo.active_curriculum(curriculum_id, owner)
+            if active
+            else repo.curriculum(curriculum_id, owner)
         )
         set_ids(curriculum_id=curriculum.id)
         return MapContext(repo, curriculum, self._gauge)
+
+    def _sibling[T: "UseCase"](self, cls: type[T]) -> T:
+        """Another use case for the same request and learner."""
+        return cls(self._session, self._tutor, self._clock, self._policies, self._principal)
 
     def _end_read(self) -> None:
         """Close the read transaction before a slow call (nothing is pending to write)."""

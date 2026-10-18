@@ -1,6 +1,7 @@
 """Database tables. Rows are mapped to engine domain objects in app/learning/mapping.py.
 
-Stage 1 is single-user, so learner state hangs off the curriculum. Stage 2 adds a user id.
+Each curriculum belongs to one learner (anonymous or signed in, TECH_SPEC D27); learner
+state hangs off the curriculum.
 Concepts are keyed by a stable `key` within a curriculum so learner state can survive
 curriculum versions (TECH_SPEC D15).
 """
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -38,10 +40,51 @@ def _concept_fk() -> ForeignKeyConstraint:
     )
 
 
+class LearnerRow(Base):
+    """Whoever is learning: an anonymous browser (a cookie) or an account (OIDC subject).
+
+    Passwords and sign-in live in the identity provider, never here (TECH_SPEC D27).
+    """
+
+    __tablename__ = "learners"
+    __table_args__ = (UniqueConstraint("oidc_issuer", "oidc_subject"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(16))  # domain.LearnerKind
+    oidc_issuer: Mapped[str | None] = mapped_column(String(300))
+    oidc_subject: Mapped[str | None] = mapped_column(String(300))
+    email: Mapped[str | None] = mapped_column(String(320))
+    # Anonymous learners: SHA-256 of the random cookie token (the token itself isn't stored).
+    anonymous_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    plan: Mapped[str] = mapped_column(String(32), default="free")  # accounts.Plan
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict)  # domain.LearnerSettings
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # An anonymous learner who later signed in: their maps moved to this account.
+    merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
+
+
+class SecurityEventRow(Base):
+    """Security-relevant events for audits (TECH_SPEC D27): accounts created, sign-ins,
+    rejected tokens, limits reached, data moved or deleted. Never holds tokens or secrets."""
+
+    __tablename__ = "security_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)  # accounts.SecurityKind
+    learner_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    details: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+
 class CurriculumRow(Base):
     __tablename__ = "curricula"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Null only for maps made before accounts existed; the first account claims them.
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), index=True
+    )
     topic: Mapped[str] = mapped_column(String(200))
     version: Mapped[int] = mapped_column(default=1)
     # generating → draft (map ready for review) → active; or generating → failed

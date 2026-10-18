@@ -3,12 +3,13 @@
 import uuid
 from typing import get_args
 
+from app.accounts import SecurityKind, record_security
 from app.audit.context import set_ids
 from app.domain import CurriculumStatus, LinkSource
 from app.engine import BranchMode
 from app.learning.background import fail_stale_generation
 from app.learning.base import UseCase
-from app.learning.errors import Conflict, InvalidInput
+from app.learning.errors import Conflict, InvalidInput, LimitReached
 from app.learning.presenters import concept_views, curriculum_view, summary_view
 from app.learning.views import CurriculumSummaryView, CurriculumView
 from app.models import CurriculumRow
@@ -20,9 +21,22 @@ MAX_TEXT_LENGTH = 4000
 class Curricula(UseCase):
     def start(self, topic: str) -> CurriculumSummaryView:
         """Create the curriculum row; the map itself is drawn by `CurriculumGenerator`."""
-        now = self._clock()
+        topic = clean(topic, "Topic", MAX_TOPIC_LENGTH)
+        owner, now = self._owner, self._clock()
+        if owner is None:
+            raise InvalidInput("A learner is needed to make a map")
+        limit = self._policies.usage.may_create_curriculum(
+            self._principal.kind, self._principal.plan, self._repo.count_curricula(owner)
+        )
+        if not limit.allowed:
+            record_security(
+                self._session, SecurityKind.LIMIT_REACHED, owner, now, limit=limit.limit
+            )
+            self._session.commit()
+            raise LimitReached(limit.reason)
         curriculum = CurriculumRow(
-            topic=clean(topic, "Topic", MAX_TOPIC_LENGTH),
+            owner_id=owner,
+            topic=topic,
             created_at=now,
             generation_heartbeat_at=now,
         )
@@ -32,7 +46,7 @@ class Curricula(UseCase):
         return summary_view(curriculum)
 
     def list(self) -> list[CurriculumSummaryView]:
-        return [summary_view(c) for c in self._repo.curricula()]
+        return [summary_view(c) for c in self._repo.curricula(self._owner)]
 
     def get(self, curriculum_id: uuid.UUID) -> CurriculumView:
         ctx = self._map(curriculum_id, active=False)
@@ -77,7 +91,15 @@ class Curricula(UseCase):
         return self.get(curriculum_id)
 
     def delete(self, curriculum_id: uuid.UUID) -> None:
-        self._session.delete(self._map(curriculum_id, active=False).curriculum)
+        curriculum = self._map(curriculum_id, active=False).curriculum
+        record_security(
+            self._session,
+            SecurityKind.MAP_DELETED,
+            self._owner,
+            self._clock(),
+            curriculum=str(curriculum.id),
+        )
+        self._session.delete(curriculum)
         self._session.commit()
 
     def snapshot(self, curriculum_id: uuid.UUID) -> dict:

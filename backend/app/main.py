@@ -11,13 +11,14 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from app import audit
-from app.api import dev
+from app.accounts import Unauthorized
+from app.api import account, dev
 from app.api.routes import router
 from app.audit.context import bind
 from app.audit.retention import purge_expired
 from app.config import ConfigError, get_settings
 from app.db import database_is_reachable, session_factory
-from app.learning import Conflict, InvalidInput, NotFound, fail_stale_generation
+from app.learning import Conflict, InvalidInput, LimitReached, NotFound, fail_stale_generation
 from app.llm import LLMError, LLMRefusalError
 
 logger = logging.getLogger(__name__)
@@ -49,8 +50,9 @@ async def _purge_periodically() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    settings = get_settings()
-    audit.configure(audit.DatabaseSink(session_factory()), settings.audit_level)
+    get_settings()  # fail fast on bad configuration
+    # How much is recorded is each learner's setting (D27); outside a learner's request, off.
+    audit.configure(audit.DatabaseSink(session_factory()), audit.AuditLevel.OFF)
     await run_in_threadpool(_fail_interrupted_generation)
     purger = asyncio.create_task(_purge_periodically())
     yield
@@ -60,6 +62,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title=f"{get_settings().app_name} API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(dev.router)
+app.include_router(account.router)
 
 
 @app.middleware("http")
@@ -111,6 +114,8 @@ def _audit_error(request: Request, exc: Exception, code: int) -> None:
 # Domain and LLM errors become clear HTTP responses; messages are written for the UI to show.
 _ERRORS: list[tuple[type[Exception], int, str | None]] = [
     (NotFound, status.HTTP_404_NOT_FOUND, None),
+    (Unauthorized, status.HTTP_401_UNAUTHORIZED, None),
+    (LimitReached, status.HTTP_403_FORBIDDEN, None),
     (Conflict, status.HTTP_409_CONFLICT, None),
     (InvalidInput, status.HTTP_422_UNPROCESSABLE_CONTENT, None),
     (ConfigError, status.HTTP_503_SERVICE_UNAVAILABLE, None),

@@ -5,9 +5,11 @@ from contextlib import nullcontext
 import pytest
 from fastapi.testclient import TestClient
 
+from app.accounts import COOKIE, Learners
 from app.api.deps import get_clock, get_session_factory, get_tutor
 from app.audit.llm import AuditedLLM
 from app.db import get_session
+from app.domain import AuditLevel
 from app.main import app
 from app.tutor import Tutor
 
@@ -23,3 +25,14 @@ def client(session, clock, llm, audit_events):
     app.dependency_overrides[get_tutor] = lambda: tutor
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def full_audit(client, session, clock):
+    """Make the client an anonymous learner who chose full audit detail (TECH_SPEC D27):
+    what's recorded is each learner's own setting, off by default."""
+    learners = Learners(session, clock, None)
+    principal, token = learners.create_anonymous()
+    learners.update_settings(principal, audit_level=AuditLevel.FULL)
+    client.cookies.set(COOKIE, token)
+    return principal

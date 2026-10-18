@@ -11,3 +11,7 @@ class Conflict(RuntimeError):
 
 class InvalidInput(ValueError):
     pass
+
+
+class LimitReached(PermissionError):
+    """The learner's plan doesn't allow this (e.g. more maps); the message says why."""

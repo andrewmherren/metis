@@ -9,7 +9,7 @@ from app.learning.assessments import Assessments
 from app.learning.background import CurriculumGenerator, CurriculumScorer, fail_stale_generation
 from app.learning.base import Clock, SessionFactory
 from app.learning.curricula import Curricula
-from app.learning.errors import Conflict, InvalidInput, NotFound
+from app.learning.errors import Conflict, InvalidInput, LimitReached, NotFound
 from app.learning.gauge import LearningGauge
 from app.learning.lessons import Lessons
 from app.learning.path import Path
@@ -44,6 +44,7 @@ __all__ = [
     "InvalidInput",
     "LearningGauge",
     "LearningPolicies",
+    "LimitReached",
     "Lessons",
     "NextResult",
     "NotFound",

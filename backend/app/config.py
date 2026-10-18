@@ -3,7 +3,7 @@ from functools import lru_cache
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 
-from app.domain import AuditLevel, GaugeName, LLMProvider
+from app.domain import AuthProviderName, GaugeName, LLMProvider, PaymentsName
 
 
 class ConfigError(ValueError):
@@ -43,9 +43,18 @@ class Settings(BaseSettings):
     daily_study_minutes: int = 180  # prior for a day's high-effort study (2-4 hours)
     retrieve_every_n_lessons: int = 4  # RetrievalPolicy, when the gauge is green
 
-    # Audit trail (TECH_SPEC D20). Safe defaults here; local dev turns detail up via compose.
-    audit_level: AuditLevel = AuditLevel.STANDARD  # full | standard | off
+    # Audit trail (TECH_SPEC D20). How much is recorded is each learner's own setting (D27).
     audit_retention_days: int = 14
+
+    # Accounts (TECH_SPEC D27). Sign-in is an OIDC provider; "none" means anonymous only.
+    auth_provider: AuthProviderName = "none"
+    oidc_issuer: str = ""  # the `iss` in tokens, e.g. http://localhost:8080/realms/teacher
+    oidc_client_id: str = ""  # the public (PKCE) client the frontend signs in with
+    oidc_jwks_url: str = ""  # signing keys; defaults to the provider's path under the issuer
+    anonymous_max_curricula: int = 2
+    account_max_curricula: int = 20
+    cookie_secure: bool = False  # True when served over HTTPS (anything but local dev)
+    payments: PaymentsName = "none"
     dev_notes_enabled: bool = False  # the "dev note" button in the UI
 
 

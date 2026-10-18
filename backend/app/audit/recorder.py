@@ -42,13 +42,15 @@ class Recorder:
         lesson_id: uuid.UUID | None = None,
         always: bool = False,
     ) -> None:
-        """Record an event. `always` records even when AUDIT_LEVEL is off (dev notes)."""
-        if self.level is AuditLevel.OFF and not always:
-            return
+        """Record an event at the current learner's level (or the default outside any
+        learner's request). `always` records even when that's off (feedback notes)."""
         ctx = current()
+        level = ctx.level if ctx.level is not None else self.level
+        if level is AuditLevel.OFF and not always:
+            return
         payload = dict(data or {})
         if sensitive:
-            payload.update(redact(sensitive, self.level))
+            payload.update(redact(sensitive, level))
         event = AuditEvent(
             occurred_at=datetime.now(UTC),
             kind=kind.value,

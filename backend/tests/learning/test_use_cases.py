@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytest
 
+from app.accounts import Learners
 from app.domain import CurriculumStatus
 from app.learning import (
     Conflict,
@@ -29,9 +30,14 @@ def tutor(llm) -> Tutor:
 
 
 @pytest.fixture
-def make(session, tutor, clock):
+def principal(session, clock):
+    return Learners(session, clock, None).create_anonymous()[0]
+
+
+@pytest.fixture
+def make(session, tutor, clock, principal):
     def make(cls):
-        return cls(session, tutor, clock, LearningPolicies())
+        return cls(session, tutor, clock, LearningPolicies(), principal)
 
     return make
 

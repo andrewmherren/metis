@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.audit.context import bind
-from app.domain import CurriculumStatus
+from app.domain import AuditLevel, CurriculumStatus
 from app.engine import Concept, GraphError
 from app.learning.base import Clock, SessionFactory
 from app.learning.mapping import concept_row, concept_rows, graph_from_rows
@@ -45,8 +45,11 @@ class CurriculumGenerator:
         self._tutor = tutor
         self._clock = clock
 
-    def run(self, curriculum_id: uuid.UUID) -> None:
-        with bind(curriculum_id=curriculum_id), self._session_factory() as session:
+    def run(self, curriculum_id: uuid.UUID, audit_level: AuditLevel | None = None) -> None:
+        with (
+            bind(curriculum_id=curriculum_id, level=audit_level),
+            self._session_factory() as session,
+        ):
             curriculum = session.get(CurriculumRow, curriculum_id)
             if curriculum is None:
                 return
@@ -145,8 +148,11 @@ class CurriculumScorer:
         self._tutor = tutor
         self._clock = clock
 
-    def run(self, curriculum_id: uuid.UUID) -> None:
-        with bind(curriculum_id=curriculum_id), self._session_factory() as session:
+    def run(self, curriculum_id: uuid.UUID, audit_level: AuditLevel | None = None) -> None:
+        with (
+            bind(curriculum_id=curriculum_id, level=audit_level),
+            self._session_factory() as session,
+        ):
             if not self._claim(session, curriculum_id):
                 return  # someone else is scoring it
             curriculum = session.get(CurriculumRow, curriculum_id)

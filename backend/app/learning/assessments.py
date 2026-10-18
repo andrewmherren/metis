@@ -5,7 +5,6 @@ import uuid
 from sqlalchemy.exc import IntegrityError
 
 from app import audit
-from app.audit.context import set_ids
 from app.domain import Message
 from app.engine import place
 from app.learning.base import UseCase
@@ -60,9 +59,9 @@ class Assessments(UseCase):
 
     def _open(self, assessment_id: uuid.UUID) -> AssessmentRow:
         row = self._repo.assessment(assessment_id)
+        self._map(row.curriculum_id)  # not theirs: "not found"
         if row.finished_at is not None:
             raise Conflict("This assessment is already finished")
-        set_ids(curriculum_id=row.curriculum_id)
         return row
 
     def _assess(

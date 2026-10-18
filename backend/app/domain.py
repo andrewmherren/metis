@@ -45,3 +45,34 @@ class Message:
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "Message":
         return cls(data["role"], data["text"], data["mode"])
+
+
+class LearnerKind(StrEnum):
+    ANONYMOUS = "anonymous"  # identified by a browser cookie; limited (TECH_SPEC D27)
+    ACCOUNT = "account"  # signed in through the identity provider
+
+
+ThemeChoice = Literal["system", "light", "dark"]
+AuthProviderName = Literal["none", "keycloak", "cognito"]  # OIDC presets (TECH_SPEC D27)
+PaymentsName = Literal["none"]  # PaymentProvider implementations; Stripe is the plan
+
+
+@dataclass(frozen=True, slots=True)
+class LearnerSettings:
+    """Account-wide settings: they apply to every map the learner has."""
+
+    theme: ThemeChoice = "system"
+    # What the audit trail may record about this learner (off by default; TECH_SPEC D27):
+    # off, "standard" (decisions only, nothing they typed), or full.
+    audit_level: AuditLevel = AuditLevel.OFF
+
+    def to_json(self) -> dict[str, str]:
+        return {"theme": self.theme, "audit_level": self.audit_level.value}
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any] | None) -> "LearnerSettings":
+        data = data or {}
+        return cls(
+            theme=data.get("theme", "system"),
+            audit_level=AuditLevel(data.get("audit_level", AuditLevel.OFF)),
+        )

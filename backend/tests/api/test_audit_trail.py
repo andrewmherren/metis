@@ -14,7 +14,7 @@ def kinds(events):
     return [e.kind for e in events]
 
 
-def test_generation_decisions_llm_calls_and_results_are_recorded(client, audit_events):
+def test_generation_decisions_llm_calls_and_results_are_recorded(client, full_audit, audit_events):
     cid = start(client)
     current = lesson(client, cid)
     reply(client, current["id"], GOOD)
@@ -33,7 +33,7 @@ def test_generation_decisions_llm_calls_and_results_are_recorded(client, audit_e
     assert result.data["round"][1]["text"] == GOOD  # full detail in development
 
 
-def test_events_from_one_request_share_its_request_id(client, audit_events):
+def test_events_from_one_request_share_its_request_id(client, full_audit, audit_events):
     cid = start(client)
     response = client.post(f"/api/curricula/{cid}/next")
     request_id = response.headers["X-Request-ID"]
@@ -41,7 +41,7 @@ def test_events_from_one_request_share_its_request_id(client, audit_events):
     assert {"llm_call", "decision", "request"} <= tagged
 
 
-def test_llm_failures_are_recorded_as_errors(client, llm, audit_events, monkeypatch):
+def test_llm_failures_are_recorded_as_errors(client, full_audit, llm, audit_events, monkeypatch):
     cid = start(client)
 
     def broken(**kwargs):
@@ -56,7 +56,7 @@ def test_llm_failures_are_recorded_as_errors(client, llm, audit_events, monkeypa
 
 def test_dev_note_is_saved_with_a_snapshot_of_the_moment(client, audit_events, monkeypatch):
     monkeypatch.setattr(get_settings(), "dev_notes_enabled", True)
-    assert client.get("/api/config").json() == {"dev_notes_enabled": True}
+    assert client.get("/api/config").json() == {"dev_notes_enabled": True, "auth": None}
     cid = start(client)
     current = lesson(client, cid)
 
@@ -80,7 +80,7 @@ def test_dev_note_is_saved_with_a_snapshot_of_the_moment(client, audit_events, m
 
 def test_dev_notes_can_be_switched_off(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "dev_notes_enabled", False)
-    assert client.get("/api/config").json() == {"dev_notes_enabled": False}
+    assert client.get("/api/config").json() == {"dev_notes_enabled": False, "auth": None}
     response = client.post("/api/dev-notes", json={"text": "hi", "page": "/"})
     assert response.status_code == 404
 

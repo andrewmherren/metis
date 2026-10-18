@@ -7,16 +7,27 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from app import audit
+from app.accounts import public_auth_config
 from app.api.deps import CurriculaDep
 from app.api.schemas import Out
 from app.config import get_settings
+from app.domain import AuthProviderName
 from app.learning import InvalidInput, NotFound
 
 router = APIRouter(prefix="/api")
 
 
+class AuthConfigOut(Out):
+    """How the browser signs in: OIDC discovery from `authority`, with a public PKCE client."""
+
+    provider: AuthProviderName
+    authority: str
+    client_id: str
+
+
 class ClientConfig(Out):
     dev_notes_enabled: bool
+    auth: AuthConfigOut | None  # None: accounts are off; everyone is anonymous
 
 
 class DevNoteRequest(BaseModel):
@@ -29,7 +40,12 @@ class DevNoteRequest(BaseModel):
 
 @router.get("/config")
 def client_config() -> ClientConfig:
-    return ClientConfig(dev_notes_enabled=get_settings().dev_notes_enabled)
+    settings = get_settings()
+    auth = public_auth_config(settings)
+    return ClientConfig(
+        dev_notes_enabled=settings.dev_notes_enabled,
+        auth=AuthConfigOut(**vars(auth)) if auth else None,
+    )
 
 
 @router.post("/dev-notes", status_code=status.HTTP_201_CREATED)

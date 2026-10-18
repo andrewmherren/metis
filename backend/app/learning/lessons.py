@@ -236,10 +236,10 @@ class Lessons(UseCase):
 
     def _read(self, lesson_id: uuid.UUID) -> _Read:
         lesson = self._repo.lesson(lesson_id)
+        set_ids(lesson_id=lesson.id)
+        ctx = self._map(lesson.curriculum_id)  # not theirs: "not found"
         if lesson.finished_at is not None:
             raise Conflict("This session is already finished")
-        set_ids(lesson_id=lesson.id)
-        ctx = self._map(lesson.curriculum_id)
         return _Read(
             ctx=ctx,
             lesson_id=lesson.id,
@@ -298,4 +298,4 @@ class Lessons(UseCase):
         )
 
     def _path(self) -> Path:
-        return Path(self._session, self._tutor, self._clock, self._policies)
+        return self._sibling(Path)

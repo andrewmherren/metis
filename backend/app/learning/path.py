@@ -160,7 +160,7 @@ class Path(UseCase):
         if ctx.curriculum.focus_concept == concept_key:
             set_focus(ctx.curriculum, None)
         self._session.commit()
-        return Curricula(self._session, self._tutor, self._clock, self._policies).get(curriculum_id)
+        return self._sibling(Curricula).get(curriculum_id)
 
     # --- shared with lessons ---
 

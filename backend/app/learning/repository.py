@@ -30,21 +30,33 @@ class Repository:
 
     # --- curricula ---
 
-    def curriculum(self, curriculum_id: uuid.UUID) -> CurriculumRow:
+    def curriculum(self, curriculum_id: uuid.UUID, owner: uuid.UUID | None) -> CurriculumRow:
+        """A curriculum, if `owner` owns it. Anyone else gets "not found", never a hint that
+        it exists."""
         curriculum = self.session.get(CurriculumRow, curriculum_id)
-        if curriculum is None:
+        if curriculum is None or owner is None or curriculum.owner_id != owner:
             raise NotFound("Curriculum not found")
         return curriculum
 
-    def active_curriculum(self, curriculum_id: uuid.UUID) -> CurriculumRow:
-        curriculum = self.curriculum(curriculum_id)
+    def active_curriculum(self, curriculum_id: uuid.UUID, owner: uuid.UUID | None) -> CurriculumRow:
+        curriculum = self.curriculum(curriculum_id, owner)
         if curriculum.status is not CurriculumStatus.ACTIVE:
             raise Conflict("Approve the concept map before starting lessons")
         return curriculum
 
-    def curricula(self) -> list[CurriculumRow]:
-        query = select(CurriculumRow).order_by(CurriculumRow.created_at.desc())
+    def curricula(self, owner: uuid.UUID | None) -> list[CurriculumRow]:
+        if owner is None:
+            return []
+        query = (
+            select(CurriculumRow)
+            .where(CurriculumRow.owner_id == owner)
+            .order_by(CurriculumRow.created_at.desc())
+        )
         return list(self.session.scalars(query))
+
+    def count_curricula(self, owner: uuid.UUID) -> int:
+        query = select(func.count()).where(CurriculumRow.owner_id == owner)
+        return self.session.scalar(query) or 0
 
     # --- learner state ---
 
@@ -166,8 +178,15 @@ class Repository:
 
     # --- study events (the learning gauge) ---
 
-    def study_events(self, since: datetime) -> list[StudyEvent]:
-        rows = self.session.scalars(select(StudyEventRow).where(StudyEventRow.occurred_at > since))
+    def study_events(self, since: datetime, owner: uuid.UUID | None) -> list[StudyEvent]:
+        """The learner's study across all their maps (the gauge is per learner)."""
+        if owner is None:
+            return []
+        rows = self.session.scalars(
+            select(StudyEventRow)
+            .join(CurriculumRow, CurriculumRow.id == StudyEventRow.curriculum_id)
+            .where(StudyEventRow.occurred_at > since, CurriculumRow.owner_id == owner)
+        )
         return [
             StudyEvent(r.occurred_at, r.kind, r.mastered_before, r.score, r.latency_ms)  # type: ignore[arg-type]
             for r in rows

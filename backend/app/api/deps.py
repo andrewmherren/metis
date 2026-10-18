@@ -2,9 +2,19 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from app.accounts import (
+    COOKIE,
+    COOKIE_MAX_AGE,
+    IdentityProvider,
+    Learners,
+    Principal,
+    identity_provider,
+)
+from app.audit.context import set_ids
 from app.config import get_settings
 from app.db import get_session, session_factory
 from app.learning import (
@@ -37,6 +47,12 @@ def get_policies() -> LearningPolicies:
     return build_policies(get_settings())
 
 
+@lru_cache
+def get_identity() -> IdentityProvider | None:
+    """Verifies sign-in tokens; None when accounts are off (TECH_SPEC D27)."""
+    return identity_provider(get_settings())
+
+
 def get_clock() -> Clock:
     return lambda: datetime.now(UTC)
 
@@ -46,14 +62,65 @@ def get_session_factory() -> SessionFactory:
     return session_factory()
 
 
-def _use_case[T: UseCase](cls: type[T]):
+def get_learners(
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    identity: Annotated[IdentityProvider | None, Depends(get_identity)],
+) -> Learners:
+    return Learners(session, clock, identity)
+
+
+async def get_principal(
+    request: Request, learners: Annotated[Learners, Depends(get_learners)]
+) -> Principal:
+    """Who's asking: an account (bearer token), an anonymous learner (cookie), or a visitor.
+
+    Async on purpose: the audit level set here must be visible to the endpoint, and context
+    variables only flow forward from the request's own task.
+    """
+    principal = await run_in_threadpool(
+        learners.resolve, bearer_token(request), request.cookies.get(COOKIE)
+    )
+    set_ids(level=principal.settings.audit_level)
+    return principal
+
+
+async def get_learner(
+    response: Response,
+    principal: Annotated[Principal, Depends(get_principal)],
+    learners: Annotated[Learners, Depends(get_learners)],
+) -> Principal:
+    """Like get_principal, but a visitor becomes an anonymous learner (and gets a cookie)."""
+    if principal.learner_id is not None:
+        return principal
+    principal, token = await run_in_threadpool(learners.create_anonymous)
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().cookie_secure,
+    )
+    set_ids(level=principal.settings.audit_level)
+    return principal
+
+
+def bearer_token(request: Request) -> str | None:
+    header = request.headers.get("Authorization", "")
+    scheme, _, token = header.partition(" ")
+    return token if scheme.lower() == "bearer" and token else None
+
+
+def _use_case[T: UseCase](cls: type[T], principal_dep=get_principal):
     def build(
         session: Annotated[Session, Depends(get_session)],
         tutor: Annotated[Tutor, Depends(get_tutor)],
         clock: Annotated[Clock, Depends(get_clock)],
         policies: Annotated[LearningPolicies, Depends(get_policies)],
+        principal: Annotated[Principal, Depends(principal_dep)],
     ) -> T:
-        return cls(session, tutor, clock, policies)
+        return cls(session, tutor, clock, policies, principal)
 
     return build
 
@@ -74,7 +141,11 @@ def get_scorer(
     return CurriculumScorer(factory, tutor, clock)
 
 
+PrincipalDep = Annotated[Principal, Depends(get_principal)]
+LearnerDep = Annotated[Principal, Depends(get_learner)]
+LearnersDep = Annotated[Learners, Depends(get_learners)]
 CurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula))]
+CreatingCurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula, get_learner))]
 PathDep = Annotated[Path, Depends(_use_case(Path))]
 LessonsDep = Annotated[Lessons, Depends(_use_case(Lessons))]
 AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
