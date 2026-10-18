@@ -124,6 +124,14 @@ def _fail(session: Session, curriculum_id: uuid.UUID, error: str) -> None:
     session.commit()
 
 
+def generation_stalled(curriculum: CurriculumRow, now: datetime) -> bool:
+    """Still "generating", but the heartbeat went quiet: the process died or reloaded."""
+    beat = curriculum.generation_heartbeat_at
+    return curriculum.status is CurriculumStatus.GENERATING and (
+        beat is None or beat < now - STALE_AFTER
+    )
+
+
 def fail_stale_generation(session: Session, now: datetime) -> int:
     """Mark maps whose generation went quiet as failed; returns how many."""
     result = cast(
@@ -157,11 +165,13 @@ class CurriculumScorer:
             bind(curriculum_id=curriculum_id, level=audit_level),
             self._session_factory() as session,
         ):
-            if not self._claim(session, curriculum_id):
-                return  # someone else is scoring it
             curriculum = session.get(CurriculumRow, curriculum_id)
             if curriculum is None or not needs_scoring(curriculum):
-                return
+                return  # the usual case: checked before claiming, so it's one read
+            session.commit()
+            if not self._claim(session, curriculum_id):
+                return  # someone else is scoring it
+            session.refresh(curriculum)
             graph, topic = graph_from_rows(curriculum), curriculum.topic
             session.commit()  # no transaction open while the model thinks
             try:

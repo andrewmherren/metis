@@ -1,13 +1,14 @@
 """Curricula: create, list, view, approve, settings, delete, and the debug snapshot."""
 
 import uuid
+from dataclasses import replace
 from typing import get_args
 
 from app.accounts import SecurityKind, record_security
 from app.audit.context import set_ids
 from app.domain import Complexity, CurriculumStatus, LinkSource
 from app.engine import BranchMode
-from app.learning.background import fail_stale_generation
+from app.learning.background import INTERRUPTED, generation_stalled
 from app.learning.base import UseCase
 from app.learning.errors import Conflict, InvalidInput, LimitReached
 from app.learning.presenters import concept_views, curriculum_view, summary_view
@@ -49,13 +50,14 @@ class Curricula(UseCase):
         return [summary_view(c) for c in self._repo.curricula(self._owner)]
 
     def get(self, curriculum_id: uuid.UUID) -> CurriculumView:
+        """A map as it stands. Only reads (review B3, B4): it's polled while a map grows."""
         ctx = self._map(curriculum_id, active=False)
-        if ctx.curriculum.status is CurriculumStatus.GENERATING and fail_stale_generation(
-            self._session, self._clock()
-        ):
-            ctx = self._map(curriculum_id, active=False)  # its generation died: now failed
         if ctx.curriculum.status in (CurriculumStatus.GENERATING, CurriculumStatus.FAILED):
-            return curriculum_view(ctx.curriculum, None, None, None, self._clock())
+            view = curriculum_view(ctx.curriculum, None, None, None, self._clock())
+            if generation_stalled(ctx.curriculum, self._clock()):
+                # Shown as failed; the row is marked at the next startup sweep.
+                view = replace(view, status=CurriculumStatus.FAILED, error=INTERRUPTED)
+            return view
         pending = self._repo.pending_lesson(curriculum_id)
         return curriculum_view(
             ctx.curriculum,

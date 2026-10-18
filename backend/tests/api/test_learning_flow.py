@@ -599,7 +599,7 @@ def test_older_maps_are_scored_once_in_the_background(client, session):
         row.importance = row.goal_relevance = None
     session.flush()
 
-    curriculum(client, cid)  # opening the map triggers the one-time scoring
+    next_step(client, cid)  # learning on it triggers the one-time scoring (GETs only read)
     session.expire_all()
     rescored = session.query(ConceptRow).filter_by(curriculum_id=uuid.UUID(cid)).all()
     assert {r.key: (r.importance, r.goal_relevance) for r in rescored}["risk_advanced"] == (4, 5)

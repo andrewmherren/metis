@@ -17,7 +17,7 @@ from app.learning import (
     Lessons,
     Path,
 )
-from app.learning.background import STALE_AFTER
+from app.learning.background import STALE_AFTER, fail_stale_generation
 from app.llm.profiles import PROFILES, TaskModels, TierModels
 from app.models import CurriculumRow, LessonRow
 from app.tutor import Tutor
@@ -83,7 +83,9 @@ def test_a_reply_that_raced_another_is_refused_not_lost(session, tutor, make, cu
     assert [m["text"] for m in messages][-1] == "x"  # the other reply's message survived
 
 
-def test_a_map_whose_generation_died_is_marked_failed(session, make, clock):
+def test_a_map_whose_generation_died_shows_as_failed_and_is_marked_at_startup(
+    session, make, clock
+):
     view = make(Curricula).start("gardening")  # generation never runs: the process "died"
     assert make(Curricula).get(view.id).status is CurriculumStatus.GENERATING
 
@@ -91,6 +93,11 @@ def test_a_map_whose_generation_died_is_marked_failed(session, make, clock):
     stale = make(Curricula).get(view.id)
     assert stale.status is CurriculumStatus.FAILED
     assert "interrupted" in (stale.error or "")
+    row = session.get(CurriculumRow, view.id)
+    assert row.status is CurriculumStatus.GENERATING  # looking never writes (review B3)
+
+    assert fail_stale_generation(session, clock.now) == 1
+    assert session.get(CurriculumRow, view.id).status is CurriculumStatus.FAILED
 
 
 def test_an_unexpected_generation_error_still_ends_in_failed(session, tutor, clock, make):

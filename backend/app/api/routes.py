@@ -61,17 +61,9 @@ def create_curriculum(
 
 
 @router.get("/curricula/{curriculum_id}")
-def get_curriculum(
-    curriculum_id: uuid.UUID,
-    curricula: CurriculaDep,
-    principal: PrincipalDep,
-    scorer: Scorer,
-    background: BackgroundTasks,
-) -> CurriculumOut:
-    view = curricula.get(curriculum_id)
-    if view.needs_scoring:  # maps made before scores existed
-        background.add_task(scorer.run, curriculum_id, principal.settings.audit_level)
-    return CurriculumOut.of_view(view)
+def get_curriculum(curriculum_id: uuid.UUID, curricula: CurriculaDep) -> CurriculumOut:
+    """Polled while a map grows, so it only reads: GETs never write or spend (review B4)."""
+    return CurriculumOut.of_view(curricula.get(curriculum_id))
 
 
 @router.post("/curricula/{curriculum_id}/approve")
@@ -98,8 +90,17 @@ def delete_curriculum(curriculum_id: uuid.UUID, curricula: CurriculaDep) -> None
 
 
 @router.post("/curricula/{curriculum_id}/next")
-def next_step(curriculum_id: uuid.UUID, path: PathDep) -> NextOut:
-    return NextOut.of(path.next(curriculum_id))
+def next_step(
+    curriculum_id: uuid.UUID,
+    path: PathDep,
+    principal: PrincipalDep,
+    scorer: Scorer,
+    background: BackgroundTasks,
+) -> NextOut:
+    result = path.next(curriculum_id)
+    # Maps made before scores existed get scored once (D24); usually just one read.
+    background.add_task(scorer.run, curriculum_id, principal.settings.audit_level)
+    return NextOut.of(result)
 
 
 @router.post("/curricula/{curriculum_id}/choose")
