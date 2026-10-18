@@ -12,6 +12,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { WebStorageStateStore } from "oidc-client-ts";
 import { AuthProvider, useAuth } from "react-oidc-context";
 import { useNavigate } from "react-router";
 
@@ -64,6 +65,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       redirect_uri={`${window.location.origin}/auth/callback`}
       post_logout_redirect_uri={window.location.origin}
       scope="openid email profile"
+      // Remember the sign-in across tabs and restarts, like the provider's own session does.
+      // With per-tab storage, closing the tab made the app forget it was signed in while the
+      // provider remembered, leaving no way to sign out or switch accounts.
+      userStore={new WebStorageStateStore({ store: window.localStorage })}
       onSigninCallback={async (user) => {
         // Back from the sign-in page: bring over the anonymous maps, then tidy the URL. The
         // token comes from `user`: the context won't have it until the next render.

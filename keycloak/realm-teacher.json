@@ -1,6 +1,6 @@
 {
   "realm": "teacher",
-  "displayName": "Teacher",
+  "displayName": "${APP_NAME}",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": true,
@@ -22,7 +22,7 @@
   "clients": [
     {
       "clientId": "teacher-web",
-      "name": "Teacher (web app)",
+      "name": "${APP_NAME} (web app)",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,

@@ -73,6 +73,7 @@ services:
       - '[ -n "$$KC_BOOTSTRAP_ADMIN_PASSWORD" ] || unset KC_BOOTSTRAP_ADMIN_USERNAME KC_BOOTSTRAP_ADMIN_PASSWORD;
         exec /opt/keycloak/bin/kc.sh start-dev --import-realm'
     environment:
+      APP_NAME: ${APP_NAME:?Set APP_NAME in .env} # the realm's display name (sign-in pages)
       KC_HOSTNAME: http://localhost:8080 # what the browser sees; tokens carry this issuer
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true" # the backend reaches it as http://keycloak:8080
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
