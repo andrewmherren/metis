@@ -6,6 +6,7 @@
 #                             name servers to delegate to
 #   deploy/deploy.sh plan     show what Terraform would change; changes nothing
 #   deploy/deploy.sh deploy   images, Terraform, the web app
+#   deploy/deploy.sh infra    only Terraform, with the images already deployed (no builds)
 #   deploy/deploy.sh site     only the web app
 #
 # Building runs other people's code (npm and pip packages, base images), so in GitHub it
@@ -187,12 +188,16 @@ case "${1:-}" in
     publish_site
     say "Deployed: $(tf output -raw site_url)"
     ;;
+  infra)
+    init
+    infra
+    ;;
   site)
     init
     publish_site
     ;;
   *)
-    echo "Usage: deploy/deploy.sh prepare|plan|deploy|site|build-site|build-images DIR" >&2
+    echo "Usage: deploy/deploy.sh prepare|plan|deploy|infra|site|build-site|build-images DIR" >&2
     exit 2
     ;;
 esac

@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "deploy: images, infrastructure, web app · site: web app only · prepare: first time, DNS zone and registries"
+        description: "deploy: images, infrastructure, web app · infra: infrastructure only, with the images already deployed · site: web app only · prepare: first time, DNS zone and registries"
         type: choice
-        options: [deploy, site, prepare]
+        options: [deploy, infra, site, prepare]
         default: deploy
 
 permissions:

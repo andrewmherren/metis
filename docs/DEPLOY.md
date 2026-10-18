@@ -159,7 +159,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 ## Routine work
 
 - **Deploy a change:** push to `main`, run **Plan** to see what would change, then run **Deploy**.
-  - Deploy's choices: `deploy` does it all; `site` uploads only the web app.
+  - Deploy's choices: `deploy` does it all (about 30 minutes: the arm64 images build under emulation); `infra` applies only Terraform, keeping the images already deployed (a few minutes: use it when only `terraform/` changed); `site` uploads only the web app.
   - A rerun for the same commit reuses its images.
   - Each service stops its old task before starting the new one, so the API is down for a few seconds per deploy.
   - Migrations run when the API starts (`app/migrate.py`, under a lock).
