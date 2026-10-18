@@ -48,71 +48,113 @@ The model's spend is separate. The app caps it per learner and per day (dashboar
 
 ## First deployment
 
-Deploys run from GitHub Actions, started by hand on `main` (D43): **Plan** shows what would change, and **Deploy** changes it. Only the one-time bootstrap runs from your machine. Expect about an hour, most of it waiting for DNS and certificates.
+Four parts, in this order. Parts A and B are one-time setup; C deploys; D sets the running app up. Expect about an hour and a half in all, most of it waiting for DNS and certificates.
 
-**0. GitHub first (manual).** Deploy rights follow from GitHub access, so:
-- Turn on 2FA for your GitHub account (an authenticator app or passkey, not SMS).
-- Add a ruleset on `main` (Settings > Rules > Rulesets): restrict deletions, block force pushes, and require the CI check to pass.
+### A. GitHub (10 minutes, in the browser and one command)
 
-**1. Bootstrap the new account, from your machine (once).** This creates Terraform's state bucket and the two roles GitHub uses: `teacher-plan` (read only) and `teacher-deploy`, which has a permissions boundary.
-- Set `AWS_PROFILE=teacher` (or your profile's name) in `.env`.
-- With IAM Identity Center (SSO): `docker compose run --rm aws configure sso`, then `docker compose run --rm aws sso login --use-device-code`.
-- Check it: `docker compose run --rm aws sts get-caller-identity`.
-- Then:
-  ```bash
-  docker compose run --rm -w /work/terraform/bootstrap terraform init
-  docker compose run --rm -w /work/terraform/bootstrap terraform apply
-  ```
-- Each role trusts one workflow file on `main` of `andrewmherren/teacher` (`github_repository` in `terraform/bootstrap/main.tf`): `plan.yml` and `deploy.yml`.
-- GitHub only names the workflow file in its token once the repository's OIDC subject includes it. Set that once, with your own GitHub CLI (any workflow's AWS sign-in fails until then):
-  ```bash
-  echo '{"use_default":false,"include_claim_keys":["repo","context","job_workflow_ref"]}' \
-    | gh api -X PUT repos/andrewmherren/teacher/actions/oidc/customization/sub --input -
-  ```
+Deploy rights follow from GitHub access, so lock GitHub down first.
 
-**2. Repository settings** (GitHub > Settings > Secrets and variables > Actions):
+1. **2FA on your GitHub account:** github.com > Settings > Password and authentication. Use an authenticator app or a passkey, not SMS.
+2. **A ruleset on `main`:** the repository > Settings > Rules > Rulesets > New branch ruleset.
+   - Target: the default branch.
+   - Turn on: Restrict deletions, Block force pushes, Require status checks to pass (add the `checks` job from CI).
+3. **Let AWS see which workflow is asking.** AWS trusts the Plan and Deploy workflows by their file names, which GitHub only puts in its sign-in token once this repository setting is changed. There's no page for it, so use the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
+   ```bash
+   echo '{"use_default":false,"include_claim_keys":["repo","context","job_workflow_ref"]}' \
+     | gh api -X PUT repos/andrewmherren/teacher/actions/oidc/customization/sub --input -
+   gh api repos/andrewmherren/teacher/actions/oidc/customization/sub   # check: use_default false
+   ```
+4. **Secrets and variables:** the repository > Settings > Secrets and variables > Actions.
 
-| Kind | Name | Value |
-|---|---|---|
-| Secret | `AWS_ACCOUNT_ID` | the new account's 12-digit id |
-| Secret | `ADMIN_EMAIL` | the first admin: you |
-| Secret | `ALERT_EMAIL` | optional: budget alerts and Let's Encrypt (default: `ADMIN_EMAIL`) |
-| Variable | `APP_NAME` | the product's name |
-| Variable | `DOMAIN` | the site's address, e.g. `tutor.example.com` |
-| Variable | `AWS_REGION` | optional (default `us-east-1`) |
-| Variable | `COGNITO_EMAIL_VIA_SES` | `true` once SES is out of its sandbox (step 6) |
+   | Kind | Name | Value |
+   |---|---|---|
+   | Secret | `AWS_ACCOUNT_ID` | the new account's 12-digit id |
+   | Secret | `ADMIN_EMAIL` | the first admin: you |
+   | Secret | `ALERT_EMAIL` | optional: alarms, budget alerts and Let's Encrypt (default: `ADMIN_EMAIL`) |
+   | Variable | `APP_NAME` | the product's name |
+   | Variable | `DOMAIN` | the site's full address, e.g. `tutor.example.com` |
+   | Variable | `AWS_REGION` | optional (default `us-east-1`) |
+   | Variable | `COGNITO_EMAIL_VIA_SES` | leave unset for now (step 14) |
 
-The emails are secrets because the workflow's logs are public if the repository is; Terraform also keeps them out of plans.
+   The emails are secrets because workflow logs can be seen by anyone with access to the repository, and Terraform keeps them out of plans too.
 
-**3. Run Deploy with `prepare`** (Actions > Deploy > Run workflow). It creates the DNS zone and image registries, and its log ends with four name servers.
+### B. AWS access from your machine (15 minutes)
 
-**4. Delegate the subdomain (manual: in the parent account).**
-- In the parent domain's hosted zone, add an **NS** record named after your subdomain (e.g. `tutor`) with the four name servers from step 3.
-- If the parent domain has **CAA** records, they must allow both `amazon.com` (the site's certificate) and `letsencrypt.org` (the server's).
+Your organization signs in through IAM Identity Center, which lives in the **management (primary) account**. You give yourself access to the new account there, then make a CLI profile for it. Everything runs in Docker; the profile is saved in your `~/.aws` folder.
 
-**5. Run Deploy with `deploy`.**
-- Two jobs with no AWS access build the web app and the images (arm64). The last job pushes the images (tagged with the commit), applies Terraform and uploads the web app.
-- The first run takes 30-60 minutes: it waits for the certificate (which needs step 4), CloudFront and the server.
-- The site may answer with errors for a few minutes afterwards, while the server gets its own certificate.
+5. **Give yourself access to the new account** (AWS console, signed in to the management account):
+   1. Open **IAM Identity Center**. Note two things from its dashboard (Settings summary): the **AWS access portal URL** (like `https://d-1234567890.awsapps.com/start`) and the **Region** Identity Center is in.
+   2. If there's no `AdministratorAccess` permission set yet: Permission sets > Create permission set > Predefined > AdministratorAccess > Next > Create.
+   3. AWS accounts > tick the new account > **Assign users or groups** > choose yourself > Next > choose `AdministratorAccess` > Next > Submit.
+6. **Make a CLI profile called `teacher`.** In Git Bash, from the repository folder:
+   ```bash
+   docker compose run --rm aws configure sso --use-device-code
+   ```
+   Answer its questions:
 
-**6. SES production access (manual, once).**
-- New accounts can only email verified addresses (the "sandbox").
-- In the SES console, go to Account dashboard > Request production access. Describe it as "transactional: invites and email verification for a small invite-only app."
-- Approval usually takes a day. Until then, invites only reach addresses you verify in SES.
-- Once approved, add the repository variable `COGNITO_EMAIL_VIA_SES` = `true` and deploy. Cognito then sends sign-up codes from your domain through SES, instead of its own sender, which allows only 50 a day.
+   | Prompt | Answer |
+   |---|---|
+   | SSO session name | `teacher` |
+   | SSO start URL | the access portal URL from step 5 |
+   | SSO region | Identity Center's Region from step 5 |
+   | SSO registration scopes | press Enter (the default) |
 
-**7. Become the admin and set the app up.**
-- Open the site and sign up with `ADMIN_EMAIL`. Cognito emails a code; confirm it.
-- **Right away, set up two-step sign-in:** account menu > Two-step sign-in > Set up, then scan or type the key into an authenticator app and enter its code. The admin tools refuse to open until you do. From then on, Cognito asks for a code at every sign-in.
-- **Admin dashboard** is in the account menu.
-- **Model keys:** paste your Anthropic (or OpenAI) API key.
-- **Settings:** the provider, models, limits, teaching and retention. Everything the app does while it runs is set here, not in deployment settings.
-- **Invites:** add your friends. The app starts invite only.
+   It then prints a web address and a code. Open the address in your browser, sign in as you normally do, check that the code matches, and approve. Back in the terminal:
 
-**8. Spend limits.**
-- Set a monthly spend limit and an email alert in the model provider's console.
-- AWS Budgets is already set to email `ALERT_EMAIL` at 80% of `monthly_budget_usd` (default $25).
-- **Confirm the alerts subscription:** AWS emails `ALERT_EMAIL` once, asking you to confirm. Until you do, no alarm reaches you.
+   | Prompt | Answer |
+   |---|---|
+   | account | choose the new account (if there's only one, it's chosen for you) |
+   | role | `AdministratorAccess` |
+   | Default client Region | `us-east-1` (or your `AWS_REGION`) |
+   | CLI default output format | `json` |
+   | Profile name | `teacher` |
+
+   Then add this line to `.env`, so the Docker tools use the profile:
+   ```
+   AWS_PROFILE=teacher
+   ```
+   Check it. The `Account` it shows must be the new account's id, not the management account's:
+   ```bash
+   docker compose run --rm aws sts get-caller-identity
+   ```
+   The sign-in lasts a working day. When a command later says the token has expired: `docker compose run --rm aws sso login --use-device-code`.
+7. **Bootstrap the account:** Terraform's state bucket, and the two roles GitHub uses. `teacher-plan` is read only; `teacher-deploy` has a permissions boundary.
+   ```bash
+   docker compose run --rm -w /work/terraform/bootstrap terraform init
+   docker compose run --rm -w /work/terraform/bootstrap terraform apply
+   ```
+   Type `yes` when it asks. Each role trusts one workflow file on `main` of `andrewmherren/teacher` (`github_repository` in `terraform/bootstrap/main.tf`), which is why step 3 comes first. This is the only Terraform you run from your machine.
+
+### C. Deploy (about an hour, mostly waiting)
+
+From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `main`). **Plan** shows what would change at any time; **Deploy** changes it.
+
+8. **Deploy with `prepare`.** It creates the site's DNS zone and the image registries. Its log ends with four name servers, like `ns-123.awsdns-45.com`.
+9. **Delegate the subdomain**, in the account that owns the parent domain's Route 53 zone (manual):
+   - Route 53 > Hosted zones > the parent domain > Create record. Record name: your subdomain (e.g. `tutor`). Type: **NS**. Value: the four name servers from step 8, one per line.
+   - If the parent zone has **CAA** records, add `0 issue "amazon.com"` and `0 issue "letsencrypt.org"` too.
+10. **Deploy with `deploy`.**
+    - Two jobs with no AWS access build the web app and the images (arm64). The last job pushes the images (tagged with the commit), applies Terraform and uploads the web app.
+    - The first run takes 30-60 minutes: it waits for the certificate (which needs step 9), CloudFront and the server.
+    - The site may answer with errors for a few minutes afterwards, while the server gets its own certificate.
+
+### D. Set the app up (20 minutes)
+
+11. **Sign up, and set up two-step sign-in at once.**
+    - Open the site and create an account with `ADMIN_EMAIL`. Cognito emails a code; enter it.
+    - Account menu (top right) > Two-step sign-in > **Set up**. Add the key to an authenticator app (Google Authenticator, 1Password, ...), then enter the 6-digit code it shows.
+    - Do this before anything else. The admin tools stay locked until you do, and until then your password alone would be enough for someone else to set one up first.
+12. **Admin dashboard** (account menu):
+    - **Model keys:** paste your Anthropic (or OpenAI) API key.
+    - **Settings:** the provider, models, limits, teaching and retention. Everything the running app does is set here, not in deployment settings.
+    - **Invites:** add your friends. The app starts invite only.
+13. **Alerts and spend:**
+    - AWS emails `ALERT_EMAIL` once, asking you to confirm the alerts subscription. Until you click it, no alarm reaches you.
+    - In the model provider's console, set a monthly spend limit and an email alert. AWS Budgets already emails you at 80% of `monthly_budget_usd` (default $25).
+14. **Email for everyone (manual, takes about a day):**
+    - New AWS accounts can only email addresses verified in SES (its "sandbox"). SES console > Account dashboard > **Request production access**. Describe it as "transactional: invites and email verification for a small invite-only app."
+    - Until it's approved, invite emails only reach addresses you verify in SES yourself.
+    - Once approved, add the repository variable `COGNITO_EMAIL_VIA_SES` = `true` and run Deploy (`deploy`) again. Cognito then sends sign-up codes from your domain through SES, instead of its own sender, which allows only 50 a day.
 
 ## Routine work
 

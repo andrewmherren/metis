@@ -147,13 +147,13 @@ services:
       - frontend-e2e
 
   # Deploying to AWS (docs/DEPLOY.md, TECH_SPEC D41): Terraform and the AWS CLI, with your
-  # AWS profile from ~/.aws (sign in with `docker compose run --rm aws sso login`).
+  # AWS profile from ~/.aws (set up in docs/DEPLOY.md, step 6).
   terraform:
     profiles: ["deploy"]
     image: hashicorp/terraform:1.14.3
     working_dir: /work/terraform/app
     environment:
-      AWS_PROFILE: ${AWS_PROFILE:-teacher}
+      - AWS_PROFILE # from .env; unset until you add it (docs/DEPLOY.md, step 6)
     volumes:
       - .:/work
       - ~/.aws:/root/.aws
@@ -163,7 +163,7 @@ services:
     image: amazon/aws-cli:2.31.0
     working_dir: /work
     environment:
-      AWS_PROFILE: ${AWS_PROFILE:-teacher}
+      - AWS_PROFILE # from .env; unset until you add it (docs/DEPLOY.md, step 6)
     volumes:
       - .:/work
       - ~/.aws:/root/.aws
