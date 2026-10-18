@@ -21,9 +21,11 @@ def numbered(sources: Sequence[Source]) -> str:
     blocks = []
     for n, source in enumerate(sources, 1):
         quotes = "\n".join(
-            f'    - "{excerpt[:MAX_EXCERPT_CHARS]}"' for excerpt in source.excerpts[:MAX_EXCERPTS]
+            f"- {excerpt[:MAX_EXCERPT_CHARS]}" for excerpt in source.excerpts[:MAX_EXCERPTS]
         )
-        blocks.append(f"[{n}] {source.title} ({source.url})\n{quotes}".rstrip())
+        # Passages come from web pages: fenced like learner text (review S5).
+        page = f"{source.title} ({source.url})\n{quotes}".replace("<", "‹")
+        blocks.append(f"[{n}] <untrusted>\n{page}\n</untrusted>")
     return "\n".join(blocks)
 
 
