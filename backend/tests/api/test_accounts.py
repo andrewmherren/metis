@@ -132,7 +132,9 @@ def test_bad_tokens_are_refused_and_logged(accounts, session):
     for name, value in bad.items():
         response = accounts.get("/api/me", headers={"Authorization": f"Bearer {value}"})
         assert response.status_code == 401, name
-    assert len(security(session, "token_rejected")) == len(bad)
+    # Logged once a minute at most, repeats counted, so bad tokens can't flood it (review S8).
+    [logged] = security(session, "token_rejected")
+    assert logged.details["repeats"] == len(bad) - 1
 
 
 def test_cognito_style_tokens_name_the_client_in_client_id():

@@ -18,7 +18,7 @@ from app.api.deps import get_write_limit
 from app.api.limits import Busy
 from app.api.routes import router
 from app.audit.context import AuditContext, bind, use
-from app.audit.retention import purge_expired
+from app.audit.retention import purge_expired, purge_idle_anonymous, purge_security_events
 from app.config import ConfigError, get_settings
 from app.db import database_is_reachable, session_factory
 from app.errors import AppError, ErrorCode
@@ -31,10 +31,18 @@ PURGE_EVERY_SECONDS = 6 * 60 * 60
 
 
 def _purge() -> None:
+    settings, now = get_settings(), datetime.now(UTC)
     with session_factory()() as session:
-        removed = purge_expired(session, get_settings().audit_retention_days, datetime.now(UTC))
-    if removed:
-        logger.info("Purged %d expired audit events", removed)
+        events = purge_expired(session, settings.audit_retention_days, now)
+        security = purge_security_events(session, settings.security_retention_days, now)
+        learners = purge_idle_anonymous(session, settings.anonymous_retention_days, now)
+    if events or security or learners:
+        logger.info(
+            "Purged %d audit events, %d security events, %d idle anonymous learners",
+            events,
+            security,
+            learners,
+        )
 
 
 def _fail_interrupted_generation() -> None:
@@ -75,6 +83,8 @@ async def audit_requests(request: Request, call_next):
     request_id = str(uuid.uuid4())
     started = time.perf_counter()
     writing = request.url.path.startswith("/api/") and request.method not in _READS
+    if writing and _too_large(request):
+        return _error(status.HTTP_413_CONTENT_TOO_LARGE, ErrorCode.TOO_LARGE)
     if writing and not get_write_limit().allow(_client_ip(request)):
         return _error(status.HTTP_429_TOO_MANY_REQUESTS, ErrorCode.RATE_LIMITED)
     with bind(request_id=request_id) as ctx:
@@ -97,6 +107,16 @@ async def audit_requests(request: Request, call_next):
 
 
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
+MAX_BODY_BYTES = 64 * 1024  # the longest answer is 4,000 characters (review S8)
+
+
+def _too_large(request: Request) -> bool:
+    """Bodies must say their length, and stay under the cap. (Browsers always send a
+    Content-Length for these JSON requests; at deploy time the proxy enforces it too.)"""
+    length = request.headers.get("content-length")
+    if length is None:
+        return request.headers.get("transfer-encoding", "").lower() == "chunked"
+    return not length.isdigit() or int(length) > MAX_BODY_BYTES
 
 
 def _client_ip(request: Request) -> str:

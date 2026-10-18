@@ -74,3 +74,15 @@ def test_writes_per_address_are_limited_but_reads_are_not(client, monkeypatch):
         create(client)
     assert client.post("/api/curricula", json={"topic": "one too many"}).status_code == 429
     assert client.get("/api/curricula").status_code == 200
+
+
+def test_oversized_bodies_are_refused_before_anything_reads_them(client):
+    huge = {"topic": "x" * (70 * 1024)}
+    assert client.post("/api/curricula", json=huge).status_code == 413
+
+
+def test_feedback_context_is_typed_and_capped(client):
+    note = {"text": "hi", "page": "/", "client": {"phase": "lesson", "made_up": "x" * 50}}
+    assert client.post("/api/feedback", json=note).status_code == 201  # unknown keys dropped
+    note["client"] = {"lastAction": "x" * 1000}
+    assert client.post("/api/feedback", json=note).status_code == 422

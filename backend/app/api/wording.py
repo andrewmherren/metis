@@ -98,6 +98,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ),
     ErrorCode.DAILY_BUDGET_REACHED: "The tutor is resting for the day. Please come back tomorrow.",
     ErrorCode.BUSY: "Still working on your last request. One moment, then try again.",
+    ErrorCode.TOO_LARGE: "That's too much to send at once.",
     ErrorCode.RATE_LIMITED: "That's a lot of requests at once. Please slow down a little.",
     ErrorCode.SIGN_IN_FIRST: "Please sign in first.",
     ErrorCode.SIGN_IN_EXPIRED: "Your sign-in has expired. Please sign in again.",

@@ -31,10 +31,14 @@ from app.learning import (
 )
 
 # --- requests ---
+# Hard caps on every free-text field (review S8). The use cases check the real limits with a
+# friendly message (MAX_TOPIC_LENGTH, MAX_TEXT_LENGTH); these stop oversized bodies earlier.
+TEXT_CAP = 8000
+KEY_CAP = 100
 
 
 class CreateCurriculumRequest(BaseModel):
-    topic: str
+    topic: str = Field(max_length=1000)
 
 
 class ApproveRequest(BaseModel):
@@ -48,22 +52,22 @@ class SettingsRequest(BaseModel):
 
 
 class ConceptKeyRequest(BaseModel):
-    concept_key: str
+    concept_key: str = Field(max_length=KEY_CAP)
 
 
 class ReplyRequest(BaseModel):
-    message: str
+    message: str = Field(max_length=TEXT_CAP)
     mode: ChatMode = "answer"  # answer the check, or ask the tutor
     # Question shown → first keystroke, counting only time the page was visible (D26)
     latency_ms: int | None = Field(default=None, ge=0, le=3_600_000)
 
 
 class AssessmentReplyRequest(BaseModel):
-    message: str
+    message: str = Field(max_length=TEXT_CAP)
 
 
 class QuestionRequest(BaseModel):
-    question: str
+    question: str = Field(max_length=TEXT_CAP)
 
 
 # --- responses ---

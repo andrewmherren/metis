@@ -14,7 +14,7 @@ import secrets
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -24,7 +24,7 @@ from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
 from app.errors import AppError, ErrorCode
-from app.models import CurriculumRow, LearnerRow
+from app.models import CurriculumRow, LearnerRow, SecurityEventRow
 
 COOKIE = "learner"  # the anonymous learner's token
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # a year
@@ -43,6 +43,9 @@ class Principal:
     settings: LearnerSettings = LearnerSettings()
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
 
+
+SEEN_EVERY = timedelta(days=1)  # how stale last_seen_at may get
+REJECTION_WINDOW = timedelta(minutes=1)
 
 VISITOR = Principal(None, LearnerKind.ANONYMOUS)
 
@@ -67,6 +70,7 @@ class Learners:
                 )
             )
             if row is not None:
+                self._seen(row)
                 return _principal(row)
         return VISITOR
 
@@ -148,10 +152,7 @@ class Learners:
         try:
             identity = self._identity.verify(bearer)
         except InvalidToken as exc:
-            record_security(
-                self._session, SecurityKind.TOKEN_REJECTED, None, self._clock(), error=str(exc)
-            )
-            self._session.commit()
+            self._record_rejection(str(exc))
             raise Unauthorized(ErrorCode.SIGN_IN_EXPIRED) from exc
         query = select(LearnerRow).where(
             LearnerRow.oidc_issuer == identity.issuer, LearnerRow.oidc_subject == identity.subject
@@ -180,10 +181,38 @@ class Learners:
                 row = self._session.scalar(query)
                 assert row is not None
         else:
-            row.email = identity.email or row.email
+            if identity.email and identity.email != row.email:
+                row.email = identity.email
+                self._session.commit()
+            self._seen(row)
+        return _principal(row)
+
+    def _seen(self, row: LearnerRow) -> None:
+        """Note the learner is active, at most once a day: it drives retention for anonymous
+        learners (review B6), and needn't cost a write on every request."""
+        now = self._clock()
+        if row.last_seen_at < now - SEEN_EVERY:
             row.last_seen_at = now
             self._session.commit()
-        return _principal(row)
+
+    def _record_rejection(self, error: str) -> None:
+        """A rejected token, logged at most once a minute so a flood of bad tokens can't
+        flood the security log (review S8); each repeat is counted in the next entry."""
+        now = self._clock()
+        recent = self._session.scalar(
+            select(SecurityEventRow)
+            .where(
+                SecurityEventRow.kind == SecurityKind.TOKEN_REJECTED.value,
+                SecurityEventRow.occurred_at > now - REJECTION_WINDOW,
+            )
+            .order_by(SecurityEventRow.occurred_at.desc())
+            .limit(1)
+        )
+        if recent is not None:
+            recent.details = {**recent.details, "repeats": recent.details.get("repeats", 0) + 1}
+        else:
+            record_security(self._session, SecurityKind.TOKEN_REJECTED, None, now, error=error)
+        self._session.commit()
 
     def _move_maps(self, source: uuid.UUID | None, account: uuid.UUID) -> int:
         owner = CurriculumRow.owner_id

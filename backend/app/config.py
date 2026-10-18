@@ -54,6 +54,8 @@ class Settings(BaseSettings):
 
     # Audit trail (TECH_SPEC D20). How much is recorded is each learner's own setting (D27).
     audit_retention_days: int = 14
+    security_retention_days: int = 365  # the security log (review S8)
+    anonymous_retention_days: int = 90  # idle anonymous learners and their maps (review B6)
 
     # Accounts (TECH_SPEC D27). Sign-in is an OIDC provider; "none" means anonymous only.
     auth_provider: AuthProviderName = "none"

@@ -24,6 +24,11 @@ class Feedback(UseCase):
     ) -> int:
         """Save a note; returns its id. Context is captured once, at the level chosen."""
         text = clean(text, "Feedback", MAX_TEXT_LENGTH)
+        # Ids from the client are kept only once they're shown to be this learner's own: a
+        # stored id pulls that map's audit timeline into `review note` (review S11).
+        owned = curriculum_id is not None and self._owns(curriculum_id, lesson_id)
+        if not owned:
+            curriculum_id = lesson_id = None
         context: dict[str, Any] = {}
         if level is not FeedbackContext.NONE:
             context["client"] = client or {}
@@ -45,6 +50,16 @@ class Feedback(UseCase):
         self._session.add(row)
         self._session.commit()
         return row.id
+
+    def _owns(self, curriculum_id: uuid.UUID, lesson_id: uuid.UUID | None) -> bool:
+        try:
+            self._map(curriculum_id, active=False)
+            if lesson_id is not None:
+                lesson = self._repo.lesson(lesson_id)
+                return lesson.curriculum_id == curriculum_id
+        except NotFound:
+            return False
+        return True
 
     def _snapshot(self, curriculum_id: uuid.UUID) -> dict[str, Any]:
         try:  # only the learner's own maps

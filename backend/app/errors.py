@@ -38,6 +38,7 @@ class ErrorCode(StrEnum):
     DAILY_BUDGET_REACHED = "daily_budget_reached"
     BUSY = "busy"
     RATE_LIMITED = "rate_limited"
+    TOO_LARGE = "too_large"  # a request body over the cap
     # accounts (401)
     SIGN_IN_FIRST = "sign_in_first"
     SIGN_IN_EXPIRED = "sign_in_expired"

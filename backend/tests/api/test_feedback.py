@@ -75,4 +75,5 @@ def test_feedback_never_snapshots_someone_elses_map(client, session, in_a_lesson
         json={"text": "hi", "page": "/", "context_level": "full", "curriculum_id": cid},
     )
     row = session.get(FeedbackRow, response.json()["id"])
-    assert row.context["snapshot"] == {"error": "map not found"}
+    assert "snapshot" not in row.context  # someone else's map: not even its id (review S11)
+    assert row.curriculum_id is None and row.lesson_id is None

@@ -2,10 +2,9 @@
 
 import uuid
 from dataclasses import asdict
-from typing import Any
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.accounts import public_auth_config
 from app.api.deps import FeedbackDep
@@ -28,13 +27,25 @@ class ClientConfig(Out):
     auth: AuthConfigOut | None  # None: accounts are off; everyone is anonymous
 
 
+class ClientContext(BaseModel):
+    """What the UI was showing when the note was sent (frontend src/devContext.ts)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    curriculumId: str | None = Field(default=None, max_length=36)  # noqa: N815 (the UI's names)
+    lessonId: str | None = Field(default=None, max_length=36)  # noqa: N815
+    phase: str | None = Field(default=None, max_length=100)
+    lastAction: str | None = Field(default=None, max_length=300)  # noqa: N815
+    viewport: str | None = Field(default=None, max_length=20)
+
+
 class FeedbackRequest(BaseModel):
-    text: str
-    page: str
+    text: str = Field(max_length=8000)
+    page: str = Field(max_length=300)
     context_level: FeedbackContext = FeedbackContext.ANONYMOUS
     curriculum_id: uuid.UUID | None = None
     lesson_id: uuid.UUID | None = None
-    client: dict[str, Any] = {}  # what the UI was showing (phase, last action, ...)
+    client: ClientContext = ClientContext()
 
 
 class FeedbackOut(Out):
@@ -56,6 +67,6 @@ def add_feedback(body: FeedbackRequest, feedback: FeedbackDep) -> FeedbackOut:
         body.context_level,
         body.curriculum_id,
         body.lesson_id,
-        body.client,
+        body.client.model_dump(exclude_none=True),
     )
     return FeedbackOut(id=note_id)
