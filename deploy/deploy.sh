@@ -23,7 +23,7 @@
 #
 # Terraform's inputs (domain, app_name, admin_email, ...) come from TF_VAR_* in the
 # workflow, or terraform/app/terraform.tfvars on your machine.
-set -euo pipefail
+set -Eeuo pipefail # -E: the trap below also fires inside functions
 # If a command fails, say which: tool errors can scroll out of sight in a long log.
 trap 'echo "::error::deploy.sh stopped: \"$BASH_COMMAND\" failed (line $LINENO)" >&2' ERR
 cd "$(dirname "$0")/.."
