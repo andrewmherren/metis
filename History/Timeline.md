@@ -58,4 +58,9 @@ The same round made the app feel less like a test. Placement now keeps learning 
 
 Most fixes followed one pattern: make the safe thing structural instead of something to remember. Every model call is now metered against the learner's daily budget and the app's, with a kill switch. Ownership is built into the repository's queries, and a test sends one learner's ids to every route as another learner. Errors became codes, so internal text can't reach a browser. Background work became plain-data jobs a future worker can run. Anything that only matters on real infrastructure went into a checklist for the first deployment.
 
-**Next:** the deployment checklist, then real use on stock investing.
+**Opening the door, a little.** Before strangers arrive, Drew wanted to choose who gets in: an invite-only mode, a first admin set from configuration, and a dashboard to run the app without editing files. One question shaped the design. The invite list and the admin are keyed on email, and an email typed at sign-up proves nothing. Turning on Keycloak's own verification would have meant rebuilding its realm and losing the local accounts, so the app proves emails itself: it sends a single-use link, and it trusts a sign-in provider only when the provider vouches for the email. The same mail path sends invites, through a local inbox in development and Amazon SES in production. Most settings moved into the database, editable live, with `.env` as the starting point.
+
+The same round answered the newest feedback. Drew was asked to re-check an idea he had plainly used in harder lessons. The fix gave the engine a new rule: passing a lesson counts as evidence for the skipped ideas under it, but a single quick check doesn't, since one passed check is exactly what skips them in the first place. Topics can now be a paragraph, and the map got calmer, more readable, and never pushes its own information off screen.
+
+**Next:** set `ADMIN_EMAIL`, look around the dashboard, then the deployment checklist.
+

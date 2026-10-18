@@ -18,6 +18,15 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 | Keycloak | http://localhost:8080 | Local sign-in provider |
 | Postgres | localhost:5432 | Data in the `pgdata` volume |
 
+## Admin, invites and email
+
+- **The first admin:** set `ADMIN_EMAIL` in `.env` to your email. Sign in with it and confirm the email (account menu > Send me a link; the email arrives in Mailpit). You're then an admin, and **Admin dashboard** appears in the account menu.
+- **Mailpit** (http://localhost:8025) catches every email the app sends locally: invites and verification links. Nothing leaves your machine. In production, set the `SMTP_*` settings to Amazon SES (see `env.example`).
+- **The dashboard** (`/admin`):
+  - Feedback review, invites, usage and dev options.
+  - **Settings:** changes most limits and teaching knobs live. A setting changed there overrides `.env` until you reset it.
+- **Invite only:** turn it on in the dashboard's Settings. Then invite people under Invites. They sign up with the invited email and confirm it.
+
 ## Accounts and Keycloak
 
 - Learners can use the app without an account (a browser cookie; 2 maps). **Create account** (top right) signs up through the local Keycloak, which raises the limit and keeps maps across devices.
@@ -45,7 +54,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
     ```
 - **Citations** (`CITATIONS=true` by default): lessons are written from a web search and cite what they used. Each search costs about 1 cent plus the pages read, and adds roughly 20-40 seconds to preparing a lesson. Set `CITATIONS=false` to turn it off.
 - **Continuous placement** (`CONTINUOUS_PLACEMENT=true` by default): one extra model call, in the background, each time a lesson is learned.
-- After changing `.env`: `docker compose up -d backend` (restarts with the new values).
+- After changing `.env`: `docker compose up -d backend` (restarts with the new values). Settings changed in the admin dashboard take effect within seconds and win over `.env` until reset there.
 
 ## Day to day
 

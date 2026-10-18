@@ -32,8 +32,10 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `learning/` | One class per use case (`Curricula`, `Path`, `Lessons`, `Assessments`, `Tangents`, `LearningGauge`, `Feedback`) over an owner-scoped `Repository`. They return plain views (`views.py`), never ORM rows. Background work (`background.py`) runs through a `JobQueue` (`jobs.py`). |
 | `tutor/` | Every model task (`Tutor`): writing maps, lessons and questions, grading, discussion, placement, research. Prompts, output schemas, citation numbering, and a fake model for tests and e2e. |
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
-| `accounts/` | Sign-in (`IdentityProvider`), learners and their settings, plan limits, metering and spend caps, the security log. |
+| `accounts/` | Sign-in (`IdentityProvider`), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
+| `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, feedback review (D38). |
+| `runtime.py` | Settings an admin can change while the app runs, over `.env`; what's built from them is rebuilt when they change. |
 | `api/` | Routes, request and response schemas, learner-facing wording for codes, dependency wiring, load limits. |
 
 **Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, the learning gauge, priority, sign-in provider, usage policy, payments, the job queue.
@@ -95,7 +97,7 @@ Things worth knowing from that trace:
 3. A setting in `config.py` and a commented line in `env.example`.
 
 **Add an endpoint**
-1. A use-case method returning a view from `learning/views.py`. Look things up through `self._repo` / `self._map(...)`, which are owner-scoped.
+1. A use-case method returning a view from `learning/views.py`. Use cases built with `_use_case` already require a learner who may use the app (invite only, D38). Look things up through `self._repo` / `self._map(...)`, which are owner-scoped.
 2. Request and response models in `api/schemas.py` (cap every free-text field).
 3. The route in `api/routes.py`. GETs only read. Add `dependencies=[ModelCall]` if it may call the model.
 4. Raise `AppError` subclasses with an `ErrorCode`, and add the wording.

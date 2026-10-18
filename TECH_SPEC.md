@@ -390,6 +390,36 @@ The review (S5) suggests checking what the model says before it's shown, since a
 - *An open-source classifier model* (Drew's suggestion): a small model trained to label text acceptable or not, run on our own infrastructure. Fast and cheap per call, a fixed policy, one more thing to host. The verdict decides what happens next (show, soften, or replace with a neutral message).
 Either sits behind a `Moderator` interface like the other swappable parts, off by default.
 
+### D37. Feedback round: lessons confirm skipped foundations, longer topics, a calmer map: **Decided** (2026-10-18)
+From feedback notes #8-#12 and Drew's ToDo.
+- **Lessons confirm what they build on (#9):** passing a *lesson* on an idea promotes the skipped ideas under it to passed (with reviews scheduled), so they aren't verified separately. A single quick check doesn't, since passing one on a harder idea is what skips its foundations in the first place (`LearnerModel.confirm`, `SessionPolicy.grade_round`).
+- **Feedback context (#9):** the form starts at the learner's own activity-log level when that's Full, else Anonymous.
+- **Topics (#10):** up to 1,000 characters in a box that grows. The model also names each map (`GeneratedCurriculum.title`), and lists and headings use that short title.
+- **The map panel:**
+  - It never scrolls: the graph takes the height the facts below leave. Those facts (Up next, path to your goal, the learning load) are separate labeled rows.
+  - While a map streams in (#11), new nodes start beside what they build on, and the layout settles faster.
+  - Labels alternate above and below their nodes, collision spacing allows for label width, and zoomed out only the current and next ideas are labeled.
+  - A "focus" view (#8), centered on the current idea and zoomed to read, is a dev option to compare against fitting the whole map.
+- **Thinking (#12):** the tutor's dots are animated.
+
+### D38. Admins, invite-only mode, runtime settings: **Decided** (2026-10-18)
+From Drew's ToDo, with his choices: an emailed allowlist; runtime knobs (not every setting) in the dashboard.
+- **Runtime settings** (`app/runtime.py`):
+  - `.env` holds secrets, infrastructure and starting values. The admin overrides the listed knobs (invite-only, limits and caps, model profile and trial, citations, continuous placement, teaching cadences, retention) in `app_settings`.
+  - Each process re-reads them every 5 seconds, and policies, tutors and limits are rebuilt only when they change.
+  - Changes are validated like the environment's (including the prod safety checks) and logged.
+- **Proven emails:** an email counts when the sign-in provider vouches for it (`email_verified`), or when the learner opens a single-use link the app emails them.
+  - Keycloak's own verification would mean rebuilding its realm and losing local accounts; the app's link works with any provider.
+- **Admins:** `ADMIN_EMAIL` makes that account an admin once its email is proven, so a blank app gets its first admin. `learners.is_admin`, logged.
+- **Email:** an `EmailSender` speaking SMTP. In development Mailpit catches everything (http://localhost:8025); in production, Amazon SES's SMTP endpoint.
+- **Invite only:** while on, only admins and accounts whose proven email is on the invite list may use the app (`get_member`).
+  - Everyone else gets 403 `invite_only` before any anonymous learner is made; feedback stays open.
+  - Inviting emails the person; the start page explains what to do.
+- **Dashboard** (`/admin`):
+  - Feedback reviewed in order, filtered by sender, with the audit timeline; resolve and next.
+  - Invites, usage statistics, the settings, and dev options (alternatives for admins to compare, such as the map view).
+- **Alternatives for later:** making and removing admins from the dashboard; invite links; Keycloak verification on a fresh realm.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
