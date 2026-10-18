@@ -28,7 +28,7 @@ class Curricula(UseCase):
         if owner is None:
             raise InvalidInput(ErrorCode.LEARNER_NEEDED)
         limit = self._policies.usage.may_create_curriculum(
-            self._principal.kind, self._principal.plan, self._repo.count_curricula(owner)
+            self._principal.kind, self._principal.plan, self._repo.count_curricula()
         )
         if not limit.allowed:
             record_security(
@@ -48,7 +48,7 @@ class Curricula(UseCase):
         return summary_view(curriculum)
 
     def list(self) -> list[CurriculumSummaryView]:
-        return [summary_view(c) for c in self._repo.curricula(self._owner)]
+        return [summary_view(c) for c in self._repo.curricula()]
 
     def get(self, curriculum_id: uuid.UUID) -> CurriculumView:
         """A map as it stands. Only reads (review B3, B4): it's polled while a map grows."""

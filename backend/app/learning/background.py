@@ -28,7 +28,7 @@ from app.errors import ErrorCode
 from app.learning.base import Clock, SessionFactory
 from app.learning.mapping import concept_row, concept_rows, graph_from_rows
 from app.learning.presenters import needs_scoring
-from app.learning.repository import Repository
+from app.learning.repository import ANY_OWNER, Repository
 from app.llm import LLMError, LLMRefusalError
 from app.models import CurriculumRow, LessonRow
 from app.tutor import SessionEvidence, Tutor
@@ -233,7 +233,7 @@ class Reassessor:
             bind(curriculum_id=curriculum_id, level=audit_level),
             self._session_factory() as session,
         ):
-            repo = Repository(session)
+            repo = Repository(session, ANY_OWNER)  # a job, on a map a request checked
             curriculum = session.get(CurriculumRow, curriculum_id)
             if curriculum is None or curriculum.status is not CurriculumStatus.ACTIVE:
                 return

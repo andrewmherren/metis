@@ -61,7 +61,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 def _maps(session: Session, principal: Principal) -> int:
     if principal.learner_id is None:
         return 0
-    return Repository(session).count_curricula(principal.learner_id)
+    return Repository(session, principal.learner_id).count_curricula()
 
 
 @router.get("/me")

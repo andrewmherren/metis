@@ -31,16 +31,14 @@ GAUGE_HISTORY = timedelta(days=30)  # enough sessions for the learner's own base
 class Gauge:
     """The learning gauge for this request, read at most once (TECH_SPEC D26)."""
 
-    def __init__(
-        self, repo: Repository, policies: LearningPolicies, clock: Clock, owner: uuid.UUID | None
-    ) -> None:
-        self._repo, self._policies, self._clock, self._owner = repo, policies, clock, owner
+    def __init__(self, repo: Repository, policies: LearningPolicies, clock: Clock) -> None:
+        self._repo, self._policies, self._clock = repo, policies, clock
         self._reading: LoadReading | None = None
 
     def reading(self) -> LoadReading:
         if self._reading is None:
             now = self._clock()
-            events = self._repo.study_events(now - GAUGE_HISTORY, self._owner)
+            events = self._repo.study_events(now - GAUGE_HISTORY)
             self._reading = self._policies.gauge.read(events, now)
         return self._reading
 
@@ -102,16 +100,14 @@ class UseCase:
         self._policies = policies
         self._principal = principal
         self._owner = principal.learner_id
-        self._repo = Repository(session)
-        self._gauge = Gauge(self._repo, policies, clock, self._owner)
+        self._repo = Repository(session, self._owner)
+        self._gauge = Gauge(self._repo, policies, clock)
 
     def _map(self, curriculum_id: uuid.UUID, *, active: bool = True) -> MapContext:
         """Load a curriculum for this request and tag the audit trail with it."""
-        repo, owner = self._repo, self._owner
+        repo = self._repo
         curriculum = (
-            repo.active_curriculum(curriculum_id, owner)
-            if active
-            else repo.curriculum(curriculum_id, owner)
+            repo.active_curriculum(curriculum_id) if active else repo.curriculum(curriculum_id)
         )
         set_ids(curriculum_id=curriculum.id)
         return MapContext(repo, curriculum, self._gauge)

@@ -1,6 +1,11 @@
-"""Shared lookups and writes for the use cases (code review #2).
+"""Shared lookups and writes for the use cases.
 
 Only queries live here: no decisions, no LLM calls. Rows never leave the learning package.
+
+Ownership is structural (review S10, A2): a Repository is built for one owner, and every
+lookup of a map, lesson or assessment is scoped to it, so a new endpoint can't forget the
+check. Anyone else's ids are simply "not found", never a hint they exist. Background jobs,
+which act on ids an owner-checked request handed them, use `ANY_OWNER` explicitly.
 """
 
 import uuid
@@ -25,38 +30,62 @@ from app.models import (
 )
 
 
+class _AnyOwner:
+    """For background jobs only: they were handed ids an owner-checked request validated."""
+
+
+ANY_OWNER = _AnyOwner()
+Owner = uuid.UUID | None | _AnyOwner  # None: a visitor, who owns nothing
+
+
 class Repository:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, owner: Owner) -> None:
         self.session = session
+        self.owner = owner
+
+    def _owned(self, query, curriculum_id_column):
+        """Restrict a query to rows on this owner's maps."""
+        if isinstance(self.owner, _AnyOwner):
+            return query
+        return query.join(CurriculumRow, CurriculumRow.id == curriculum_id_column).where(
+            CurriculumRow.owner_id == self.owner
+        )
+
+    def _visitor(self) -> bool:
+        return self.owner is None
 
     # --- curricula ---
 
-    def curriculum(self, curriculum_id: uuid.UUID, owner: uuid.UUID | None) -> CurriculumRow:
-        """A curriculum, if `owner` owns it. Anyone else gets "not found", never a hint that
-        it exists."""
+    def curriculum(self, curriculum_id: uuid.UUID) -> CurriculumRow:
+        """A curriculum this owner owns; anyone else's is "not found"."""
         curriculum = self.session.get(CurriculumRow, curriculum_id)
-        if curriculum is None or owner is None or curriculum.owner_id != owner:
+        mine = isinstance(self.owner, _AnyOwner) or (
+            self.owner is not None and curriculum is not None and curriculum.owner_id == self.owner
+        )
+        if curriculum is None or not mine:
             raise NotFound(ErrorCode.MAP_NOT_FOUND)
         return curriculum
 
-    def active_curriculum(self, curriculum_id: uuid.UUID, owner: uuid.UUID | None) -> CurriculumRow:
-        curriculum = self.curriculum(curriculum_id, owner)
+    def active_curriculum(self, curriculum_id: uuid.UUID) -> CurriculumRow:
+        curriculum = self.curriculum(curriculum_id)
         if curriculum.status is not CurriculumStatus.ACTIVE:
             raise Conflict(ErrorCode.MAP_NOT_APPROVED)
         return curriculum
 
-    def curricula(self, owner: uuid.UUID | None) -> list[CurriculumRow]:
-        if owner is None:
+    def curricula(self) -> list[CurriculumRow]:
+        if not isinstance(self.owner, uuid.UUID):
             return []
         query = (
             select(CurriculumRow)
-            .where(CurriculumRow.owner_id == owner)
+            .where(CurriculumRow.owner_id == self.owner)
             .order_by(CurriculumRow.created_at.desc())
         )
         return list(self.session.scalars(query))
 
-    def count_curricula(self, owner: uuid.UUID) -> int:
-        query = select(func.count()).where(CurriculumRow.owner_id == owner)
+    def count_curricula(self) -> int:
+        if not isinstance(self.owner, uuid.UUID):
+            return 0
+        query = select(func.count()).where(CurriculumRow.owner_id == self.owner)
         return self.session.scalar(query) or 0
 
     # --- learner state ---
@@ -78,10 +107,16 @@ class Repository:
     # --- sessions ---
 
     def lesson(self, lesson_id: uuid.UUID, *, for_update: bool = False) -> LessonRow:
-        """A session; `for_update` locks the row and refreshes it from the database."""
-        lesson = self.session.get(
-            LessonRow, lesson_id, with_for_update=for_update, populate_existing=for_update
+        """A session on one of this owner's maps; `for_update` locks the row and refreshes
+        it from the database."""
+        if self._visitor():
+            raise NotFound(ErrorCode.LESSON_NOT_FOUND)
+        query = self._owned(
+            select(LessonRow).where(LessonRow.id == lesson_id), LessonRow.curriculum_id
         )
+        if for_update:
+            query = query.with_for_update(of=LessonRow).execution_options(populate_existing=True)
+        lesson = self.session.scalar(query)
         if lesson is None:
             raise NotFound(ErrorCode.LESSON_NOT_FOUND)
         return lesson
@@ -186,9 +221,17 @@ class Repository:
     # --- assessments ---
 
     def assessment(self, assessment_id: uuid.UUID, *, for_update: bool = False) -> AssessmentRow:
-        row = self.session.get(
-            AssessmentRow, assessment_id, with_for_update=for_update, populate_existing=for_update
+        if self._visitor():
+            raise NotFound(ErrorCode.ASSESSMENT_NOT_FOUND)
+        query = self._owned(
+            select(AssessmentRow).where(AssessmentRow.id == assessment_id),
+            AssessmentRow.curriculum_id,
         )
+        if for_update:
+            query = query.with_for_update(of=AssessmentRow).execution_options(
+                populate_existing=True
+            )
+        row = self.session.scalar(query)
         if row is None:
             raise NotFound(ErrorCode.ASSESSMENT_NOT_FOUND)
         return row
@@ -203,9 +246,10 @@ class Repository:
 
     # --- study events (the learning gauge) ---
 
-    def study_events(self, since: datetime, owner: uuid.UUID | None) -> list[StudyEvent]:
+    def study_events(self, since: datetime) -> list[StudyEvent]:
         """The learner's study across all their maps (the gauge is per learner)."""
-        if owner is None:
+        owner = self.owner
+        if not isinstance(owner, uuid.UUID):
             return []
         rows = self.session.scalars(
             select(StudyEventRow)
