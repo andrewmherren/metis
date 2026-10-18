@@ -1,0 +1,43 @@
+/* The start screen (HomePage, TECH_SPEC D30). */
+
+.home {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.start {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.start .brain {
+  display: block;
+  width: min(100%, 760px);
+  height: min(52vh, 460px);
+  margin: -0.5rem auto 0.25rem;
+  touch-action: pan-y;
+}
+
+.start h1 {
+  font-size: 1.9rem;
+}
+
+.start .topic-form {
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.subject-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.subject-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}

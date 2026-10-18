@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
 import { arrange } from "../lib/conversation";
 import { CitedText } from "./Citations";
+import "../styles/chat.css";
 
 interface LessonControls {
   onAdvance: () => void;

@@ -1,0 +1,260 @@
+/* The learn view: layout, the lesson card, refreshers, revisits, choices, under the map. */
+
+/* --- learning layout --- */
+
+/* The learn view fills the window below the header; only panels scroll (dev note #74). */
+.app:has(.learn) {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app:has(.learn) .app-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1500px;
+  padding: 1rem;
+}
+
+.learn {
+  height: 100%;
+  display: grid;
+  gap: 1rem;
+  transition: grid-template-columns 0.35s ease;
+}
+
+.learn.layout-chat {
+  grid-template-columns: minmax(260px, 0.42fr) minmax(0, 1fr);
+}
+
+.learn.layout-map {
+  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
+}
+
+.map-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto; /* short windows: scroll the info under the map, don't crush the map */
+}
+
+.learn-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow-y: auto; /* only matters for short content like the choice list */
+}
+
+.learn-main > .card {
+  margin: 0;
+}
+
+.learn-main > .lesson {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.map-header h2 {
+  margin: 0;
+}
+
+.map-header .actions {
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.feedback {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--warn-soft);
+}
+
+.feedback.good {
+  background: var(--accent-soft);
+}
+
+.feedback p {
+  margin-top: 0;
+}
+
+.choices {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: 400;
+}
+
+.choice:hover {
+  border-color: var(--accent);
+}
+
+.why {
+  margin-top: -0.25rem;
+}
+
+/* A refresher looks different from a lesson at a glance (feedback #3). */
+.card.lesson.refresher {
+  border-color: var(--refresh);
+  border-top: 4px solid var(--refresh);
+  background: linear-gradient(var(--refresh-soft), var(--surface) 9rem);
+}
+
+.card.lesson.refresher .eyebrow,
+.refresher-note {
+  color: var(--refresh);
+}
+
+.refresher-note {
+  margin: 0.15rem 0 0;
+}
+
+/* Revisiting a learned concept (ToDo: revisits). */
+.earlier-sessions {
+  margin-top: 0.75rem;
+}
+
+.earlier-sessions summary {
+  cursor: pointer;
+  color: var(--refresh);
+}
+
+.earlier-session {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--refresh-soft);
+}
+
+.earlier-session > p:first-child {
+  margin: 0;
+}
+
+/* --- full-height panels in the learn view --- */
+
+.graph.fill {
+  flex: 1 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.graph.fill .graph-canvas {
+  flex: 1;
+  min-height: 240px; /* the map stays usable; the panel scrolls on short windows */
+}
+
+.learn-main > .lesson .chat {
+  flex: 1;
+  min-height: 0;
+}
+
+.learn-main > .lesson .chat-log {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.lesson-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tag.muted-tag {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.choice.suggested {
+  border: 2px solid var(--warn);
+}
+
+/* --- under the map: up next, path to goal (dev notes #203, #212) --- */
+
+.map-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.map-info p {
+  margin: 0;
+}
+
+.map-info .pointable {
+  cursor: default;
+}
+
+.next-ring {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+@media (max-width: 900px) {
+  /* Small screens: stack the panels and let the page scroll normally. */
+  .app:has(.learn) {
+    height: auto;
+  }
+
+  .learn,
+  .learn.layout-chat,
+  .learn.layout-map {
+    height: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .graph.fill .graph-canvas {
+    height: 320px;
+  }
+
+  .learn-main > .lesson .chat-log {
+    max-height: 70vh;
+  }
+}

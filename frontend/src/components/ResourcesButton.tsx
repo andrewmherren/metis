@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { api, type LessonResources, type LinkSource } from "../api";
 import { safeHref } from "../lib/links";
+import "../styles/resources.css";
 
 /**
  * Practice ideas and links for going further (dev note #74, TECH_SPEC D23). Fetched in the

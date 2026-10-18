@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 
 import { api } from "../api";
 import { devContext } from "../devContext";
+import "../styles/feedback.css";
 
 type ContextLevel = "none" | "anonymous" | "full";
 

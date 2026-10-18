@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { type AccountSettings, type AuditLevel, type Me } from "../api";
 import { useAccount } from "../account";
+import "../styles/account.css";
 
 const THEMES: { value: AccountSettings["theme"]; title: string }[] = [
   { value: "system", title: "Match my device" },

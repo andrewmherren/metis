@@ -1,0 +1,22 @@
+/* Citations (TECH_SPEC D33): small numbered links in the text, and the Sources list. */
+sup.cite {
+  font-size: 0.7em;
+  line-height: 0;
+  margin-left: 0.1em;
+}
+
+sup.cite a {
+  text-decoration: none;
+  padding: 0 0.15em;
+  border-radius: 3px;
+  background: var(--accent-soft);
+}
+
+.source-list {
+  padding-left: 1.4rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.source-list li {
+  margin-bottom: 0.4rem;
+}

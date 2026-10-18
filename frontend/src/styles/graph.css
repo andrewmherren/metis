@@ -1,0 +1,64 @@
+/* The concept map (ConceptGraph). */
+
+.graph {
+  width: 100%;
+  margin: 0.75rem 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  vertical-align: -0.1rem;
+}
+
+.graph-scores {
+  opacity: 0.85;
+  font-size: 0.9em;
+}
+
+.legend-size {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: help;
+}
+
+.size-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.size-dots span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+
+.size-dots span + span {
+  width: 12px;
+  height: 12px;
+}

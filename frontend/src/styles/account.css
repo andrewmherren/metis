@@ -1,0 +1,22 @@
+/* --- account (TECH_SPEC D27) --- */
+
+.account-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.account-menu button {
+  padding: 0.45rem 0.9rem;
+}
+
+.account-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.account-panel h2 {
+  margin: 0.5rem 0 0;
+}

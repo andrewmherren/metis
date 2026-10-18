@@ -4,6 +4,7 @@ import ForceGraph2D, { type ForceGraphMethods, type NodeObject } from "react-for
 
 import type { Concept } from "../api";
 import { cssVar, LEGEND, STATUS_LABELS, statusColor } from "./statusStyle";
+import "../styles/graph.css";
 
 interface GraphNode {
   id: string;

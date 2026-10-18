@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { api, type LoadReading } from "../api";
+import "../styles/gauge.css";
 
 const ABOUT =
   "Memory research suggests we can hold only a few new ideas at once, that spacing study " +

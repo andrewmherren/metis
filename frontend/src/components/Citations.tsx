@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { Lesson } from "../api";
 import { safeHref } from "../lib/links";
+import "../styles/citations.css";
 
 type Source = Lesson["sources"][number];
 

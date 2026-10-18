@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useAccount } from "../account";
+import "../styles/theme-switch.css";
 
 /** Lower corner, on every page: flip between light and dark (the account menu has more). */
 export default function ThemeSwitch() {

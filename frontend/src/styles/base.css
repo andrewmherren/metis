@@ -1,0 +1,310 @@
+/* Tokens, elements and shared building blocks used across components. Each
+   component's own styles live next to it in this folder (review A7). */
+
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5f6670;
+  --border: #e3e1da;
+  --accent: #2f6f5e;
+  --accent-text: #ffffff;
+  --accent-soft: #e4f1ec;
+  --warn: #9a5b00;
+  --warn-soft: #fbf0dc;
+  --refresh: #6b4fbb; /* refreshers: questions on what's already learned (feedback #3) */
+  --refresh-soft: #f1ecfb;
+  --error: #b42318;
+  --locked: #a3a8ae;
+  --edge: #c9c6bd;
+  --node-passed: #2f9e6e;
+  --node-skipped: #a8d8c0;
+  --node-unproven: #e8b931;
+  --node-learning: #4a86d8;
+  --node-available: #ffffff;
+  --node-locked: #d9d7d0;
+  --radius: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* Set by theme.ts from the learner's choice or the system setting. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15171a;
+  --surface: #1e2125;
+  --text: #e8eaed;
+  --muted: #a0a6ad;
+  --border: #2e3237;
+  --accent: #5fb39a;
+  --accent-text: #0f1a16;
+  --accent-soft: #1f3530;
+  --warn: #e0a84a;
+  --warn-soft: #3a2e1a;
+  --refresh: #b49cf0;
+  --refresh-soft: #2a2340;
+  --error: #f2877d;
+  --locked: #6b7178;
+  --edge: #4a4f56;
+  --node-passed: #3fbf86;
+  --node-skipped: #2f5f4a;
+  --node-unproven: #d9a521;
+  --node-learning: #5b97e8;
+  --node-available: #e8eaed;
+  --node-locked: #3a3e44;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  padding: 0.6rem 1.1rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+input,
+textarea {
+  font: inherit;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.error {
+  color: var(--error);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.app-main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.topic-form,
+.ask-row {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.topic-form button,
+.ask-row button {
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .topic-form,
+  .ask-row {
+    flex-direction: column;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 0 0 0.25rem;
+}
+
+.explanation {
+  font-size: 1.05rem;
+}
+
+.example {
+  padding: 0.75rem 1rem;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+button.icon {
+  padding: 0.4rem 0.7rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* --- status and spinner --- */
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mode-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.mode {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mode input {
+  width: auto;
+  grid-row: span 2;
+}
+
+.mode.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.settings {
+  position: relative;
+}
+
+.flyout {
+  position: absolute;
+  right: 0;
+  top: 2.75rem;
+  z-index: 10;
+  width: min(360px, 85vw);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+
+.note {
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: var(--warn-soft);
+}
+
+button.link {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.mode-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface); /* stands out from the lesson bar (dev note #199) */
+}
+
+.mode-switch button {
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0.4rem 0.9rem;
+}
+
+.mode-switch button.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}

@@ -5,6 +5,7 @@ import { useAccount } from "../account";
 import BrainCanvas from "../components/BrainCanvas";
 import { api, ApiError, type CurriculumSummary } from "../api";
 import { useTypewriter } from "../lib/typewriter";
+import "../styles/home.css";
 
 // Typed into the empty topic box, one after another, to show what people can ask for.
 const EXAMPLES = [

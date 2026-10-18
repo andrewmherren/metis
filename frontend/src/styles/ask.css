@@ -1,0 +1,13 @@
+/* Asking about something later on the map (AskQuestion). */
+
+.ask label {
+  font-weight: 600;
+}
+
+.ask-result {
+  margin-top: 0.75rem;
+}
+
+.ask-result p {
+  margin: 0.25rem 0;
+}

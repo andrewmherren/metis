@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { api, type QuestionResult } from "../api";
+import "../styles/ask.css";
 
 /** Tangents get a one-line answer now and a full one when their concept comes up. */
 export default function AskQuestion({ curriculumId }: { curriculumId: string }) {
