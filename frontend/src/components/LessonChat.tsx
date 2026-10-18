@@ -54,6 +54,10 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const { shown, waiting } = arrange(messages);
+  const latency = useAnswerLatency(
+    waiting ? `${lesson.id}:${messages.indexOf(waiting)}` : null,
+    mode === "answer" && !busy,
+  );
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Give focus back to the box once the tutor has replied, so the learner can keep typing.
@@ -72,12 +76,13 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
     event.preventDefault();
     if (!draft.trim()) return;
     const text = draft;
+    const latencyMs = mode === "answer" ? latency.take() : null;
     setMessages([...messages, { role: "learner", text, mode }]);
     setDraft("");
     setBusy(true);
     setError(null);
     try {
-      onReply(await api.reply(lesson.id, text, mode));
+      onReply(await api.reply(lesson.id, text, mode, latencyMs));
     } catch (err) {
       setMessages(messages);
       setDraft(text);
@@ -117,7 +122,10 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
             ref={inputRef}
             rows={3}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              latency.keystroke();
+              setDraft(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -136,6 +144,51 @@ export default function LessonChat({ lesson, intro, controls, onReply }: Props) 
       {error && <p className="error">{error}</p>}
     </div>
   );
+}
+
+/**
+ * How long the learner took to start answering: from the question appearing to their first
+ * keystroke, not counting time the page was hidden. A signal for the learning gauge (D26):
+ * time to start is about thinking, while total time mostly reflects how much they wrote.
+ */
+function useAnswerLatency(questionKey: string | null, active: boolean) {
+  const shownAt = useRef<number | null>(null);
+  const hiddenMs = useRef(0);
+  const hiddenSince = useRef<number | null>(null);
+  const measured = useRef<number | null>(null);
+
+  useEffect(() => {
+    const now = performance.now();
+    shownAt.current = questionKey && active ? now : null;
+    hiddenMs.current = 0;
+    hiddenSince.current = document.hidden ? now : null;
+    measured.current = null;
+  }, [questionKey, active]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      const now = performance.now();
+      if (document.hidden) hiddenSince.current = now;
+      else if (hiddenSince.current !== null) {
+        hiddenMs.current += now - hiddenSince.current;
+        hiddenSince.current = null;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  return {
+    keystroke() {
+      if (shownAt.current === null || measured.current !== null) return;
+      measured.current = Math.round(performance.now() - shownAt.current - hiddenMs.current);
+    },
+    take(): number | null {
+      const value = measured.current;
+      shownAt.current = null;
+      return value;
+    },
+  };
 }
 
 function Bubble({ message: m, className = "" }: { message: Message; className?: string }) {

@@ -14,6 +14,7 @@ import AskQuestion from "./AskQuestion";
 import AssessmentPanel from "./AssessmentPanel";
 import ConceptGraph from "./ConceptGraph";
 import LessonChat from "./LessonChat";
+import LoadGauge from "./LoadGauge";
 import ResourcesButton from "./ResourcesButton";
 import SettingsFlyout from "./SettingsFlyout";
 
@@ -25,7 +26,7 @@ type Phase =
   | { kind: "done" }
   | { kind: "error"; message: string };
 
-const QUICK_CHECKS: Lesson["reason"][] = ["probe", "review", "verify"];
+const QUICK_CHECKS: Lesson["reason"][] = ["probe", "review", "verify", "retrieval"];
 
 const REASON_LABELS: Record<Lesson["reason"], string> = {
   new: "New idea",
@@ -33,6 +34,7 @@ const REASON_LABELS: Record<Lesson["reason"], string> = {
   review: "Quick review",
   verify: "Quick check on something you skipped",
   probe: "A quick question first",
+  retrieval: "Quick refresher",
 };
 
 interface Props {
@@ -49,6 +51,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   const [hoveredOption, setHoveredOption] = useState<string | null>(null); // dev note #68
   const [showSuggestion, setShowSuggestion] = useState(false); // dev note #66
   const [pointAt, setPointAt] = useState<string | null>(null); // hovered "where next" (#203)
+  const [activity, setActivity] = useState(0); // bumps after each answer: re-read the gauge
   useEffect(() => {
     setShowSuggestion(false);
     setPointAt(null);
@@ -70,6 +73,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           reason: step.suggestion_reason,
         });
       else setPhase({ kind: "done" });
+      setActivity((n) => n + 1);
       onProgress();
     },
     [onProgress],
@@ -188,6 +192,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
               {lessons(curriculum.recommended_to_goal)}
             </p>
           )}
+          <LoadGauge refreshKey={activity} />
           <p className="muted">Click any idea to learn it, practice it, or start there.</p>
         </div>
       </section>
@@ -346,6 +351,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
                     }
               }
               onReply={(result) => {
+                setActivity((n) => n + 1);
                 setPhase({ ...lessonPhase, lesson: result.lesson, result });
                 if (result.round_done) onProgress();
               }}
@@ -354,6 +360,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
             {lessonPhase.lesson.finished && lessonPhase.result && (
               <QuickCheckOutcome
                 probe={lessonPhase.lesson.reason === "probe"}
+                retrieval={lessonPhase.lesson.reason === "retrieval"}
                 result={lessonPhase.result}
                 onContinue={loadNext}
               />
@@ -385,21 +392,28 @@ function upNextText(next: UpNext, titles: Map<string, string>): string {
     review: " (a quick review)",
     verify: " (a quick check on something you skipped)",
     probe: " (a quick question first)",
+    retrieval: " (a quick refresher)",
   };
   return `${title}${kinds[next.reason ?? "new"] ?? ""}`;
 }
 
 function QuickCheckOutcome({
   probe,
+  retrieval,
   result,
   onContinue,
 }: {
   probe: boolean;
+  retrieval: boolean;
   result: ReplyResult;
   onContinue: () => void;
 }) {
   let message: string;
-  if (probe) {
+  if (retrieval) {
+    message = result.passed
+      ? "Still there: nicely recalled."
+      : "No problem. We'll bring it back for a proper review soon.";
+  } else if (probe) {
     message = result.passed
       ? "You already know this. We'll build on it."
       : "Thanks, that helps. We'll cover what you need along the way.";

@@ -64,7 +64,7 @@ export interface UpNext {
 export interface Lesson {
   id: string;
   concept_key: string;
-  reason: "new" | "continue" | "review" | "verify" | "probe";
+  reason: "new" | "continue" | "review" | "verify" | "probe" | "retrieval";
   why: string;
   explanation: string | null;
   example: string | null;
@@ -118,6 +118,16 @@ export interface Assessment {
   placed: string[];
 }
 
+// The learning gauge (TECH_SPEC D26): advisory only, across all maps.
+export interface LoadReading {
+  load: number; // 0-100
+  zone: "green" | "yellow" | "red";
+  reason: string;
+  session_minutes: number;
+  today_minutes: number;
+  daily_low: boolean; // the day's reserve is nearly spent
+}
+
 export interface DevNote {
   text: string;
   page: string;
@@ -163,8 +173,13 @@ export const api = {
     request<NextStep>("POST", `/curricula/${id}/start`, { concept_key: conceptKey }),
   moveOn: (id: string, conceptKey: string) =>
     request<Curriculum>("POST", `/curricula/${id}/move-on`, { concept_key: conceptKey }),
-  reply: (lessonId: string, message: string, mode: ChatMode) =>
-    request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, { message, mode }),
+  reply: (lessonId: string, message: string, mode: ChatMode, latencyMs?: number | null) =>
+    request<ReplyResult>("POST", `/lessons/${lessonId}/reply`, {
+      message,
+      mode,
+      latency_ms: latencyMs ?? null,
+    }),
+  load: () => request<LoadReading>("GET", "/load"),
   advance: (lessonId: string) => request<NextStep>("POST", `/lessons/${lessonId}/advance`),
   startAssessment: (id: string) => request<Assessment>("POST", `/curricula/${id}/assessment`),
   replyAssessment: (assessmentId: string, message: string) =>

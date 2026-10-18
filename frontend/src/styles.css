@@ -298,6 +298,7 @@ textarea {
   flex-direction: column;
   min-height: 0;
   margin: 0;
+  overflow-y: auto; /* short windows: scroll the info under the map, don't crush the map */
 }
 
 .learn-main {
@@ -710,7 +711,7 @@ button.advance:disabled {
 /* --- full-height panels in the learn view --- */
 
 .graph.fill {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -718,7 +719,7 @@ button.advance:disabled {
 
 .graph.fill .graph-canvas {
   flex: 1;
-  min-height: 0;
+  min-height: 240px; /* the map stays usable; the panel scrolls on short windows */
 }
 
 .learn-main > .lesson .chat {
@@ -914,4 +915,52 @@ button.attention {
   .bubble.returning {
     animation: none;
   }
+}
+
+/* --- the learning gauge (dev note #253) --- */
+
+.load-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.15rem 0;
+}
+
+.load-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  cursor: help;
+}
+
+.load-meter {
+  flex: 1;
+  min-width: 80px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.load-meter span {
+  display: block;
+  height: 100%;
+  /* Green while learning well, through yellow from ~75%, red at 100%. */
+  background-image: linear-gradient(
+    90deg,
+    var(--node-passed) 0%,
+    var(--node-passed) 70%,
+    var(--node-unproven) 85%,
+    var(--error) 100%
+  );
+  background-repeat: no-repeat;
+  transition: width 0.6s ease;
+}
+
+.load-gauge.red p {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  background: var(--warn-soft);
 }
