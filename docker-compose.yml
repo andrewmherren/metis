@@ -58,5 +58,19 @@ services:
     depends_on:
       - backend
 
+  # End-to-end tests (e2e/README.md): `docker compose --profile e2e run --rm e2e`
+  e2e:
+    profiles: ["e2e"]
+    image: mcr.microsoft.com/playwright:v1.64.1-noble # browsers match @playwright/test 1.64.1
+    working_dir: /e2e
+    command: sh -c "npm install --no-audit --no-fund && npx playwright test"
+    environment:
+      BASE_URL: http://frontend:5173
+      API_URL: http://backend:8000
+    volumes:
+      - ./e2e:/e2e
+      - /e2e/node_modules
+    # No depends_on: starting dependencies would recreate the backend on the configured model.
+
 volumes:
   pgdata:

@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+import { deleteMap, GOOD, send, startMap } from "./helpers";
+
+test("a learner draws a map, learns an idea to 100% and moves on", async ({ page }) => {
+  const id = await startMap(page, "e2e: how bread rises");
+
+  await expect(page.getByText(/Up next:/)).toBeVisible();
+  const next = page.getByRole("button", { name: "Next lesson →" });
+  await expect(next).toBeDisabled();
+
+  await send(page, GOOD);
+  await send(page, GOOD);
+  await expect(page.getByText("Your understanding: 100%")).toBeVisible();
+  await expect(next).toBeEnabled();
+
+  const firstTitle = await page.getByRole("heading", { level: 1 }).textContent();
+  await next.click();
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(firstTitle ?? "");
+  await expect(page.getByText("Learning load")).toBeVisible();
+
+  await deleteMap(page, id);
+});
+
+test("asking a question tucks the tutor's question aside until the learner answers", async ({
+  page,
+}) => {
+  const id = await startMap(page, "e2e: how tides work");
+
+  await page.getByRole("tab", { name: "Ask a question" }).click();
+  const waiting = page.getByRole("button", { name: /The tutor's question is waiting/ });
+  await expect(waiting).toBeVisible();
+  await send(page, "What does this word mean?");
+  await expect(page.getByText("Your question")).toBeVisible();
+
+  await waiting.click(); // back to answering: the question returns at the end
+  await expect(page.getByRole("tab", { name: "Answer" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".bubble").last()).toContainText("In your own words");
+
+  await deleteMap(page, id);
+});

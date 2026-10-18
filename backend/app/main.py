@@ -90,6 +90,7 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "database": "ok" if database_is_reachable() else "unreachable",
+        "llm": get_settings().llm_provider,  # e2e tests refuse to run unless this is "fake"
     }
 
 
