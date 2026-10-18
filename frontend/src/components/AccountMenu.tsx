@@ -1,8 +1,7 @@
 import { useState } from "react";
 
-import { type AuditLevel, type AccountSettings } from "../api";
+import { type AccountSettings, type AuditLevel, type Me } from "../api";
 import { useAccount } from "../account";
-import { themeChoice } from "../theme";
 
 const THEMES: { value: AccountSettings["theme"]; title: string }[] = [
   { value: "system", title: "Match my device" },
@@ -51,26 +50,29 @@ export default function AccountMenu() {
           </button>
         </>
       )}
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label="Account settings"
-        title="Account settings"
-      >
-        {me?.signed_in ? `${me.email ?? "Account"} ▾` : "⚙"}
-      </button>
-      {open && <AccountSettingsPanel onClose={() => setOpen(false)} />}
+      {/* Settings are an account's; until then the corner theme switch is the only one. */}
+      {me?.signed_in && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label="Account settings"
+          title="Account settings"
+        >
+          {`${me.email ?? "Account"} ▾`}
+        </button>
+      )}
+      {open && me?.signed_in && <AccountSettingsPanel me={me} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function AccountSettingsPanel({ onClose }: { onClose: () => void }) {
+/** Only for a signed-in learner, so their settings are always saved ones. */
+function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) {
   const account = useAccount();
-  const me = account.me;
-  const theme = me?.saved ? me.settings.theme : themeChoice();
-  const audit = me?.settings.audit_level ?? "off";
+  const theme = me.settings.theme;
+  const audit = me.settings.audit_level;
 
   return (
     <div className="flyout card account-panel" role="dialog" aria-label="Account settings">
@@ -105,7 +107,6 @@ function AccountSettingsPanel({ onClose }: { onClose: () => void }) {
               type="radio"
               name="audit-level"
               checked={audit === option.value}
-              disabled={!me?.saved}
               onChange={() => account.saveSettings({ audit_level: option.value })}
             />
             <strong>{option.title}</strong>
@@ -113,20 +114,13 @@ function AccountSettingsPanel({ onClose }: { onClose: () => void }) {
           </label>
         ))}
       </div>
-      {!me?.saved && <p className="muted small">Available once you've started a map.</p>}
-
-      {me && (
-        <p className="muted small">
-          {me.maps} of {me.max_maps} maps used
-          {!me.signed_in && account.canSignIn && " · create a free account for more"}
-        </p>
-      )}
+      <p className="muted small">
+        {me.maps} of {me.max_maps} maps used
+      </p>
       <div className="actions">
-        {me?.signed_in && (
-          <button type="button" className="secondary" onClick={account.signOut}>
-            Log out
-          </button>
-        )}
+        <button type="button" className="secondary" onClick={account.signOut}>
+          Log out
+        </button>
         <button type="button" className="secondary" onClick={onClose}>
           Close
         </button>

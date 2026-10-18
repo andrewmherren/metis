@@ -4,8 +4,8 @@ import { cssVar } from "./statusStyle";
 
 /**
  * The start screen's brain (TECH_SPEC D30): a network of nodes shaped like a brain on a
- * branching stem, a hint of the knowledge graph inside. It turns slowly; the mouse moves
- * through it like something with weight, nudging nearby nodes, which spring back home. Each
+ * short stem, a hint of the knowledge graph inside. It turns slowly; the mouse brushes
+ * through it, nudging nearby nodes along the way it moves, and they spring back home. Each
  * node also drifts a little on its own, so it feels alive. Plain canvas + a little 3D math:
  * no 3D library for one decoration.
  */
@@ -18,6 +18,7 @@ interface Node {
   vx: number;
   vy: number;
   hub: boolean; // a brighter node, like a concept
+  give: number; // how easily the mouse moves it (0.3-1), so neighbors don't move as one
 }
 
 const NODE_COUNT = 300;
@@ -27,8 +28,11 @@ const TURN_SPEED = 0.12; // radians a second
 const TILT = 0.28; // looking slightly down on it
 const SPRING = 0.045; // pull back home
 const FRICTION = 0.86; // how quickly a nudge dies away
-const MOUSE_RADIUS = 90; // px
-const MOUSE_PUSH = 1.3; // kept small: just enough to show it responds
+const MOUSE_RADIUS = 70; // px
+// Nodes are pushed along the mouse's own motion, not away from the cursor: a radial push
+// moves everything near the cursor together and looks like a lens bulging the picture.
+const MOUSE_DRAG = 0.05; // share of the mouse's movement passed on
+const MOUSE_SPREAD = 0.025; // a little sideways give, scaled by speed
 
 export default function BrainCanvas({ className }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -83,10 +87,10 @@ export default function BrainCanvas({ className }: { className?: string }) {
       const t = now / 1000;
       const accent = cssVar("--accent");
       const glow = cssVar("--node-learning");
-      // The shape runs from about +1.15 (the top of the brain) to -1.3 (the stem's roots).
-      const scale = Math.min(width * 0.36, height / 2.7);
+      // The shape runs from about +1.15 (the top of the brain) to -0.85 (the base of the stem).
+      const scale = Math.min(width * 0.36, height / 2.3);
       const cx = width / 2;
-      const cy = height / 2 - 0.08 * scale;
+      const cy = height / 2 + 0.1 * scale;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const cosT = Math.cos(TILT);
@@ -110,10 +114,12 @@ export default function BrainCanvas({ className }: { className?: string }) {
           const dx = sx + node.ox - mouse.x;
           const dy = sy + node.oy - mouse.y;
           const distance = Math.hypot(dx, dy);
-          if (distance < MOUSE_RADIUS && distance > 0.001) {
-            const falloff = (1 - distance / MOUSE_RADIUS) ** 2;
-            node.vx += (dx / distance) * falloff * MOUSE_PUSH + mouse.vx * 0.03 * falloff;
-            node.vy += (dy / distance) * falloff * MOUSE_PUSH + mouse.vy * 0.03 * falloff;
+          const speed = Math.hypot(mouse.vx, mouse.vy);
+          if (distance < MOUSE_RADIUS && distance > 0.001 && speed > 0.5) {
+            const falloff = (1 - distance / MOUSE_RADIUS) ** 2 * node.give;
+            const spread = MOUSE_SPREAD * speed * falloff;
+            node.vx += mouse.vx * MOUSE_DRAG * falloff + (dx / distance) * spread;
+            node.vy += mouse.vy * MOUSE_DRAG * falloff + (dy / distance) * spread;
           }
           node.vx = (node.vx - node.ox * SPRING) * FRICTION;
           node.vy = (node.vy - node.oy * SPRING) * FRICTION;
@@ -165,7 +171,7 @@ export default function BrainCanvas({ className }: { className?: string }) {
   return <canvas ref={canvasRef} className={className} aria-hidden />;
 }
 
-/** Points on and inside a brain shape, a branching stem below, linked to near neighbors. */
+/** Points on and inside a brain shape, a short stem below, linked to near neighbors. */
 function buildBrain(): { nodes: Node[]; links: [number, number][] } {
   const random = seeded(7);
   const homes: [number, number, number][] = [];
@@ -187,12 +193,17 @@ function buildBrain(): { nodes: Node[]; links: [number, number][] } {
     homes.push([x, y + 0.15, z]);
   }
 
-  // The stem: a trunk down from the base, branching like roots of a tree.
+  // The stem: a short, thick trunk (rings of points) leaning back a little, flaring slightly
+  // at its base.
   const stem: [number, number, number][] = [];
-  for (let i = 0; i < 10; i++) stem.push([-0.15 - i * 0.03, -0.25 - i * 0.11, 0]);
-  for (const side of [-1, 1]) {
-    for (let i = 1; i <= 5; i++) stem.push([-0.2 - i * 0.12, -0.55 - i * 0.07, side * i * 0.07]);
-    for (let i = 1; i <= 5; i++) stem.push([-0.35 + i * 0.1, -0.85 - i * 0.05, side * i * 0.05]);
+  for (let level = 0; level < 6; level++) {
+    const y = -0.28 - level * 0.1;
+    const radius = 0.11 + (level >= 4 ? (level - 3) * 0.04 : 0);
+    const count = 5;
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * 2 * Math.PI + level * 0.6;
+      stem.push([-0.18 - level * 0.035 + radius * Math.cos(a), y, radius * Math.sin(a)]);
+    }
   }
   homes.push(...stem);
 
@@ -204,6 +215,7 @@ function buildBrain(): { nodes: Node[]; links: [number, number][] } {
     vx: 0,
     vy: 0,
     hub: random() < 0.07,
+    give: 0.3 + 0.7 * random(),
   }));
 
   const links = new Set<string>();

@@ -4,6 +4,15 @@ import { Link, useNavigate } from "react-router";
 import { useAccount } from "../account";
 import BrainCanvas from "../components/BrainCanvas";
 import { api, ApiError, type CurriculumSummary } from "../api";
+import { useTypewriter } from "../lib/typewriter";
+
+// Typed into the empty topic box, one after another, to show what people can ask for.
+const EXAMPLES = [
+  "Teach me about stock investing",
+  "I want to learn how AI works",
+  "What are the basics of cooking?",
+  "How do I start a small business?",
+];
 
 const STATUS_NOTES: Record<CurriculumSummary["status"], string> = {
   generating: "Building map…",
@@ -20,6 +29,9 @@ export default function HomePage() {
   const [atLimit, setAtLimit] = useState(false); // the plan's map limit (TECH_SPEC D27)
   const account = useAccount();
   const [curricula, setCurricula] = useState<CurriculumSummary[]>([]);
+  const [focused, setFocused] = useState(false);
+  // Paused while the learner is in the box, or once they've typed something of their own.
+  const example = useTypewriter(EXAMPLES, focused || topic.length > 0);
 
   useEffect(() => {
     api.listCurricula().then(setCurricula).catch(() => setCurricula([]));
@@ -54,8 +66,10 @@ export default function HomePage() {
         <form onSubmit={create} className="topic-form">
           <input
             aria-label="Topic"
-            placeholder="e.g. stock investing, how vaccines work, music theory"
+            placeholder={example}
             value={topic}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             maxLength={200}
             onChange={(e) => setTopic(e.target.value)}
             disabled={creating}

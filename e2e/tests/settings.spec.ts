@@ -11,8 +11,8 @@ test("the corner switch changes the theme at once, and it's remembered", async (
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-  await page.getByRole("button", { name: "Account settings" }).click();
-  await expect(page.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  // Settings belong to an account; an anonymous learner has only the corner switch.
+  await expect(page.getByRole("button", { name: "Account settings" })).toHaveCount(0);
 
   await deleteMap(page, id);
 });
