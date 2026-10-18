@@ -54,7 +54,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
     ```
 - **Citations** (`CITATIONS=true` by default): lessons are written from a web search and cite what they used. Each search costs about 1 cent plus the pages read, and adds roughly 20-40 seconds to preparing a lesson. Set `CITATIONS=false` to turn it off.
 - **Continuous placement** (`CONTINUOUS_PLACEMENT=true` by default): one extra model call, in the background, each time a lesson is learned.
-- After changing `.env`: `docker compose up -d backend` (restarts with the new values). Settings changed in the admin dashboard take effect within seconds and win over `.env` until reset there.
+- After changing `.env`: `docker compose up -d --force-recreate backend`. A container only reads `.env` when it's created; `docker compose restart` keeps the old values. Settings changed in the admin dashboard take effect within seconds and win over `.env` until reset there.
 
 ## Day to day
 
