@@ -1,9 +1,10 @@
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, Request, Response
+from fastapi import BackgroundTasks, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -24,19 +25,17 @@ from app.learning import (
     Assessments,
     Clock,
     Curricula,
-    CurriculumGenerator,
-    CurriculumScorer,
     Feedback,
     LearningGauge,
     LearningPolicies,
     Lessons,
     Path,
-    Reassessor,
     SessionFactory,
     Tangents,
     build_policies,
 )
 from app.learning.base import UseCase
+from app.learning.jobs import AfterResponse, JobQueue, JobRunner
 from app.tutor import Tutor
 from app.tutor.factory import Tutors, build_tutors
 
@@ -159,31 +158,21 @@ def _use_case[T: UseCase](cls: type[T], principal_dep=get_principal):
     return build
 
 
-def get_generator(
+def get_jobs(
+    background: BackgroundTasks,
     factory: Annotated[SessionFactory, Depends(get_session_factory)],
     tutors: Annotated[Tutors, Depends(get_tutors)],
     clock: Annotated[Clock, Depends(get_clock)],
-    learner: Annotated[Principal, Depends(get_learner)],
-) -> CurriculumGenerator:
-    return CurriculumGenerator(factory, _tutor_for(learner, tutors), clock)
+) -> JobQueue:
+    """Background work (review A4): in this server after the response, for now."""
 
+    def tutor_for_owner(owner: uuid.UUID | None) -> Tutor:
+        with factory() as session:
+            principal = Learners(session, clock, None).principal_of(owner)
+            session.commit()
+        return _tutor_for(principal, tutors)
 
-def get_scorer(
-    factory: Annotated[SessionFactory, Depends(get_session_factory)],
-    tutors: Annotated[Tutors, Depends(get_tutors)],
-    clock: Annotated[Clock, Depends(get_clock)],
-    principal: Annotated[Principal, Depends(get_principal)],
-) -> CurriculumScorer:
-    return CurriculumScorer(factory, _tutor_for(principal, tutors), clock)
-
-
-def get_reassessor(
-    factory: Annotated[SessionFactory, Depends(get_session_factory)],
-    tutors: Annotated[Tutors, Depends(get_tutors)],
-    clock: Annotated[Clock, Depends(get_clock)],
-    principal: Annotated[Principal, Depends(get_principal)],
-) -> Reassessor:
-    return Reassessor(factory, _tutor_for(principal, tutors), clock)
+    return AfterResponse(background.add_task, JobRunner(factory, tutor_for_owner, clock))
 
 
 ModelCall = Depends(one_model_request_at_a_time)
@@ -198,6 +187,4 @@ AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
 TangentsDep = Annotated[Tangents, Depends(_use_case(Tangents))]
 GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
 FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback))]
-Generator = Annotated[CurriculumGenerator, Depends(get_generator)]
-Scorer = Annotated[CurriculumScorer, Depends(get_scorer)]
-ReassessorDep = Annotated[Reassessor, Depends(get_reassessor)]
+Jobs = Annotated[JobQueue, Depends(get_jobs)]

@@ -3,21 +3,19 @@ threadpool instead of stalling the event loop."""
 
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, status
+from fastapi import APIRouter, status
 
 from app.api.deps import (
     AssessmentsDep,
     CreatingCurriculaDep,
     CurriculaDep,
     GaugeDep,
-    Generator,
+    Jobs,
     LearnerDep,
     LessonsDep,
     ModelCall,
     PathDep,
     PrincipalDep,
-    ReassessorDep,
-    Scorer,
     TangentsDep,
 )
 from app.api.schemas import (
@@ -37,6 +35,7 @@ from app.api.schemas import (
     RevisitOut,
     SettingsRequest,
 )
+from app.learning.jobs import Job, JobKind
 from app.tutor.resources import LessonResources
 
 router = APIRouter(prefix="/api")
@@ -52,12 +51,11 @@ def create_curriculum(
     body: CreateCurriculumRequest,
     curricula: CreatingCurriculaDep,
     learner: LearnerDep,
-    generator: Generator,
-    background: BackgroundTasks,
+    jobs: Jobs,
 ) -> CurriculumSummary:
     """Starts generating the map; poll GET /curricula/{id} to watch it grow."""
     curriculum = curricula.start(body.topic)
-    background.add_task(generator.run, curriculum.id, learner.settings.audit_level)
+    jobs.submit(Job(JobKind.GENERATE_MAP, curriculum.id, learner.settings.audit_level))
     return CurriculumSummary.of(curriculum)
 
 
@@ -95,12 +93,11 @@ def next_step(
     curriculum_id: uuid.UUID,
     path: PathDep,
     principal: PrincipalDep,
-    scorer: Scorer,
-    background: BackgroundTasks,
+    jobs: Jobs,
 ) -> NextOut:
     result = path.next(curriculum_id)
     # Maps made before scores existed get scored once (D24); usually just one read.
-    background.add_task(scorer.run, curriculum_id, principal.settings.audit_level)
+    jobs.submit(Job(JobKind.SCORE_MAP, curriculum_id, principal.settings.audit_level))
     return NextOut.of(result)
 
 
@@ -131,12 +128,11 @@ def reply(
     body: ReplyRequest,
     lessons: LessonsDep,
     principal: PrincipalDep,
-    reassessor: ReassessorDep,
-    background: BackgroundTasks,
+    jobs: Jobs,
 ) -> ReplyOut:
     result = lessons.reply(lesson_id, body.message, body.mode, body.latency_ms)
     if result.reassess is not None:  # a lesson was learned: revise placement (D24)
-        background.add_task(reassessor.run, result.reassess, principal.settings.audit_level)
+        jobs.submit(Job(JobKind.REASSESS, result.reassess, principal.settings.audit_level))
     return ReplyOut.of(result)
 
 

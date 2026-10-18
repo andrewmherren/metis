@@ -143,6 +143,11 @@ class Learners:
         self._session.commit()
         return _principal(row)
 
+    def principal_of(self, learner_id: uuid.UUID | None) -> Principal:
+        """A learner as a Principal, for work done on their behalf outside a request."""
+        row = self._session.get(LearnerRow, learner_id) if learner_id else None
+        return _principal(row) if row is not None else VISITOR
+
     def claim_orphans(self, account: uuid.UUID) -> int:
         """Give maps that have no owner (made before accounts existed) to this account."""
         claimed = self._move_maps(None, account)
