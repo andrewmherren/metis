@@ -699,7 +699,7 @@ To try features on some people before everyone, and to hand out abilities such a
 
 ### D57. Dev settings on the account, behind a flag; each person's own models: **Decided** (2026-10-19)
 Dev settings were admin-only and kept in each browser. Trying model profiles relied on a percentage of learners.
-- **Dev settings belong to the `dev_settings` flag (D56)** and are saved on the account (`learners.dev_options`), so they follow it to any device. `/api/me` includes them for those with the flag; everyone else gets the defaults. They moved from the admin dashboard to the Account page.
+- **Dev settings belong to the `dev_settings` flag (D56)** and are saved on the account (`learners.dev_options`), so they follow it to any device. `/api/me` includes them for those with the flag; everyone else gets the defaults. They moved from the admin dashboard to a Dev settings page of their own, in the account menu.
 - **They hold:** the map view (D58 adds more), and whether the course advisor may search the web (D59).
 - **Each person's model profile** (D32) can be their own:
   - chosen in their Dev settings;

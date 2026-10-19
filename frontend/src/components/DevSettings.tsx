@@ -45,7 +45,6 @@ export default function DevSettings({ options }: { options: Options }) {
 
   return (
     <section className="card">
-      <h2>Dev settings</h2>
       <p className="muted small">
         Alternatives to try before one becomes everyone's default. They follow your account.
       </p>

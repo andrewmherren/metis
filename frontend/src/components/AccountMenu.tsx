@@ -138,6 +138,11 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
       <Link className="menu-account" to="/account" onClick={onClose}>
         Account and security
       </Link>
+      {me.dev_options && (
+        <Link className="menu-account" to="/dev-settings" onClick={onClose}>
+          Dev settings
+        </Link>
+      )}
       <div className="actions">
         {me.is_admin && (
           <Link className="button-link" to="/admin" onClick={onClose}>
