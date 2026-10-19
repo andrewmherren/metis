@@ -1,6 +1,7 @@
 import type { Concept, Curriculum } from "../../api";
 import { lessons, mapName } from "../../lib/wording";
-import ConceptGraph, { type MapView } from "../ConceptGraph";
+import ConceptMap from "../graph/ConceptMap";
+import type { MapViewName } from "../graph/types";
 import LoadGauge from "../LoadGauge";
 import SettingsFlyout from "../SettingsFlyout";
 
@@ -18,7 +19,7 @@ interface Props {
   onPointAt: (key: string | null) => void;
   onSelect: (concept: Concept) => void;
   gaugeRefreshKey: number;
-  mapView?: MapView;
+  mapView?: MapViewName; // the learner's Dev settings choice (TECH_SPEC D58)
 }
 
 /** The map side of the learn view: the graph, what's next, the learning gauge. */
@@ -62,13 +63,13 @@ export default function MapPanel({
           <SettingsFlyout curriculum={curriculum} onChanged={onSettingsChanged} />
         </div>
       </div>
-      <ConceptGraph
+      <ConceptMap
         concepts={curriculum.concepts}
         currentKey={currentKey}
         onSelect={onSelect}
         highlightKey={highlightKey}
         nextKey={nextKey}
-        view={mapView}
+        view={mapView ?? "focus"}
       />
       {/* Separate labeled rows, so they don't run together (Drew's ToDo, TECH_SPEC D37). */}
       <div className="map-facts small">

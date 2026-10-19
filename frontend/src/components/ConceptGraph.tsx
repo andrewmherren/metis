@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D, { type ForceGraphMethods, type NodeObject } from "react-force-graph-2d";
 
 import type { Concept } from "../api";
+import { directPrerequisites } from "./graph/structure";
 import { cssVar, LEGEND, STATUS_LABELS, statusColor } from "./statusStyle";
 import "../styles/graph.css";
 
@@ -101,8 +102,10 @@ export default function ConceptGraph({
       nodeCache.set(concept.key, node);
       return node;
     });
+    // Only direct prerequisites: links another path implies only add to the web (D58).
+    const direct = directPrerequisites(concepts);
     const links: GraphLink[] = concepts.flatMap((c) =>
-      c.prerequisites.filter((p) => keys.has(p)).map((p) => ({ source: p, target: c.key })),
+      (direct.get(c.key) ?? []).filter((p) => keys.has(p)).map((p) => ({ source: p, target: c.key })),
     );
     return { nodes, links };
   }, [concepts, nodeCache]);

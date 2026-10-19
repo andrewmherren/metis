@@ -707,6 +707,21 @@ Dev settings were admin-only and kept in each browser. Trying model profiles rel
   It's kept in `learners.model_profile`, as before, and applies whether or not they still have the flag.
 - **`MODEL_PROFILE_TRIAL` is gone.** To try a profile on more people, turn Dev settings on for a group. `MODEL_PROFILE` stays the default, set in the dashboard.
 
+### D58. Map views behind one interface: **Decided** (2026-10-19)
+Drew's feedback on the force-directed map:
+- labels are only readable zoomed in, so you can't see much of the map at once;
+- the automatic zoom is fiddly;
+- the structure is hard to see, a "fully interconnected spiderweb" rather than a few paths.
+
+He likes its likeness to the start page's brain.
+- **One interface, several views** (`frontend/src/components/graph/`). Every view takes `MapViewProps`, and `ConceptMap` picks one by name: a small factory. The choice is a Dev setting (D57), so views can be compared before one becomes the default.
+- **The views:**
+  - **web**, whole or following your place: the existing force-directed graph;
+  - **levels**: a layered layout by `@dagrejs/dagre` (3.1.1, MIT), foundations at the top. Labels are at reading size; the panel scrolls and has zoom steps, and the current idea scrolls into view;
+  - **outline**: each branch as a list in teaching order, with what each idea builds on. No panning, and it works on a phone.
+- **Fewer lines everywhere:** every view draws only direct prerequisites, the transitive reduction (`structure.ts`). If B needs A and C needs B, a line from A to C adds nothing. What each idea needs is unchanged.
+- **Levels top-down, though the web grows bottom-up:** a top-down list matches reading order and the order lessons come in. Comparing the views is what Dev settings are for.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

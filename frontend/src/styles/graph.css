@@ -62,3 +62,121 @@
   width: 12px;
   height: 12px;
 }
+
+/* --- the layered view (TECH_SPEC D58) --- */
+
+.layered-map {
+  overflow: auto;
+}
+
+.layered-map svg {
+  display: block;
+}
+
+.layered-edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.layered-node {
+  cursor: pointer;
+}
+
+.layered-node .layered-box {
+  fill: var(--surface);
+  stroke-width: 1.5;
+}
+
+.layered-node text {
+  fill: var(--text);
+  font-size: 12px;
+}
+
+.layered-node:hover .layered-box,
+.layered-node:focus-visible .layered-box {
+  stroke-width: 3;
+}
+
+.layered-node.current .layered-box {
+  stroke: var(--accent) !important;
+  stroke-width: 3.5;
+}
+
+.layered-node.next .layered-box {
+  stroke-dasharray: 5 3;
+  stroke-width: 2.5;
+}
+
+.layered-node.dim,
+.layered-edge.dim,
+.outline-map section.dim {
+  opacity: 0.3;
+}
+
+.layered-zoom {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* --- the outline view (TECH_SPEC D58) --- */
+
+.outline-map {
+  overflow: auto;
+  padding: 0.25rem 0.75rem;
+}
+
+.outline-map h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.outline-map ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.outline-map li {
+  padding: 0.15rem 0;
+}
+
+.outline-idea {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.outline-idea:hover {
+  background: var(--surface);
+}
+
+.outline-idea.current {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.outline-idea.next {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.outline-title {
+  flex: 1;
+}
+
+.outline-needs {
+  margin: 0 0 0.2rem 1.6rem;
+}
+

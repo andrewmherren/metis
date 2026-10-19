@@ -11,6 +11,14 @@ const MAP_VIEW_NAMES: Record<string, { title: string; detail: string }> = {
     title: "Follow my place",
     detail: "Centered on the current idea, zoomed in to read the labels.",
   },
+  layers: {
+    title: "Levels",
+    detail: "Foundations at the top, each idea below what it builds on; scrolls, labels readable.",
+  },
+  outline: {
+    title: "Outline",
+    detail: "Each branch as a list, in teaching order, with what each idea builds on.",
+  },
 };
 
 const PROFILE_DETAILS: Record<string, string> = {

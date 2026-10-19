@@ -11,9 +11,9 @@ read it where it applies.
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
-# How the map is drawn (frontend/src/components/graph): the whole map, or framed on the
-# learner's place in it.
-MAP_VIEWS = ("fit", "focus")
+# How the map is drawn (frontend/src/components/graph, D58): the web, whole or framed on the
+# learner's place; in levels; or as an outline.
+MAP_VIEWS = ("fit", "focus", "layers", "outline")
 
 
 @dataclass(frozen=True, slots=True)
