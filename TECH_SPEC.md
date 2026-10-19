@@ -574,7 +574,7 @@ From Drew's first look at the deployed app.
   - All of it goes to the security log.
 - **The start page's box** is disabled, along with its button, whenever the learner can't start.
 
-### D46. Sign-in pages in the app's own look: **Decided** (2026-10-18; styling pending)
+### D46. Sign-in pages in the app's own look: **Decided** (2026-10-18)
 Drew wanted Cognito's pages to match the app, ideally as a card over the brain graphic.
 - **Chosen: Cognito's managed login pages, branded, on `auth.<domain>`.**
   - Passwords and two-step codes stay off the app's pages, and Cognito keeps handling MFA prompts, password reset and lockout.
@@ -584,7 +584,12 @@ Drew wanted Cognito's pages to match the app, ideally as a card over the brain g
   - The pool's tier is pinned to Essentials (managed login; free to 10,000 monthly users).
   - The app client starts with Cognito's default style.
   - The browser takes the OAuth endpoints from `OIDC_SIGN_IN_URL` rather than discovery (oidc-client-ts `metadataSeed`), so sign-in doesn't depend on which domain discovery names.
-- **Pending:** the style itself (colors, fonts, logo, the brain as background, light and dark). Cognito's settings document has no published schema and ignores keys it doesn't know. So it's written from the defaults Cognito generates, read back after this deploys, rather than guessed.
+- **The style** (`terraform/app/branding/`):
+  - The app's colors from `styles/base.css`, light and dark following the browser.
+  - The app's name with a small graph as the form's logo.
+  - The start page's brain behind the form, rendered from the app by `render.mjs` (Playwright, motion reduced so it's the same each time).
+  - Cognito's settings document has no published schema and ignores keys it doesn't know, so `settings.json` overrides keys from the defaults Cognito generated (read back with `describe-managed-login-branding-by-client`) rather than guessed ones.
+  - Fonts aren't among Cognito's settings, so the pages keep its own.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

@@ -72,12 +72,38 @@ resource "aws_cognito_user_pool_domain" "main" {
   depends_on            = [aws_route53_record.site] # Cognito needs the parent name to resolve
 }
 
-# The sign-in pages' look. For now Cognito's defaults; the app's own colors, fonts and
-# images replace them once the exact settings Cognito generates have been read back (D46).
+# The sign-in pages' look (D46): the app's colors (frontend styles/base.css), light and
+# dark following the browser, the app's name as the form's logo, and the start page's brain
+# behind the form. settings.json overrides keys from the defaults Cognito generates (read
+# back with describe-managed-login-branding-by-client); Cognito ignores keys it doesn't know.
+# The backgrounds are rendered from the app by branding/render.mjs.
 resource "aws_cognito_managed_login_branding" "web" {
-  user_pool_id                = aws_cognito_user_pool.main.id
-  client_id                   = aws_cognito_user_pool_client.web.id
-  use_cognito_provided_values = true
+  user_pool_id = aws_cognito_user_pool.main.id
+  client_id    = aws_cognito_user_pool_client.web.id
+  settings     = jsonencode(jsondecode(file("${path.module}/branding/settings.json")))
+
+  dynamic "asset" {
+    for_each = { LIGHT = "light", DARK = "dark" }
+    content {
+      category   = "PAGE_BACKGROUND"
+      color_mode = asset.key
+      extension  = "PNG"
+      bytes      = filebase64("${path.module}/branding/background-${asset.value}.png")
+    }
+  }
+
+  dynamic "asset" {
+    for_each = { LIGHT = "#2f6f5e", DARK = "#5fb39a" } # --accent, light and dark
+    content {
+      category   = "FORM_LOGO"
+      color_mode = asset.key
+      extension  = "SVG"
+      bytes = base64encode(templatefile("${path.module}/branding/logo.svg.tftpl", {
+        app_name = var.app_name
+        color    = asset.value
+      }))
+    }
+  }
 }
 
 resource "aws_cognito_user_pool_client" "web" {
