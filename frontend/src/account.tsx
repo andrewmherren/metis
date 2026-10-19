@@ -16,7 +16,15 @@ import { OidcClient, type UserManagerSettings, WebStorageStateStore } from "oidc
 import { AuthProvider, useAuth } from "react-oidc-context";
 import { useNavigate } from "react-router";
 
-import { type AccountSettings, api, type AuthConfig, type Me, setAccessTokenSource } from "./api";
+import {
+  type AccountSettings,
+  api,
+  type AuthConfig,
+  currentAccessToken,
+  type Me,
+  setAccessTokenSource,
+} from "./api";
+import { type PasswordChange, passwordChange } from "./lib/password";
 import { setThemeChoice, themeChoice } from "./theme";
 
 export interface Account {
@@ -28,6 +36,7 @@ export interface Account {
   signOut: () => void;
   saveSettings: (settings: Partial<AccountSettings>) => Promise<void>;
   twoStep: boolean; // learners can set up an authenticator app (Cognito; review S18)
+  password?: PasswordChange; // where a signed-in learner changes theirs (TECH_SPEC D52)
 }
 
 const noop = () => undefined;
@@ -110,6 +119,10 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
   const token = auth.user?.access_token;
   // Requests carry the token from the first render that has it.
   setAccessTokenSource(() => token);
+  const password = useMemo(
+    () => passwordChange(config.provider, config.authority, currentAccessToken),
+    [config.provider, config.authority],
+  );
 
   if (auth.isLoading) return null; // don't load anything as the wrong learner
   return (
@@ -136,6 +149,7 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
       }}
       identity={token}
       twoStep={config.two_step ?? false}
+      password={password}
     >
       {children}
     </Learner>
@@ -150,6 +164,7 @@ function Learner({
   signOut = noop,
   identity,
   twoStep = false,
+  password,
 }: {
   children: ReactNode;
   canSignIn: boolean;
@@ -158,6 +173,7 @@ function Learner({
   signOut?: () => void;
   identity?: string; // changes when the learner signs in or out
   twoStep?: boolean;
+  password?: PasswordChange;
 }) {
   const [me, setMe] = useState<Me | null>(null);
 
@@ -185,8 +201,8 @@ function Learner({
   }, []);
 
   const value = useMemo(
-    () => ({ canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep }),
-    [canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep],
+    () => ({ canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep, password }),
+    [canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep, password],
   );
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }

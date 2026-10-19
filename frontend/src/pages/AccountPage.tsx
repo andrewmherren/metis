@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useAccount } from "../account";
 import { api } from "../api";
 import TwoStepSetup from "../components/TwoStepSetup";
+import type { PasswordChange } from "../lib/password";
 import "../styles/account.css";
 
 /** Account and security (TECH_SPEC D52): what's set up once and rarely changed, away from
@@ -18,6 +19,7 @@ export default function AccountPage() {
     <div className="account-page">
       <h1>Account and security</h1>
       <p className="muted">{me.email}</p>
+      {account.password && <Password how={account.password} />}
       {account.twoStep && (
         <section className="card">
           <TwoStepSetup />
@@ -149,6 +151,79 @@ function YourData() {
         Download my data
       </button>
       {status && <p className="error">{status}</p>}
+    </section>
+  );
+}
+
+/** Changed at the sign-in provider: from here with Cognito, on Keycloak's own pages. */
+function Password({ how }: { how: PasswordChange }) {
+  const [current, setCurrent] = useState("");
+  const [proposed, setProposed] = useState("");
+  const [repeated, setRepeated] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function change(event: FormEvent) {
+    event.preventDefault();
+    if (how.kind !== "here") return;
+    if (proposed !== repeated) {
+      setStatus("The new passwords don't match.");
+      return;
+    }
+    try {
+      await how.change(current, proposed);
+      setCurrent("");
+      setProposed("");
+      setRepeated("");
+      setStatus("Password changed.");
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Password</h2>
+      {how.kind === "provider" ? (
+        <a href={how.url}>Change your password</a>
+      ) : (
+        <form className="password-form" onSubmit={change}>
+          <label>
+            Current password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            New password <span className="muted small">(at least 10 characters)</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={10}
+              value={proposed}
+              onChange={(e) => setProposed(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            New password again
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={repeated}
+              onChange={(e) => setRepeated(e.target.value)}
+              required
+            />
+          </label>
+          <div className="actions">
+            <button type="submit">Change password</button>
+          </div>
+          {status && <p className="muted small">{status}</p>}
+        </form>
+      )}
     </section>
   );
 }

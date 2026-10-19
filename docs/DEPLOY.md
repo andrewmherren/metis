@@ -142,7 +142,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 
 11. **Sign up, and set up two-step sign-in at once.**
     - Open the site and create an account with `ADMIN_EMAIL`. Cognito emails a code; enter it.
-    - Account menu (top right) > Two-step sign-in > **Set up**. Add the key to an authenticator app (Google Authenticator, 1Password, ...), then enter the 6-digit code it shows.
+    - Account menu (top right) > Two-step sign-in > **Set up**. Scan the QR code with an authenticator app (Google Authenticator, 1Password, ...), or type the key, then enter the 6-digit code it shows. Afterwards it lives under Account and security.
     - Setting it up signs you out everywhere. Sign in again with a code: admin tools only open in a session that used one (TECH_SPEC D48).
     - Do this before anything else. The admin tools stay locked until you do, and until then your password alone would be enough for someone else to set one up first.
 12. **Admin dashboard** (account menu):

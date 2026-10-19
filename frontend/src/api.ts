@@ -80,6 +80,11 @@ export function setAccessTokenSource(source: () => string | undefined): void {
   accessToken = source;
 }
 
+/** The signed-in learner's token now, for calls the provider authorizes with it. */
+export function currentAccessToken(): string | undefined {
+  return accessToken();
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";

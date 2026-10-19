@@ -648,6 +648,10 @@ The account menu had grown cluttered, and people need a place for their account 
 - **Recent activity:** the account's last 50 security events in plain words (`GET /api/me/security`), never another person's email or an admin's id. Each sign-in records where it came from (the address the rate limits use, an IPv6 /64) and a rough device ("Firefox on Windows"), so a sign-in that wasn't theirs stands out.
 - **Delete your account:** the same removal an admin does (`app/accounts/removal.py`): the sign-in account, maps, progress and any open invite. It's confirmed by typing the email. The `ADMIN_EMAIL` account can't delete itself, since signing in again would just recreate it as admin.
 - **Download my data** (GDPR articles 15 and 20): everything held about the account as JSON (`app/accounts/export.py`). That covers settings, maps with their lessons and progress, notes sent, the security log, the activity log their setting allowed, and model usage. Rows go out column by column, so data added to these tables later is included. Left out: the anonymous cookie's hash, the provider's issuer, and other people's data.
+- **Change password** at the sign-in provider, so the app's server still never sees a password (D27):
+  - With Cognito, the page calls Cognito's own `ChangePassword` with the learner's access token (`frontend/src/lib/password.ts`). The CSP already allows Cognito's API, its issuer.
+  - With Keycloak, it links to Keycloak's account pages.
+  - Not in the security log: the change happens at Cognito, and CloudTrail records it there.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
