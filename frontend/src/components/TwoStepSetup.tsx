@@ -7,8 +7,9 @@ import { api, type TwoStepStart } from "../api";
 /** Two-step sign-in: an authenticator app's code at every sign-in (review S18). Admin tools
  * need it, in a session that signed in with a code (TECH_SPEC D48): setting it up ends every
  * session, this one too. The sign-in pages can ask for a code but can't set one up, so it's
- * set up here. */
-export default function TwoStepSetup() {
+ * set up here. The account menu shows it only while it needs doing (`onlyWhileNeeded`); the
+ * Account page always does. */
+export default function TwoStepSetup({ onlyWhileNeeded = false }: { onlyWhileNeeded?: boolean }) {
   const { signOut } = useAccount();
   const [enrolled, setEnrolled] = useState<boolean | null>(null);
   const [signInAgain, setSignInAgain] = useState(false);
@@ -49,10 +50,16 @@ export default function TwoStepSetup() {
   }
 
   if (enrolled === null) return null;
+  if (onlyWhileNeeded && enrolled && !signInAgain && !setup && !status) return null;
   return (
     <section className="two-step">
       <h2>Two-step sign-in</h2>
       {enrolled && !setup && <p className="small">On: signing in asks for a code from your app.</p>}
+      {enrolled && !setup && !signInAgain && !onlyWhileNeeded && (
+        <button type="button" className="secondary" onClick={start}>
+          Use a new authenticator
+        </button>
+      )}
       {enrolled && signInAgain && (
         <button type="button" className="secondary" onClick={signOut}>
           Sign out to sign in with a code

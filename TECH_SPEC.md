@@ -641,6 +641,11 @@ Drew's point: a used invite left in the list makes no sense, and it shouldn't ou
 - **The sign-up check** also lets members create their sign-in again, for example after the user pool is rebuilt.
 - **Migration:** accounts with an accepted invite became members, and those invites were deleted.
 
+### D52. An Account page for what's set up once: **Decided** (2026-10-19)
+The account menu had grown cluttered, and people need a place for their account itself: security, their data, leaving.
+- **`/account`, linked from the menu as "Account and security".**
+- **Two-step sign-in** lives there. The menu shows it only until it's on (or while a new sign-in is needed), as a nudge to set it up. The page also offers a new authenticator, which replaces the old one and signs out everywhere (D48).
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

@@ -80,3 +80,21 @@
   margin: 0.5rem 0;
   border-radius: 6px;
 }
+
+/* The Account page (TECH_SPEC D52). */
+.account-page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.account-page > .card {
+  margin-bottom: 1rem;
+}
+
+.account-page h2 {
+  margin-top: 0;
+}
+
+.account-panel .menu-account {
+  font-weight: 600;
+}

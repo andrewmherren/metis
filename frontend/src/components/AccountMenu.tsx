@@ -131,10 +131,13 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
           ))}
         </div>
       </details>
-      {account.twoStep && <TwoStepSetup />}
+      {account.twoStep && <TwoStepSetup onlyWhileNeeded />}
       <p className="muted small">
         {me.maps} of {me.max_maps} maps used
       </p>
+      <Link className="menu-account" to="/account" onClick={onClose}>
+        Account and security
+      </Link>
       <div className="actions">
         {me.is_admin && (
           <Link className="button-link" to="/admin" onClick={onClose}>
