@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
 from app.accounts.directory import AccountDirectory
 from app.accounts.export import personal_data
-from app.accounts.features import Feature, features_of
-from app.accounts.invites import Invites, may_use
+from app.accounts.features import Feature, FeatureOff, features_of, has
+from app.accounts.invites import Invite, Invites, may_use
 from app.accounts.removal import delete_account
 from app.accounts.security import device_of
 from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
@@ -159,6 +159,67 @@ def verify_email(
 ) -> None:
     """The link from the email: the token is the proof, so no sign-in is needed."""
     verifications.confirm(body.token)
+
+
+# --- invites from people with the invites feature (D56) ---
+
+
+class MyInviteOut(Out):
+    email: str
+    invited_at: datetime
+    sent_at: datetime | None
+    expires_at: datetime
+    send_failed: bool = False
+
+
+class MyInviteRequest(BaseModel):
+    email: str = Field(max_length=320)
+
+
+def _inviter(principal: Principal, request: Request, session: Session) -> uuid.UUID:
+    learner_id, _ = _signed_in(principal, request)
+    if not has(session, principal, Feature.INVITES):
+        raise FeatureOff(ErrorCode.FEATURE_OFF)
+    return learner_id
+
+
+@router.get("/me/invites")
+def my_invites(
+    request: Request, principal: PrincipalDep, session: SessionDep, invites: InvitesDep
+) -> list[MyInviteOut]:
+    learner_id = _inviter(principal, request, session)
+    return [_my_invite(i) for i in invites.sent_by(learner_id)]
+
+
+@router.post("/me/invites", status_code=201)
+def invite_someone(
+    body: MyInviteRequest,
+    request: Request,
+    principal: PrincipalDep,
+    session: SessionDep,
+    invites: InvitesDep,
+) -> MyInviteOut:
+    """Invite someone by email: they may then sign up while the app is invite only."""
+    learner_id = _inviter(principal, request, session)
+    return _my_invite(invites.add_for(body.email, learner_id))
+
+
+@router.delete("/me/invites/{email}", status_code=204)
+def withdraw_invite(
+    email: str, request: Request, principal: PrincipalDep, session: SessionDep, invites: InvitesDep
+) -> None:
+    learner_id = _inviter(principal, request, session)
+    invites.revoke_own(email, learner_id)
+
+
+def _my_invite(invite: Invite) -> MyInviteOut:
+    return MyInviteOut(
+        email=invite.email,
+        invited_at=invite.invited_at,
+        sent_at=invite.sent_at,
+        expires_at=invite.expires_at,
+        send_failed=invite.send_failed,
+    )
 
 
 # --- your data (D52) ---

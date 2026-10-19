@@ -41,6 +41,7 @@ export type Usage = Schemas["UsageOut"];
 export type Invite = Schemas["InviteOut"];
 export type Group = Schemas["GroupOut"]; // a user group (D55)
 export type FeatureFlag = Schemas["FeatureOut"]; // a feature flag (D56)
+export type MyInvite = Schemas["MyInviteOut"];
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
@@ -160,6 +161,11 @@ export const api = {
   securityLog: () => request<Schemas["SecurityEntryOut"][]>("GET", "/me/security"),
   deleteAccount: (email: string) => request<void>("DELETE", "/me", { email }),
   exportMyData: () => request<Record<string, unknown>>("GET", "/me/export"),
+  // Invites from people with the invites feature (TECH_SPEC D56).
+  myInvites: () => request<MyInvite[]>("GET", "/me/invites"),
+  inviteSomeone: (email: string) => request<MyInvite>("POST", "/me/invites", { email }),
+  withdrawInvite: (email: string) =>
+    request<void>("DELETE", `/me/invites/${encodeURIComponent(email)}`),
   startTwoStep: () => request<TwoStepStart>("POST", "/me/two-step"),
   confirmTwoStep: (code: string) =>
     request<Schemas["TwoStepOut"]>("POST", "/me/two-step/confirm", { code }),

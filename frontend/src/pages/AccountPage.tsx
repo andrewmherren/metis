@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { useAccount } from "../account";
-import { api } from "../api";
+import { api, type MyInvite } from "../api";
 import TwoStepSetup from "../components/TwoStepSetup";
 import type { PasswordChange } from "../lib/password";
 import "../styles/account.css";
@@ -25,6 +25,7 @@ export default function AccountPage() {
           <TwoStepSetup />
         </section>
       )}
+      {me.features.includes("invites") && <InviteSomeone />}
       <SecurityLog />
       <YourData />
       <DeleteAccount email={me.email ?? ""} onDeleted={account.signOut} />
@@ -223,6 +224,80 @@ function Password({ how }: { how: PasswordChange }) {
           </div>
           {status && <p className="muted small">{status}</p>}
         </form>
+      )}
+    </section>
+  );
+}
+
+/** Inviting people, for those the invites feature is on for (TECH_SPEC D56). */
+function InviteSomeone() {
+  const [invites, setInvites] = useState<MyInvite[]>([]);
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+
+  const load = () => api.myInvites().then(setInvites, (e: Error) => setStatus(e.message));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function invite(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const sent = await api.inviteSomeone(email);
+      setStatus(
+        sent.send_failed
+          ? `Invited ${sent.email}, but the email couldn't be sent. Tell them to sign up with that address.`
+          : `Invited ${sent.email}. They'll get an email with a link.`,
+      );
+      setEmail("");
+      await load();
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+  }
+
+  async function withdraw(address: string) {
+    await api.withdrawInvite(address).catch((e: Error) => setStatus(e.message));
+    await load();
+  }
+
+  return (
+    <section className="card">
+      <h2>Invite someone</h2>
+      <form className="admin-toolbar" onSubmit={invite}>
+        <input
+          type="email"
+          aria-label="Email to invite"
+          placeholder="friend@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <button type="submit">Send invite</button>
+      </form>
+      {status && <p className="muted small">{status}</p>}
+      {invites.length > 0 && (
+        <table className="security-log">
+          <tbody>
+            {invites.map((invite) => (
+              <tr key={invite.email}>
+                <td>{invite.email}</td>
+                <td className="muted small">
+                  until {new Date(invite.expires_at).toLocaleDateString()}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="link small"
+                    onClick={() => void withdraw(invite.email)}
+                  >
+                    Withdraw
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );

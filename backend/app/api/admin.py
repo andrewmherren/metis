@@ -346,6 +346,7 @@ class InviteOut(Out):
     sent_at: datetime | None
     expires_at: datetime  # unused invites lapse (D50); used ones are deleted (D51)
     groups: list[uuid.UUID]  # joined when the invite is used (D55)
+    invited_by: str | None  # who sent it, when not an admin's own dashboard (D56)
     send_failed: bool = False  # saved, but the mail server refused the email just now
 
     @classmethod

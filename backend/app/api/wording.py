@@ -72,6 +72,10 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.ASSESSMENT_NOT_FOUND: "We couldn't find that assessment.",
     ErrorCode.NOTE_NOT_FOUND: "We couldn't find that note.",
     ErrorCode.USER_NOT_FOUND: "We couldn't find that user.",
+    ErrorCode.TOO_MANY_INVITES: (
+        "You have {limit} invites waiting already. Withdraw one, or wait until they're used."
+    ),
+    ErrorCode.FEATURE_OFF: "That isn't turned on for your account.",
     ErrorCode.GROUP_NOT_FOUND: "We couldn't find that group.",
     ErrorCode.FEATURE_NOT_FOUND: "There's no such feature.",
     ErrorCode.INVITE_NOT_FOUND: "We couldn't find that invite.",

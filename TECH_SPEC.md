@@ -694,6 +694,7 @@ To try features on some people before everyone, and to hand out abilities such a
 - **Flags never gate admin tools.** Those need the Admin group and two-step sign-in (D48).
 - **Changes are security events** (`admin_feature_changed`), so the admin-change alarm sees them.
 - **First flags:** `dev_settings` and `invites`.
+- **Invites:** someone with the flag invites by email from the Account page, and sees and withdraws their own open invites (`/api/me/invites`). At most 10 open at once (`MAX_OPEN_INVITES`), since the app's email isn't theirs to spam with. Admin > Invites shows who sent each one. Admins keep the full Invites tab whatever the flag says.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

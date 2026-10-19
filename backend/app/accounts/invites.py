@@ -12,6 +12,7 @@ now" and can still send feedback.
   can't outlive it or be left behind under an old email. An admin can take it away.
 """
 
+import builtins
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -29,6 +30,9 @@ from app.errors import AppError, ErrorCode
 from app.models import InviteGroupRow, InviteRow, LearnerRow
 
 INVITE_DAYS = 14
+# Open invites one person (not an admin) may have at once: the app's email isn't theirs to
+# spam with (D56).
+MAX_OPEN_INVITES = 10
 
 
 class NotInvited(AppError):
@@ -48,6 +52,7 @@ class Invite:
     sent_at: datetime | None
     expires_at: datetime
     groups: tuple[uuid.UUID, ...] = ()  # joined when the invite is used (D55)
+    invited_by: str | None = None  # the inviter's email, for admins (D56)
     send_failed: bool = False  # saved, but the email was refused (just now)
 
 
@@ -103,13 +108,49 @@ class Invites:
         return bool(self._session.scalar(members))
 
     def list(self) -> list[Invite]:
-        rows = self._session.scalars(select(InviteRow).order_by(InviteRow.invited_at.desc()))
+        rows = list(self._session.scalars(select(InviteRow).order_by(InviteRow.invited_at.desc())))
         groups: dict[str, list[uuid.UUID]] = {}
         for email, group_id in self._session.execute(
             select(InviteGroupRow.invite_email, InviteGroupRow.group_id)
         ):
             groups.setdefault(email, []).append(group_id)
-        return [replace(self._view(r), groups=tuple(groups.get(r.email, ()))) for r in rows]
+        inviters = dict(
+            self._session.execute(
+                select(LearnerRow.id, LearnerRow.email).where(
+                    LearnerRow.id.in_({r.invited_by for r in rows if r.invited_by})
+                )
+            ).all()
+        )
+        return [
+            replace(
+                self._view(r),
+                groups=tuple(groups.get(r.email, ())),
+                invited_by=inviters.get(r.invited_by) if r.invited_by else None,
+            )
+            for r in rows
+        ]
+
+    def sent_by(self, learner_id: uuid.UUID) -> builtins.list[Invite]:
+        """The open invites someone sent, newest first (D56)."""
+        rows = self._session.scalars(
+            select(InviteRow)
+            .where(InviteRow.invited_by == learner_id)
+            .order_by(InviteRow.invited_at.desc())
+        )
+        return [self._view(r) for r in rows]
+
+    def add_for(self, email: str, by: uuid.UUID) -> Invite:
+        """An invite from someone with the invites feature, not an admin (D56): emailed, and
+        capped. An address already invited is renewed and emailed again."""
+        mine = {invite.email for invite in self.sent_by(by)}
+        if _key(email) not in mine and len(mine) >= MAX_OPEN_INVITES:
+            raise NotInvited(ErrorCode.TOO_MANY_INVITES, limit=MAX_OPEN_INVITES)
+        return self.add(email, by, send=True)
+
+    def revoke_own(self, email: str, by: uuid.UUID) -> None:
+        row = self._session.get(InviteRow, _key(email))
+        if row is not None and row.invited_by == by:
+            self.revoke(email, by)
 
     def add(self, email: str, by: uuid.UUID | None, send: bool = True) -> Invite:
         key = _key(email)

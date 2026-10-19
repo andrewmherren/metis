@@ -76,6 +76,7 @@ export default function InvitesPanel() {
           <tr>
             <th>Email</th>
             <th>Invited</th>
+            <th>By</th>
             <th>Emailed</th>
             <th>Status</th>
             <th>Groups</th>
@@ -87,6 +88,7 @@ export default function InvitesPanel() {
             <tr key={invite.email}>
               <td>{invite.email}</td>
               <td>{day(invite.invited_at)}</td>
+              <td className="muted small">{invite.invited_by ?? ""}</td>
               <td>
                 {invite.sent_at ? (
                   day(invite.sent_at)

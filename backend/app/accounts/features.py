@@ -21,7 +21,13 @@ from sqlalchemy.orm import Session
 
 from app.accounts.learners import Principal
 from app.domain import LearnerKind
+from app.errors import AppError
 from app.models import ADMIN_GROUP, FeatureFlagGroupRow, FeatureFlagRow
+
+
+class FeatureOff(AppError):
+    """A flagged feature this learner doesn't have (403)."""
+
 
 Mode = Literal["off", "everyone", "groups"]
 MODES: tuple[Mode, ...] = ("off", "everyone", "groups")

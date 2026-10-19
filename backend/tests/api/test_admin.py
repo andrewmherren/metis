@@ -528,3 +528,34 @@ def test_features_start_with_admins_and_are_turned_on_for_groups_or_everyone(adm
 
 def test_flags_are_for_accounts_only(client):
     assert client.get("/api/me").json()["features"] == []
+
+
+def test_people_with_the_invites_feature_invite_from_their_account(
+    admin, accounts, mailbox, monkeypatch
+):  # noqa: F811
+    """D56: invites for those the flag is on for; capped, and only their own to withdraw."""
+    from app.accounts import invites as invites_module
+
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    refused = accounts.post("/api/me/invites", json={"email": "pal@example.test"})
+    assert refused.status_code == 403 and refused.json()["code"] == "feature_off"
+
+    accounts.headers["Authorization"] = boss
+    admin.put("/api/admin/features/invites", json={"mode": "everyone"})
+    admin.post("/api/admin/invites", json={"email": "boss-pick@example.test", "send": False})
+    _account(accounts, "friend", "friend@example.test")
+    sent = accounts.post("/api/me/invites", json={"email": "Pal@Example.test"})
+    assert sent.status_code == 201 and sent.json()["email"] == "pal@example.test"
+    assert [i["email"] for i in accounts.get("/api/me/invites").json()] == ["pal@example.test"]
+    accounts.delete("/api/me/invites/boss-pick@example.test")  # not theirs: nothing happens
+
+    monkeypatch.setattr(invites_module, "MAX_OPEN_INVITES", 1)
+    capped = accounts.post("/api/me/invites", json={"email": "more@example.test"})
+    assert capped.status_code == 403 and capped.json()["code"] == "too_many_invites"
+    assert accounts.delete("/api/me/invites/pal@example.test").status_code == 204
+    assert accounts.get("/api/me/invites").json() == []
+
+    accounts.headers["Authorization"] = boss
+    [left] = admin.get("/api/admin/invites").json()
+    assert left["email"] == "boss-pick@example.test" and left["invited_by"] == "boss@example.test"

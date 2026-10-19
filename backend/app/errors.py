@@ -19,8 +19,10 @@ class ErrorCode(StrEnum):
     CONCEPT_NOT_FOUND = "concept_not_found"
     NOTE_NOT_FOUND = "note_not_found"
     USER_NOT_FOUND = "user_not_found"
+    TOO_MANY_INVITES = "too_many_invites"  # open invites one person may have (D56)
     GROUP_NOT_FOUND = "group_not_found"
     FEATURE_NOT_FOUND = "feature_not_found"
+    FEATURE_OFF = "feature_off"  # a flagged feature this learner doesn't have (D56)
     INVITE_NOT_FOUND = "invite_not_found"
     EMAIL_NOT_SENT = "email_not_sent"  # the mail server refused it (e.g. SES sandbox)
     # doesn't fit the current state (409)
