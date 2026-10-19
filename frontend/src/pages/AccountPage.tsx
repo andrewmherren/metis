@@ -24,6 +24,7 @@ export default function AccountPage() {
         </section>
       )}
       <SecurityLog />
+      <YourData />
       <DeleteAccount email={me.email ?? ""} onDeleted={account.signOut} />
     </div>
   );
@@ -113,6 +114,41 @@ function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => v
           {error && <p className="error">{error}</p>}
         </form>
       )}
+    </section>
+  );
+}
+
+/** Everything held about the account, as a file to keep or take elsewhere (TECH_SPEC D52). */
+function YourData() {
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function download() {
+    try {
+      const data = await api.exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setStatus(null);
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Your data</h2>
+      <p className="muted small">
+        Download everything we hold about your account: settings, maps, lessons and progress,
+        notes you sent, your security and activity logs, and what your use of the AI cost.
+      </p>
+      <button type="button" className="secondary" onClick={() => void download()}>
+        Download my data
+      </button>
+      {status && <p className="error">{status}</p>}
     </section>
   );
 }

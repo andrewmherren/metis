@@ -3,7 +3,7 @@
 import logging
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
 from app.accounts.directory import AccountDirectory
+from app.accounts.export import personal_data
 from app.accounts.invites import Invites, may_use
 from app.accounts.removal import delete_account
 from app.accounts.security import device_of
@@ -144,6 +145,21 @@ def verify_email(
 ) -> None:
     """The link from the email: the token is the proof, so no sign-in is needed."""
     verifications.confirm(body.token)
+
+
+# --- your data (D52) ---
+
+
+@router.get("/me/export")
+def export_my_data(
+    request: Request,
+    principal: PrincipalDep,
+    session: SessionDep,
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> dict[str, Any]:
+    """Everything the app holds about this account, to download (GDPR articles 15 and 20)."""
+    learner_id, _ = _signed_in(principal, request)
+    return personal_data(session, learner_id, clock())
 
 
 # --- leaving: deleting your own account (D52) ---

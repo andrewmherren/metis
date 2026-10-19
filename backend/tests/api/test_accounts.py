@@ -358,3 +358,23 @@ def test_devices_are_named_roughly():
     edge = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140.0 Safari/537.36 Edg/140.0"
     assert device_of(edge) == "Edge on macOS"
     assert device_of(None) == "a browser"
+
+
+def test_learners_download_everything_held_about_them(accounts):
+    """D52, GDPR articles 15 and 20."""
+    from .test_learning_flow import start
+
+    signed_in(accounts).post("/api/session")
+    start(accounts)
+    accounts.post("/api/feedback", json={"text": "hello", "page": "/", "context_level": "full"})
+
+    data = accounts.get("/api/me/export").json()
+    assert data["account"]["email"] == "learner@example.test"
+    assert "anonymous_token_hash" not in data["account"]
+    [course] = data["maps"]
+    assert course["topic"] and course["concepts"] and "lessons" in course
+    assert [note["text"] for note in data["feedback"]] == ["hello"]
+    assert {e["kind"] for e in data["security_log"]} >= {"account_created", "signed_in"}
+
+    signed_in(accounts, subject="someone-else")
+    assert accounts.get("/api/me/export").json()["maps"] == []  # only their own

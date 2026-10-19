@@ -149,6 +149,7 @@ export const api = {
   twoStep: () => request<Schemas["TwoStepOut"]>("GET", "/me/two-step"),
   securityLog: () => request<Schemas["SecurityEntryOut"][]>("GET", "/me/security"),
   deleteAccount: (email: string) => request<void>("DELETE", "/me", { email }),
+  exportMyData: () => request<Record<string, unknown>>("GET", "/me/export"),
   startTwoStep: () => request<TwoStepStart>("POST", "/me/two-step"),
   confirmTwoStep: (code: string) =>
     request<Schemas["TwoStepOut"]>("POST", "/me/two-step/confirm", { code }),
