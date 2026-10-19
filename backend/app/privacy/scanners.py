@@ -272,12 +272,13 @@ class ComprehendScanner:
         ]
 
 
-def comprehend_scanner() -> ComprehendScanner:
-    import boto3  # only on AWS; credentials come from the task role, region from AWS_REGION
+def comprehend_scanner(region: str) -> ComprehendScanner:
+    """The region is passed explicitly: boto3 reads AWS_DEFAULT_REGION, not AWS_REGION."""
+    import boto3  # only on AWS; credentials come from the task role
     from botocore.config import Config
 
     config = Config(connect_timeout=2, read_timeout=3, retries={"max_attempts": 1})
-    return ComprehendScanner(boto3.client("comprehend", config=config))
+    return ComprehendScanner(boto3.client("comprehend", region_name=region, config=config))
 
 
 # Where two findings overlap, the more specific kind wins: "123-45-6789" also looks like a

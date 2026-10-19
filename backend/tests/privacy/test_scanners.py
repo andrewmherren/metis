@@ -197,3 +197,32 @@ def test_blank_text_isnt_sent_to_comprehend():
     client = FakeComprehend()
     assert ComprehendScanner(client).scan("   ") == []
     assert client.calls == []
+
+
+# --- building the scanners from settings ---
+
+
+def test_the_deep_check_gets_its_region_from_settings():
+    from app.config import get_settings
+    from app.privacy.guard import build_scanners
+
+    settings = get_settings().model_copy(
+        update={"personal_info_deep_check": "comprehend", "aws_region": "eu-west-1"}
+    )
+    deep = build_scanners(settings).deep
+    assert isinstance(deep, ComprehendScanner)
+    assert deep._client.meta.region_name == "eu-west-1"
+
+
+def test_a_deep_check_that_cant_start_never_stops_a_message():
+    # No region: boto3 can't build the client. Sending must still work, without layer 2.
+    from app.config import get_settings
+    from app.privacy.guard import build_scanners
+    from app.privacy.scanners import NoScanner
+
+    settings = get_settings().model_copy(
+        update={"personal_info_deep_check": "comprehend", "aws_region": ""}
+    )
+    scanners = build_scanners(settings)
+    assert isinstance(scanners.deep, NoScanner)
+    assert isinstance(scanners.basic, PatternScanner)

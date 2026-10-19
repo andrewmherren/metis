@@ -109,6 +109,7 @@ class Settings(BaseSettings):
     # Names, addresses and more, by Amazon Comprehend (AWS only: the API's role may call it).
     # Runs only for learners with the deep-check feature flag, which starts off.
     personal_info_deep_check: PersonalInfoDeepCheckName = "none"
+    aws_region: str = ""  # AWS_REGION; set on AWS (terraform/app/ecs.tf), for Comprehend
 
     # --- limits (TECH_SPEC D27; review S1, S2). Dollars per UTC day ---
     anonymous_max_curricula: int = 2

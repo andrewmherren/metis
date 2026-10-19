@@ -12,6 +12,7 @@ an admin turns it on. Names it finds are dropped when they're part of the course
 Curie" is a subject, not a person's details).
 """
 
+import logging
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -38,6 +39,8 @@ from app.privacy.scanners import (
     without_overlaps,
 )
 
+logger = logging.getLogger(__name__)
+
 # Where the text was going to; the browser words its question from this.
 Where = Literal["topic", "lesson", "question", "advisor", "assessment", "feedback"]
 Choice = Literal["send", "removed", "cancel"]
@@ -62,10 +65,20 @@ class Scanners:
 def build_scanners(settings: Settings) -> Scanners:
     return Scanners(
         basic=PatternScanner() if settings.personal_info_check == "patterns" else NoScanner(),
-        deep=comprehend_scanner()
-        if settings.personal_info_deep_check == "comprehend"
-        else NoScanner(),
+        deep=_deep_scanner(settings),
     )
+
+
+def _deep_scanner(settings: Settings) -> Scanner:
+    """The deep check, or none if it can't start: it's optional, and must never stop a
+    learner's message (a missing region once failed every checked request)."""
+    if settings.personal_info_deep_check != "comprehend":
+        return NoScanner()
+    try:
+        return comprehend_scanner(settings.aws_region)
+    except Exception:
+        logger.exception("deep personal-info check unavailable; continuing without it")
+        return NoScanner()
 
 
 @dataclass(frozen=True)
