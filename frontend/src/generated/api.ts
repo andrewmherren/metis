@@ -410,7 +410,12 @@ export interface paths {
         get: operations["me_api_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete My Account
+         * @description Delete this account and everything that's theirs, as an admin would (D45): their
+         *     sign-in account too, so nothing is left to sign back into.
+         */
+        delete: operations["delete_my_account_api_me_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1121,6 +1126,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** DeleteAccountRequest */
+        DeleteAccountRequest: {
+            /** Email */
+            email: string;
         };
         /**
          * ExportLevel
@@ -2483,6 +2493,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    delete_my_account_api_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

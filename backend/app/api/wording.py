@@ -125,6 +125,10 @@ _ERRORS: dict[ErrorCode, str] = {
         "Admin tools need a sign-in that used your authenticator's code. Sign out and back in."
     ),
     ErrorCode.MFA_CODE_WRONG: "That code didn't match. Check the app and try again.",
+    ErrorCode.CONFIRM_WITH_EMAIL: "To confirm, type your email address exactly as shown.",
+    ErrorCode.MAIN_ADMIN_ACCOUNT: (
+        "This is the app's main admin account (ADMIN_EMAIL). Change ADMIN_EMAIL before deleting it."
+    ),
     ErrorCode.BAD_SETTING: "Not saved: {reason}",
     ErrorCode.NOTHING_TO_SAVE: "There's nothing to save settings for yet.",
     ErrorCode.GENERATION_FAILED: "Something went wrong drawing the map. Please try again.",

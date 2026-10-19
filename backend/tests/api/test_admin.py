@@ -219,6 +219,35 @@ def test_deleting_a_user_removes_their_data_sign_in_and_invite(admin, accounts, 
     assert admin.delete(f"/api/admin/users/{friend['id']}").status_code == 404
 
 
+def test_learners_delete_their_own_account_and_everything_in_it(
+    admin, accounts, directory, session
+):
+    """D52: the same removal an admin does, confirmed by typing the email."""
+    from sqlalchemy import select
+
+    from app.models import CurriculumRow, LearnerRow
+
+    _account(accounts, "leaver", "leaver@example.test")
+    start(accounts)
+    leaver = session.scalar(select(LearnerRow).where(LearnerRow.oidc_subject == "leaver"))
+    assert leaver is not None
+    leaver_id = leaver.id
+
+    wrong = accounts.request("DELETE", "/api/me", json={"email": "someone@example.test"})
+    assert wrong.status_code == 422 and wrong.json()["code"] == "confirm_with_email"
+    gone = accounts.request("DELETE", "/api/me", json={"email": " Leaver@Example.test "})
+    assert gone.status_code == 204
+    assert directory.removed == ["leaver"]
+    assert session.get(LearnerRow, leaver_id) is None
+    assert session.query(CurriculumRow).filter_by(owner_id=leaver_id).count() == 0
+
+
+def test_the_main_admin_account_cant_delete_itself(admin, directory):
+    refused = admin.request("DELETE", "/api/me", json={"email": "boss@example.test"})
+    assert refused.status_code == 422 and refused.json()["code"] == "main_admin_account"
+    assert directory.removed == []
+
+
 # --- the sign-up check Cognito asks (TECH_SPEC D45) ---
 
 

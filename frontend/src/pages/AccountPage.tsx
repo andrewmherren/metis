@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { useAccount } from "../account";
 import { api } from "../api";
@@ -24,6 +24,7 @@ export default function AccountPage() {
         </section>
       )}
       <SecurityLog />
+      <DeleteAccount email={me.email ?? ""} onDeleted={account.signOut} />
     </div>
   );
 }
@@ -58,6 +59,59 @@ function SecurityLog() {
             ))}
           </tbody>
         </table>
+      )}
+    </section>
+  );
+}
+
+/** Leaving: the account, its maps and progress, and its sign-in, all gone (TECH_SPEC D52). */
+function DeleteAccount({ email, onDeleted }: { email: string; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(event: FormEvent) {
+    event.preventDefault();
+    try {
+      await api.deleteAccount(typed);
+      onDeleted();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Delete your account</h2>
+      <p className="muted small">
+        Deletes your account, every map and all your progress, and your sign-in. It can't be
+        undone.
+      </p>
+      {!open ? (
+        <button type="button" className="secondary danger" onClick={() => setOpen(true)}>
+          Delete my account…
+        </button>
+      ) : (
+        <form onSubmit={remove}>
+          <label className="small">
+            Type <strong>{email}</strong> to confirm:{" "}
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              aria-label="Your email, to confirm"
+            />
+          </label>
+          <div className="actions">
+            <button type="submit" className="danger-button" disabled={!typed.trim()}>
+              Delete everything
+            </button>
+            <button type="button" className="secondary" onClick={() => setOpen(false)}>
+              Keep my account
+            </button>
+          </div>
+          {error && <p className="error">{error}</p>}
+        </form>
       )}
     </section>
   );

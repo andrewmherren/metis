@@ -16,12 +16,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, record_security
 from app.accounts.directory import AccountDirectory, LocalDirectory
 from app.accounts.invites import Invite, Invites
+from app.accounts.removal import delete_account
 from app.accounts.usage import spent_since
 from app.config import ConfigError
 from app.errors import AppError, ErrorCode
@@ -382,24 +383,14 @@ class Admin:
             raise InvalidInput(
                 ErrorCode.BAD_SETTING, reason="that's the ADMIN_EMAIL account; change it there"
             )
-        removed = self._directory.remove(row.oidc_subject) if row.oidc_subject else False
-        email, kind = row.email, row.kind
-        # Anonymous learners merged into this account point at it; they're empty now.
-        self._session.execute(delete(LearnerRow).where(LearnerRow.merged_into == row.id))
-        self._session.delete(row)  # maps and progress go with it (cascade)
-        if email:
-            self._invites.revoke(email, self._principal.learner_id)
-        record_security(
+        delete_account(
             self._session,
-            SecurityKind.ACCOUNT_DELETED,
-            None,
+            self._directory,
+            self._invites,
+            row,
+            self._principal.learner_id,
             self._clock(),
-            learner=str(learner_id),
-            learner_kind=kind,
-            sign_in_account_removed=removed,
-            by=str(self._principal.learner_id),
         )
-        self._session.commit()
 
     def _account(self, learner_id: uuid.UUID) -> LearnerRow:
         row = self._session.get(LearnerRow, learner_id)

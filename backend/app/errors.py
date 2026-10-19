@@ -54,6 +54,8 @@ class ErrorCode(StrEnum):
     ADMIN_NEEDS_MFA = "admin_needs_mfa"  # admin powers need two-step sign-in (S18)
     ADMIN_SIGN_IN_AGAIN = "admin_sign_in_again"  # this session predates two-step (D48)
     MFA_CODE_WRONG = "mfa_code_wrong"
+    CONFIRM_WITH_EMAIL = "confirm_with_email"  # deleting your account: type your email (D52)
+    MAIN_ADMIN_ACCOUNT = "main_admin_account"  # the ADMIN_EMAIL account can't delete itself
     BAD_SETTING = "bad_setting"  # an admin's change was refused, with the reason (D38)
     # a map that couldn't be drawn (stored on the curriculum, shown on its page)
     GENERATION_FAILED = "generation_failed"

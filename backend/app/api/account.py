@@ -11,7 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
+from app.accounts.directory import AccountDirectory
 from app.accounts.invites import Invites, may_use
+from app.accounts.removal import delete_account
 from app.accounts.security import device_of
 from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
 from app.accounts.verification import EmailVerifications
@@ -22,6 +24,7 @@ from app.api.deps import (
     PrincipalDep,
     bearer_token,
     get_clock,
+    get_directory,
     get_invites,
     get_two_step,
     get_verifications,
@@ -32,7 +35,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.errors import ErrorCode
-from app.learning import Clock
+from app.learning import Clock, InvalidInput
 from app.learning.repository import Repository
 from app.models import LearnerRow, SecurityEventRow
 
@@ -141,6 +144,37 @@ def verify_email(
 ) -> None:
     """The link from the email: the token is the proof, so no sign-in is needed."""
     verifications.confirm(body.token)
+
+
+# --- leaving: deleting your own account (D52) ---
+
+
+class DeleteAccountRequest(BaseModel):
+    email: str = Field(max_length=320)  # typed again, to confirm
+
+
+@router.delete("/me", status_code=204)
+def delete_my_account(
+    body: DeleteAccountRequest,
+    request: Request,
+    principal: PrincipalDep,
+    session: SessionDep,
+    clock: Annotated[Clock, Depends(get_clock)],
+    invites: InvitesDep,
+    directory: Annotated[AccountDirectory, Depends(get_directory)],
+) -> None:
+    """Delete this account and everything that's theirs, as an admin would (D45): their
+    sign-in account too, so nothing is left to sign back into."""
+    learner_id, _ = _signed_in(principal, request)
+    email = (principal.email or "").strip().lower()
+    if not email or body.email.strip().lower() != email:
+        raise InvalidInput(ErrorCode.CONFIRM_WITH_EMAIL)
+    admin_email = (get_settings().admin_email or "").strip().lower()
+    if admin_email and email == admin_email:
+        raise InvalidInput(ErrorCode.MAIN_ADMIN_ACCOUNT)
+    row = session.get(LearnerRow, learner_id)
+    assert row is not None
+    delete_account(session, directory, invites, row, learner_id, clock())
 
 
 # --- the learner's own security log (D52) ---
