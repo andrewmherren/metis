@@ -22,6 +22,9 @@ from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, record_security
 from app.accounts.directory import AccountDirectory, LocalDirectory
+from app.accounts.features import FEATURES, MODES, Feature
+from app.accounts.features import set_state as set_feature_state
+from app.accounts.features import states as feature_states
 from app.accounts.groups import ADMIN_GROUP, join, leave, members_of, set_invite_groups
 from app.accounts.invites import Invite, Invites
 from app.accounts.removal import delete_account
@@ -86,6 +89,15 @@ class UserView:
     created_at: datetime
     last_seen_at: datetime
     maps: int
+
+
+@dataclass(frozen=True, slots=True)
+class FeatureView:
+    key: str
+    label: str
+    description: str
+    mode: str  # off | everyone | groups
+    groups: list[uuid.UUID]
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +319,47 @@ class Admin:
 
     def revoke_invite(self, email: str) -> None:
         self._invites.revoke(email, self._principal.learner_id)
+
+    # --- feature flags (D56) ---
+
+    def features(self) -> list[FeatureView]:
+        return [
+            FeatureView(
+                feature.value,
+                FEATURES[feature].label,
+                FEATURES[feature].description,
+                state.mode,
+                sorted(state.groups),
+            )
+            for feature, state in feature_states(self._session).items()
+        ]
+
+    def set_feature(self, key: str, mode: str, group_ids: list[uuid.UUID]) -> list[FeatureView]:
+        if key not in set(Feature):
+            raise NotFound(ErrorCode.FEATURE_NOT_FOUND)
+        if mode not in MODES:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason="off, everyone or groups")
+        groups = [self._group(g).id for g in group_ids]
+        now = self._clock()
+        set_feature_state(
+            self._session,
+            Feature(key),
+            mode,
+            groups,
+            self._principal.learner_id,
+            now,  # type: ignore[arg-type]
+        )
+        record_security(
+            self._session,
+            SecurityKind.ADMIN_FEATURE_CHANGED,
+            self._principal.learner_id,
+            now,
+            feature=key,
+            mode=mode,
+            groups=[str(g) for g in groups],
+        )
+        self._session.commit()
+        return self.features()
 
     # --- groups (D55) ---
 

@@ -38,6 +38,8 @@ ROUTES = [
     ("put", f"/api/admin/groups/{uuid.uuid4()}"),
     ("delete", f"/api/admin/groups/{uuid.uuid4()}"),
     ("put", "/api/admin/invites/a@b.test/groups"),
+    ("get", "/api/admin/features"),
+    ("put", "/api/admin/features/invites"),
     ("post", "/api/admin/feedback/resolved"),
     ("get", "/api/admin/secrets"),
     ("put", "/api/admin/secrets/anthropic_api_key"),
@@ -489,3 +491,40 @@ def test_people_join_groups_directly_or_through_their_invite(admin, accounts):
     assert made["is_admin"] and set(made["groups"]) == {testers, admin_group}
     left = admin.put(f"/api/admin/users/{friend['id']}/groups", json={"group_ids": []}).json()
     assert left["groups"] == [] and not left["is_admin"]
+
+
+# --- feature flags (TECH_SPEC D56) ---
+
+
+def test_features_start_with_admins_and_are_turned_on_for_groups_or_everyone(admin, accounts):
+    assert set(admin.get("/api/me").json()["features"]) == {"dev_settings", "invites"}
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    friend = accounts.headers["Authorization"]
+    assert accounts.get("/api/me").json()["features"] == []  # not an admin
+    accounts.headers["Authorization"] = boss
+
+    groups = admin.post("/api/admin/groups", json={"name": "Testers"}).json()
+    testers = next(g["id"] for g in groups if g["name"] == "Testers")
+    [user] = admin.get("/api/admin/users?query=friend").json()["users"]
+    admin.put(f"/api/admin/users/{user['id']}/groups", json={"group_ids": [testers]})
+    flags = admin.put(
+        "/api/admin/features/invites", json={"mode": "groups", "group_ids": [testers]}
+    ).json()
+    assert next(f for f in flags if f["key"] == "invites")["groups"] == [testers]
+    admin.put("/api/admin/features/dev_settings", json={"mode": "everyone"})
+
+    accounts.headers["Authorization"] = friend
+    assert accounts.get("/api/me").json()["features"] == ["dev_settings", "invites"]
+    accounts.headers["Authorization"] = boss
+    assert admin.get("/api/me").json()["features"] == ["dev_settings"]  # not a tester
+
+    admin.put("/api/admin/features/dev_settings", json={"mode": "off"})
+    assert admin.get("/api/me").json()["features"] == []
+    bad = admin.put("/api/admin/features/dev_settings", json={"mode": "sometimes"})
+    assert bad.status_code == 422
+    assert admin.put("/api/admin/features/flying", json={"mode": "off"}).status_code == 404
+
+
+def test_flags_are_for_accounts_only(client):
+    assert client.get("/api/me").json()["features"] == []

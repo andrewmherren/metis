@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
 from app.accounts.directory import AccountDirectory
 from app.accounts.export import personal_data
+from app.accounts.features import Feature, features_of
 from app.accounts.invites import Invites, may_use
 from app.accounts.removal import delete_account
 from app.accounts.security import device_of
@@ -62,10 +64,16 @@ class MeOut(Out):
     settings: SettingsOut
     maps: int  # how many maps they have
     max_maps: int  # their plan's limit
+    features: list[Feature]  # the feature flags on for them (D56)
 
     @classmethod
     def of(
-        cls, principal: Principal, maps: int, settings: Settings, invited: bool = False
+        cls,
+        principal: Principal,
+        maps: int,
+        settings: Settings,
+        invited: bool = False,
+        features: Iterable[Feature] = (),
     ) -> "MeOut":
         account = principal.kind is LearnerKind.ACCOUNT
         return cls(
@@ -84,7 +92,13 @@ class MeOut(Out):
             max_maps=settings.account_max_curricula
             if account
             else settings.anonymous_max_curricula,
+            features=sorted(features),
         )
+
+
+def _me(principal: Principal, session: Session, settings: Settings, invited: bool) -> MeOut:
+    maps = _maps(session, principal)
+    return MeOut.of(principal, maps, settings, invited, features_of(session, principal))
 
 
 class AccountSettingsRequest(BaseModel):
@@ -107,7 +121,7 @@ def me(
     principal: PrincipalDep, session: SessionDep, settings: CurrentSettings, invites: InvitesDep
 ) -> MeOut:
     invited = invites.is_invited(principal.email)
-    return MeOut.of(principal, _maps(session, principal), settings, invited)
+    return _me(principal, session, settings, invited)
 
 
 @router.put("/me/settings")
@@ -120,7 +134,7 @@ def update_settings(
     invites: InvitesDep,
 ) -> MeOut:
     updated = learners.update_settings(principal, body.theme, body.audit_level)
-    return MeOut.of(updated, _maps(session, updated), settings, invites.is_invited(updated.email))
+    return _me(updated, session, settings, invites.is_invited(updated.email))
 
 
 class VerifyEmailRequest(BaseModel):
@@ -325,4 +339,4 @@ def sign_in(
     # The anonymous learner is now part of the account.
     response.delete_cookie(name, secure=secure, httponly=True, samesite="lax")
     invited = invites.is_invited(signed_in.email)
-    return MeOut.of(signed_in, _maps(session, signed_in), settings, invited)
+    return _me(signed_in, session, settings, invited)

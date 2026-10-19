@@ -746,6 +746,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Features */
+        get: operations["features_api_admin_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/features/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Feature */
+        put: operations["set_feature_api_admin_features__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/groups": {
         parameters: {
             query?: never;
@@ -1255,6 +1289,34 @@ export interface components {
          */
         ExportLevel: "safe" | "full";
         /**
+         * Feature
+         * @enum {string}
+         */
+        Feature: "dev_settings" | "invites";
+        /** FeatureChange */
+        FeatureChange: {
+            /** Mode */
+            mode: string;
+            /**
+             * Group Ids
+             * @default []
+             */
+            group_ids: string[];
+        };
+        /** FeatureOut */
+        FeatureOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Mode */
+            mode: string;
+            /** Groups */
+            groups: string[];
+        };
+        /**
          * FeedbackContext
          * @description How much context a learner sends with feedback (TECH_SPEC D29).
          * @enum {string}
@@ -1530,6 +1592,8 @@ export interface components {
             maps: number;
             /** Max Maps */
             max_maps: number;
+            /** Features */
+            features: components["schemas"]["Feature"][];
         };
         /** MemberChange */
         MemberChange: {
@@ -3221,6 +3285,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    features_api_admin_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOut"][];
+                };
+            };
+        };
+    };
+    set_feature_api_admin_features__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

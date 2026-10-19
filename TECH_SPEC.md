@@ -686,6 +686,15 @@ Groups let features be turned on for some people (D56). Being an admin became me
 - **Groups decide what someone sees, never whether they may use the app.** That's membership (D51), so leaving someone in a group never lets them back in.
 - **Code:** `app/accounts/groups.py`; the principal carries its groups, so feature checks need no extra query.
 
+### D56. Feature flags, by group: **Decided** (2026-10-19)
+To try features on some people before everyone, and to hand out abilities such as sending invites.
+- **Each flag** is off, on for everyone signed in, or on for chosen groups (D55). There are no per-person overrides: make a group instead.
+- **Defined in code** (`app/accounts/features.py`), each with a label and description for Admin > Features. A flag nobody has set yet is on for the Admin group only.
+- **Learners' flags come with `/api/me` (`features`);** the API checks the flag itself wherever a flagged feature does something.
+- **Flags never gate admin tools.** Those need the Admin group and two-step sign-in (D48).
+- **Changes are security events** (`admin_feature_changed`), so the admin-change alarm sees them.
+- **First flags:** `dev_settings` and `invites`.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

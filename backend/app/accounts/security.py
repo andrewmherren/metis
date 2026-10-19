@@ -36,6 +36,7 @@ class SecurityKind(StrEnum):
     INVITED = "invited"  # an email added to the invite list
     INVITE_REVOKED = "invite_revoked"
     INVITE_ACCEPTED = "invite_accepted"  # first used: the account is a member now (D51)
+    ADMIN_FEATURE_CHANGED = "admin_feature_changed"  # a feature flag set (D56)
     MEMBERSHIP_CHANGED = "membership_changed"  # an admin let an account in or took it away
     ACCOUNT_RELINKED = "account_relinked"  # moved to a new sign-in user (app.accounts.relink)
 

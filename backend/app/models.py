@@ -116,6 +116,29 @@ class InviteGroupRow(Base):
     )
 
 
+class FeatureFlagRow(Base):
+    """A feature turned on for everyone, some groups or nobody (D56). A flag without a row
+    is on for the Admin group (app/accounts/features.py)."""
+
+    __tablename__ = "feature_flags"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)  # features.Feature
+    mode: Mapped[str] = mapped_column(String(10))  # off | everyone | groups
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[uuid.UUID | None]
+
+
+class FeatureFlagGroupRow(Base):
+    __tablename__ = "feature_flag_groups"
+
+    flag_key: Mapped[str] = mapped_column(
+        ForeignKey("feature_flags.key", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
 class EmailVerificationRow(Base):
     """A link sent to prove an email (D38). Only the token's hash is stored."""
 

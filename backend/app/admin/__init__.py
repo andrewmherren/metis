@@ -3,6 +3,7 @@ invites, feedback."""
 
 from app.admin.service import (
     Admin,
+    FeatureView,
     FeedbackNote,
     FeedbackSender,
     GroupView,
@@ -17,6 +18,7 @@ from app.admin.service import (
 
 __all__ = [
     "Admin",
+    "FeatureView",
     "FeedbackNote",
     "FeedbackSender",
     "GroupView",

@@ -40,6 +40,7 @@ export type ModelKey = Schemas["SecretOut"]; // write-only: a hint, never the va
 export type Usage = Schemas["UsageOut"];
 export type Invite = Schemas["InviteOut"];
 export type Group = Schemas["GroupOut"]; // a user group (D55)
+export type FeatureFlag = Schemas["FeatureOut"]; // a feature flag (D56)
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
@@ -179,6 +180,10 @@ export const api = {
     },
     setAdmin: (id: string, admin: boolean) =>
       request<AdminUser>("PUT", `/admin/users/${id}/admin`, { admin }),
+    // Feature flags (TECH_SPEC D56).
+    features: () => request<FeatureFlag[]>("GET", "/admin/features"),
+    setFeature: (key: string, mode: string, groupIds: string[]) =>
+      request<FeatureFlag[]>("PUT", `/admin/features/${key}`, { mode, group_ids: groupIds }),
     // User groups (TECH_SPEC D55).
     groups: () => request<Group[]>("GET", "/admin/groups"),
     createGroup: (name: string) => request<Group[]>("POST", "/admin/groups", { name }),

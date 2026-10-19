@@ -16,6 +16,7 @@ from app.accounts.invites import Invite, Invites
 from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
 from app.admin import (
     Admin,
+    FeatureView,
     FeedbackNote,
     FeedbackSender,
     GroupView,
@@ -231,6 +232,36 @@ def set_member(learner_id: uuid.UUID, body: MemberChange, admin: AdminDep) -> Us
 @router.delete("/users/{learner_id}", status_code=204)
 def delete_user(learner_id: uuid.UUID, admin: AdminDep) -> None:
     admin.delete_user(learner_id)
+
+
+# --- feature flags (D56) ---
+
+
+class FeatureOut(Out):
+    key: str
+    label: str
+    description: str
+    mode: str  # off | everyone | groups
+    groups: list[uuid.UUID]  # who has it in "groups" mode
+
+    @classmethod
+    def of(cls, feature: FeatureView) -> "FeatureOut":
+        return cls(**asdict(feature))
+
+
+class FeatureChange(BaseModel):
+    mode: str = Field(max_length=10)
+    group_ids: list[uuid.UUID] = Field(default=[], max_length=100)
+
+
+@router.get("/features")
+def features(admin: AdminDep) -> list[FeatureOut]:
+    return [FeatureOut.of(f) for f in admin.features()]
+
+
+@router.put("/features/{key}")
+def set_feature(key: str, body: FeatureChange, admin: AdminDep) -> list[FeatureOut]:
+    return [FeatureOut.of(f) for f in admin.set_feature(key, body.mode, body.group_ids)]
 
 
 # --- groups (D55) ---
