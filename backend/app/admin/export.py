@@ -30,12 +30,17 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, get_args
 
+from pydantic import BaseModel
+
 from app.admin.service import FeedbackNote, TimelineEvent
 from app.audit import Kind
 from app.domain import ConceptStatus, CurriculumStatus, FeedbackContext
 from app.engine.learner import Standing
 from app.engine.load import Zone
 from app.engine.picker import Reason
+from app.llm.research import Source
+from app.tutor import resources as tutor_resources
+from app.tutor import schemas as tutor_schemas
 
 LONG = 4000  # characters kept of any one value in a full export
 MAX_FULL_NOTES = 50  # notes in one full export: few enough to read before handing on
@@ -191,6 +196,16 @@ _FIELDS = frozenset(
         *("snapshot", "open_session", "lesson_id", "messages", "role", "text", "mode"),
         # standings, which are keys in `standings`
         *("new", "learning", "passed", "unproven"),
+        "nudge_reasons",
+        # the fields of what the model returns (its output, in llm_call events) and of sources
+        *(
+            name
+            for module in (tutor_schemas, tutor_resources)
+            for model in vars(module).values()
+            if isinstance(model, type) and issubclass(model, BaseModel) and model is not BaseModel
+            for name in model.model_fields
+        ),
+        *Source.__dataclass_fields__,
     }
 )
 # Fields whose text values the app sets itself: enum values, class names, settings.
