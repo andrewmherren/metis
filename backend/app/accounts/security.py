@@ -56,3 +56,31 @@ def record_security(
     session.flush()
     logger.info("security event: %s", kind.value)
     return row
+
+
+# Browsers and systems by the user agent's tell-tale tokens, most specific first. Only to
+# label a sign-in for its learner ("Firefox on Windows"), so a rough guess is fine.
+_BROWSERS = [
+    ("Edg/", "Edge"),
+    ("OPR/", "Opera"),
+    ("Firefox/", "Firefox"),
+    ("Chrome/", "Chrome"),
+    ("Safari/", "Safari"),
+]
+_SYSTEMS = [
+    ("iPhone", "iPhone"),
+    ("iPad", "iPad"),
+    ("Android", "Android"),
+    ("Windows", "Windows"),
+    ("Mac OS X", "macOS"),
+    ("CrOS", "ChromeOS"),
+    ("Linux", "Linux"),
+]
+
+
+def device_of(user_agent: str | None) -> str:
+    """A sign-in's browser and system in a few words, for the learner's security log (D52)."""
+    agent = user_agent or ""
+    browser = next((name for token, name in _BROWSERS if token in agent), "a browser")
+    system = next((name for token, name in _SYSTEMS if token in agent), None)
+    return f"{browser} on {system}" if system else browser

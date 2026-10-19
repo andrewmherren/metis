@@ -318,3 +318,43 @@ def test_feedback_needs_an_account_when_accounts_exist(accounts):
     response = accounts.post("/api/feedback", json=note)
     assert response.status_code == 401 and response.json()["code"] == "sign_in_first"
     assert signed_in(accounts).post("/api/feedback", json=note).status_code == 201
+
+
+# --- the learner's own security log (TECH_SPEC D52) ---
+
+FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+
+def test_learners_see_their_own_security_log_with_where_they_signed_in(accounts):
+    signed_in(accounts).post("/api/session", headers={"User-Agent": FIREFOX})
+    accounts.put("/api/me/settings", json={"audit_level": "standard"})
+
+    log = accounts.get("/api/me/security").json()
+    assert [entry["kind"] for entry in log] == [
+        "settings_changed",
+        "signed_in",
+        "account_created",
+    ]
+    assert log[0]["description"] == "Activity log changed from Off to Anonymous"
+    assert log[1]["description"] == "Signed in from testclient (Firefox on Windows)"
+
+    signed_in(accounts, subject="someone-else").post("/api/session")
+    assert [e["kind"] for e in accounts.get("/api/me/security").json()] == [
+        "signed_in",
+        "account_created",
+    ]  # only their own
+
+
+def test_the_security_log_is_for_accounts(client):
+    assert client.get("/api/me/security").status_code == 401
+
+
+def test_devices_are_named_roughly():
+    from app.accounts.security import device_of
+
+    assert device_of(FIREFOX) == "Firefox on Windows"
+    safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Safari/604.1"
+    assert device_of(safari) == "Safari on iPhone"
+    edge = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140.0 Safari/537.36 Edg/140.0"
+    assert device_of(edge) == "Edge on macOS"
+    assert device_of(None) == "a browser"

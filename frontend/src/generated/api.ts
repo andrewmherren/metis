@@ -473,6 +473,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security Log
+         * @description The latest security events on this account: sign-ins and where from, changes to
+         *     two-step and settings, and what admins did to it. So a learner can spot what wasn't them.
+         */
+        get: operations["security_log_api_me_security_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/two-step": {
         parameters: {
             query?: never;
@@ -1521,6 +1542,18 @@ export interface components {
             /** Readable */
             readable: boolean;
         };
+        /** SecurityEntryOut */
+        SecurityEntryOut: {
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Kind */
+            kind: string;
+            /** Description */
+            description: string;
+        };
         /** SettingsChange */
         SettingsChange: {
             /** Changes */
@@ -2534,6 +2567,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    security_log_api_me_security_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityEntryOut"][];
                 };
             };
         };

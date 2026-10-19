@@ -150,7 +150,13 @@ class Learners:
         self._session.commit()
         return _principal(row), token
 
-    def sign_in(self, principal: Principal, anonymous_cookie: str | None) -> Principal:
+    def sign_in(
+        self,
+        principal: Principal,
+        anonymous_cookie: str | None,
+        address: str | None = None,
+        device: str | None = None,
+    ) -> Principal:
         """After signing in: bring over this browser's anonymous maps. (Maps from before
         accounts are claimed by an operator, never on sign-in: in production the first
         stranger to sign in would get them. Review S9; python -m app.accounts.admin.)"""
@@ -173,7 +179,10 @@ class Learners:
                 anonymous_learner=str(anonymous.learner_id),
                 maps=moved,
             )
-        record_security(self._session, SecurityKind.SIGNED_IN, account, now)
+        # Where from, so the learner can spot a sign-in that wasn't theirs (D52).
+        record_security(
+            self._session, SecurityKind.SIGNED_IN, account, now, address=address, device=device
+        )
         self._session.commit()
         return principal
 

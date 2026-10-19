@@ -154,3 +154,43 @@ def map_error(stored: str | None) -> str | None:
         return error(ErrorCode(stored))
     except ValueError:
         return error(ErrorCode.GENERATION_FAILED)
+
+
+# A learner's own security log (TECH_SPEC D52): what happened to their account, plainly.
+_SECURITY_EVENTS = {
+    "account_created": "Account created",
+    "anonymous_merged": "Maps made before signing in moved into your account",
+    "maps_claimed": "Maps made before accounts existed moved into your account",
+    "limit_reached": "Reached a usage limit",
+    "map_deleted": "Deleted a map",
+    "email_verified": "Email confirmed",
+    "admin_granted": "Made an admin",
+    "admin_revoked": "Admin rights removed",
+    "admin_settings_changed": "Changed the app's settings (admin)",
+    "admin_secret_changed": "Changed a model key (admin)",
+    "two_step_enabled": "Two-step sign-in set up; every other session signed out",
+    "invited": "Invited someone (admin)",
+    "invite_revoked": "Withdrew an invite (admin)",
+    "invite_accepted": "Joined with an invite",
+    "account_relinked": "Account moved to a new sign-in",
+}
+
+
+_AUDIT_LEVELS = {"off": "Off", "standard": "Anonymous", "full": "Full"}  # as the menu names them
+
+
+def security_event(kind: str, details: dict[str, Any]) -> str:
+    """Only what the learner should see: never another person's email or an admin's id."""
+    if kind == "signed_in":
+        where = details.get("address")
+        device = details.get("device")
+        return (
+            "Signed in" + (f" from {where}" if where else "") + (f" ({device})" if device else "")
+        )
+    if kind == "settings_changed" and isinstance(details.get("audit_level"), dict):
+        change = details["audit_level"]
+        before, after = (_AUDIT_LEVELS.get(change.get(k), "?") for k in ("from", "to"))
+        return f"Activity log changed from {before} to {after}"
+    if kind == "membership_changed":
+        return "An admin let you in" if details.get("member") else "An admin removed your access"
+    return _SECURITY_EVENTS.get(kind, kind.replace("_", " ").capitalize())

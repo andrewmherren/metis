@@ -645,6 +645,7 @@ Drew's point: a used invite left in the list makes no sense, and it shouldn't ou
 The account menu had grown cluttered, and people need a place for their account itself: security, their data, leaving.
 - **`/account`, linked from the menu as "Account and security".**
 - **Two-step sign-in** lives there. The menu shows it only until it's on (or while a new sign-in is needed), as a nudge to set it up. The page also offers a new authenticator, which replaces the old one and signs out everywhere (D48).
+- **Recent activity:** the account's last 50 security events in plain words (`GET /api/me/security`), never another person's email or an admin's id. Each sign-in records where it came from (the address the rate limits use, an IPv6 /64) and a rough device ("Firefox on Windows"), so a sign-in that wasn't theirs stands out.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

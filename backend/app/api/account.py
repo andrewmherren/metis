@@ -2,16 +2,20 @@
 
 import logging
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
 from app.accounts.invites import Invites, may_use
+from app.accounts.security import device_of
 from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
 from app.accounts.verification import EmailVerifications
+from app.api import wording
 from app.api.deps import (
     CurrentSettings,
     LearnersDep,
@@ -22,6 +26,7 @@ from app.api.deps import (
     get_two_step,
     get_verifications,
 )
+from app.api.limits import client_address
 from app.api.schemas import Out
 from app.config import Settings, get_settings
 from app.db import get_session
@@ -29,7 +34,7 @@ from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.errors import ErrorCode
 from app.learning import Clock
 from app.learning.repository import Repository
-from app.models import LearnerRow
+from app.models import LearnerRow, SecurityEventRow
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -138,6 +143,40 @@ def verify_email(
     verifications.confirm(body.token)
 
 
+# --- the learner's own security log (D52) ---
+
+SECURITY_LOG_SIZE = 50
+
+
+class SecurityEntryOut(Out):
+    occurred_at: datetime
+    kind: str
+    description: str
+
+
+@router.get("/me/security")
+def security_log(
+    request: Request, principal: PrincipalDep, session: SessionDep
+) -> list[SecurityEntryOut]:
+    """The latest security events on this account: sign-ins and where from, changes to
+    two-step and settings, and what admins did to it. So a learner can spot what wasn't them."""
+    learner_id, _ = _signed_in(principal, request)
+    rows = session.scalars(
+        select(SecurityEventRow)
+        .where(SecurityEventRow.learner_id == learner_id)
+        .order_by(SecurityEventRow.occurred_at.desc(), SecurityEventRow.id.desc())
+        .limit(SECURITY_LOG_SIZE)
+    )
+    return [
+        SecurityEntryOut(
+            occurred_at=row.occurred_at,
+            kind=row.kind,
+            description=wording.security_event(row.kind, row.details or {}),
+        )
+        for row in rows
+    ]
+
+
 # --- two-step sign-in (review S18) ---
 
 
@@ -227,7 +266,12 @@ def sign_in(
     """Call once after signing in: the anonymous learner's maps move into the account."""
     secure = get_settings().cookie_secure
     name = cookie_name(secure)
-    signed_in = learners.sign_in(principal, request.cookies.get(name))
+    signed_in = learners.sign_in(
+        principal,
+        request.cookies.get(name),
+        address=client_address(request),
+        device=device_of(request.headers.get("user-agent")),
+    )
     # The anonymous learner is now part of the account.
     response.delete_cookie(name, secure=secure, httponly=True, samesite="lax")
     invited = invites.is_invited(signed_in.email)

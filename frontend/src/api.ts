@@ -147,6 +147,7 @@ export const api = {
   signIn: () => request<Me>("POST", "/session"),
   sendVerification: () => request<void>("POST", "/me/verify-email"),
   twoStep: () => request<Schemas["TwoStepOut"]>("GET", "/me/two-step"),
+  securityLog: () => request<Schemas["SecurityEntryOut"][]>("GET", "/me/security"),
   startTwoStep: () => request<TwoStepStart>("POST", "/me/two-step"),
   confirmTwoStep: (code: string) =>
     request<Schemas["TwoStepOut"]>("POST", "/me/two-step/confirm", { code }),

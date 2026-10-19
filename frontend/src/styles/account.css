@@ -98,3 +98,19 @@
 .account-panel .menu-account {
   font-weight: 600;
 }
+
+.security-log {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.security-log td {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.security-log td:first-child {
+  white-space: nowrap;
+}
+
