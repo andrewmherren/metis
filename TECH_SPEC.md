@@ -737,6 +737,16 @@ Drew asked for someone to talk a whole course over with: how its ideas fit toget
 - **Web research** only with your Dev setting (D57). It works the way Ask mode does (D33): the first answer may ask for a search, then it answers again from what was found, with citations.
 - **Model:** the fast tier at medium effort (`Task.ADVISOR`), like Ask mode. What you typed and what the model wrote are fenced (review S5).
 
+### D60. Sharing a course by email: **Decided** (2026-10-19)
+Drew asked for a way to give someone a course: a copy, so either can change theirs without affecting the other.
+- **Anyone with an account can share** a drawn map from My courses by email (`app/learning/sharing.py`).
+- **A share is a snapshot** of the map as it is then: ideas, links, title and topic, kept with the offer, so the sharer can delete or regenerate theirs meanwhile. No progress, lessons, messages, level or branching settings go with it.
+- **The recipient** sees it under "Shared with you" on My courses once their account's proven email matches. Accepting makes an independent draft to review and approve, counted toward their map limit. Declining or the sharer withdrawing ends the offer.
+- **Emails:**
+  - An existing account gets a notice.
+  - An address without one gets an invite naming who shared which course, but only from someone with the invites feature (D56), within their invite cap. Otherwise the offer waits until they join some other way.
+- **Nothing says whether an email has an account:** the answer is the same either way, so sharing can't be used to find out who's registered.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

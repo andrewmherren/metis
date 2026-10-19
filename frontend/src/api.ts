@@ -43,6 +43,7 @@ export type Group = Schemas["GroupOut"]; // a user group (D55)
 export type FeatureFlag = Schemas["FeatureOut"]; // a feature flag (D56)
 export type MyInvite = Schemas["MyInviteOut"];
 export type AdvisorMessage = Schemas["AdvisorMessageOut"]; // the course advisor (D59)
+export type Share = Schemas["ShareOut"]; // a course offered by email (D60)
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
@@ -144,6 +145,15 @@ export const api = {
     }),
   load: () => request<LoadReading>("GET", "/load"),
   more: (lessonId: string) => request<ReplyResult>("POST", `/lessons/${lessonId}/more`),
+  // Sharing a course (TECH_SPEC D60).
+  shareCourse: (id: string, email: string) =>
+    request<Share>("POST", `/curricula/${id}/shares`, { email }),
+  courseShares: (id: string) => request<Share[]>("GET", `/curricula/${id}/shares`),
+  withdrawShare: (shareId: string) => request<void>("DELETE", `/shares/${shareId}`),
+  sharedWithMe: () => request<Share[]>("GET", "/shares"),
+  acceptShare: (shareId: string) =>
+    request<CurriculumSummary>("POST", `/shares/${shareId}/accept`),
+  declineShare: (shareId: string) => request<void>("POST", `/shares/${shareId}/decline`),
   // The course advisor (TECH_SPEC D59).
   advisor: (id: string) => request<AdvisorMessage[]>("GET", `/curricula/${id}/advisor`),
   askAdvisor: (id: string, question: string) =>

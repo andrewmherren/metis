@@ -111,3 +111,36 @@ button.danger-button {
     align-items: center;
   }
 }
+
+/* Sharing a course (TECH_SPEC D60). */
+.course-share {
+  grid-column: 1 / -1;
+}
+
+.course-share-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.shared-with-you {
+  margin-bottom: 1rem;
+}
+
+.shared-with-you h2 {
+  margin-top: 0;
+}
+
+.shared-offer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.shared-offer p {
+  margin: 0.2rem 0 0;
+}
+

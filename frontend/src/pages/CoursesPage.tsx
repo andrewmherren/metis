@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { api, type Course } from "../api";
+import { useAccount } from "../account";
+import { ShareCourse, SharedWithYou } from "../components/Sharing";
 import { ago, lessons, mapName } from "../lib/wording";
 import "../styles/courses.css";
 
@@ -31,6 +33,7 @@ export default function CoursesPage() {
           + Start a new one
         </Link>
       </div>
+      <SharedWithYou />
       {courses.length === 0 && (
         <p className="card muted">
           No courses yet. <Link to="/">Start one</Link>: tell us what you want to learn.
@@ -49,6 +52,8 @@ export default function CoursesPage() {
 
 function CourseCard({ course, onDeleted }: { course: Course; onDeleted: () => void }) {
   const [confirming, setConfirming] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const signedIn = useAccount().me?.signed_in ?? false; // sharing needs an account (D60)
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const percent = course.concepts ? Math.round((course.learned / course.concepts) * 100) : 0;
@@ -112,12 +117,18 @@ function CourseCard({ course, onDeleted }: { course: Course; onDeleted: () => vo
         <Link to={`/learn/${course.id}`} className="button-link">
           {course.last_studied_at ? "Continue" : "Open"}
         </Link>
+        {signedIn && !STATUS_NOTES[course.status] && (
+          <button type="button" className="link small" onClick={() => setSharing(!sharing)}>
+            Share
+          </button>
+        )}
         {!confirming && (
           <button type="button" className="link small danger" onClick={() => setConfirming(true)}>
             Delete
           </button>
         )}
       </div>
+      {sharing && <ShareCourse courseId={course.id} name={name} />}
       {confirming && (
         <div className="course-confirm" role="alertdialog" aria-label={`Delete ${name}?`}>
           <p>

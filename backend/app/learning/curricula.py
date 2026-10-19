@@ -37,6 +37,21 @@ class Curricula(UseCase):
     def start(self, topic: str) -> CurriculumSummaryView:
         """Create the curriculum row; the map itself is drawn by `CurriculumGenerator`."""
         topic = clean(topic, "Topic", MAX_TOPIC_LENGTH)
+        self.check_map_limit()
+        owner, now = self._owner, self._clock()
+        curriculum = CurriculumRow(
+            owner_id=owner,
+            topic=topic,
+            created_at=now,
+            generation_heartbeat_at=now,
+        )
+        self._session.add(curriculum)
+        self._session.commit()
+        set_ids(curriculum_id=curriculum.id)
+        return summary_view(curriculum)
+
+    def check_map_limit(self) -> None:
+        """Refuse a new map (drawn, or a shared copy) past the learner's plan's limit."""
         owner, now = self._owner, self._clock()
         if owner is None:
             raise InvalidInput(ErrorCode.LEARNER_NEEDED)
@@ -49,16 +64,6 @@ class Curricula(UseCase):
             )
             self._session.commit()
             raise LimitReached(limit.code or ErrorCode.MAP_LIMIT_ACCOUNT, limit=limit.limit)
-        curriculum = CurriculumRow(
-            owner_id=owner,
-            topic=topic,
-            created_at=now,
-            generation_heartbeat_at=now,
-        )
-        self._session.add(curriculum)
-        self._session.commit()
-        set_ids(curriculum_id=curriculum.id)
-        return summary_view(curriculum)
 
     def list(self) -> list[CurriculumSummaryView]:
         return [summary_view(c) for c in self._repo.curricula()]

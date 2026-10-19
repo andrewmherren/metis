@@ -21,6 +21,9 @@ class ErrorCode(StrEnum):
     USER_NOT_FOUND = "user_not_found"
     TOO_MANY_INVITES = "too_many_invites"  # open invites one person may have (D56)
     GROUP_NOT_FOUND = "group_not_found"
+    SHARE_NOT_FOUND = "share_not_found"
+    NOTHING_TO_SHARE = "nothing_to_share"  # the map isn't drawn yet, or failed (D60)
+    SHARE_WITH_YOURSELF = "share_with_yourself"
     FEATURE_NOT_FOUND = "feature_not_found"
     FEATURE_OFF = "feature_off"  # a flagged feature this learner doesn't have (D56)
     INVITE_NOT_FOUND = "invite_not_found"

@@ -2,9 +2,14 @@
 threadpool instead of stalling the event loop."""
 
 import uuid
+from contextlib import suppress
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
 
+from app.accounts.features import Feature, has
+from app.accounts.invites import Invites, NotInvited
 from app.api.deps import (
     AdvisorDep,
     AssessmentsDep,
@@ -14,10 +19,13 @@ from app.api.deps import (
     Jobs,
     LearnerDep,
     LessonsDep,
+    MemberDep,
     ModelCall,
     PathDep,
     PrincipalDep,
+    SharingDep,
     TangentsDep,
+    get_invites,
 )
 from app.api.schemas import (
     AdvisorConceptOut,
@@ -38,8 +46,12 @@ from app.api.schemas import (
     ReplyRequest,
     RevisitOut,
     SettingsRequest,
+    ShareOut,
+    ShareRequest,
     SourceOut,
 )
+from app.config import get_settings
+from app.db import get_session
 from app.learning.jobs import Job, JobKind
 from app.tutor.resources import LessonResources
 from app.urls import safe_url
@@ -184,6 +196,69 @@ def ask_question(
     curriculum_id: uuid.UUID, body: QuestionRequest, tangents: TangentsDep
 ) -> QuestionOut:
     return QuestionOut.of(tangents.ask(curriculum_id, body.question))
+
+
+# --- sharing a course (D60) ---
+
+
+@router.post("/curricula/{curriculum_id}/shares", status_code=status.HTTP_201_CREATED)
+def share_course(
+    curriculum_id: uuid.UUID,
+    body: ShareRequest,
+    sharing: SharingDep,
+    invites: Annotated[Invites, Depends(get_invites)],
+    principal: MemberDep,
+    session: Annotated[Session, Depends(get_session)],
+) -> ShareOut:
+    """Offer a copy of the map by email. The answer is the same whether or not the email has
+    an account, so this can't be used to find out who's registered."""
+    share = sharing.share(curriculum_id, body.email)
+    sender = principal.email or "Someone"
+    app_name = get_settings().app_name
+    if invites.accounts_with_email(share.email):
+        invites.notify(
+            share.email,
+            f"{sender} shared a course with you",
+            f'{sender} shared the course "{share.title}" with you on {app_name}. Accept it '
+            'under "Shared with you" on My courses.',
+        )
+    elif principal.learner_id is not None and has(session, principal, Feature.INVITES):
+        # If their invites are used up, the share waits all the same.
+        with suppress(NotInvited):
+            invites.add_for(
+                share.email,
+                principal.learner_id,
+                note=f'{sender} shared the course "{share.title}" with you on {app_name}. '
+                "Once you've joined, it's waiting under \"Shared with you\" on My courses.",
+            )
+    return ShareOut.of(share)
+
+
+@router.get("/curricula/{curriculum_id}/shares")
+def course_shares(curriculum_id: uuid.UUID, sharing: SharingDep) -> list[ShareOut]:
+    """Offers of this map not answered yet."""
+    return [ShareOut.of(s) for s in sharing.outgoing(curriculum_id)]
+
+
+@router.delete("/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
+def withdraw_share(share_id: uuid.UUID, sharing: SharingDep) -> None:
+    sharing.withdraw(share_id)
+
+
+@router.get("/shares")
+def shared_with_me(sharing: SharingDep) -> list[ShareOut]:
+    return [ShareOut.of(s) for s in sharing.incoming()]
+
+
+@router.post("/shares/{share_id}/accept")
+def accept_share(share_id: uuid.UUID, sharing: SharingDep) -> CurriculumSummary:
+    """A copy of the map, as a draft of the learner's own."""
+    return CurriculumSummary.of(sharing.accept(share_id))
+
+
+@router.post("/shares/{share_id}/decline", status_code=status.HTTP_204_NO_CONTENT)
+def decline_share(share_id: uuid.UUID, sharing: SharingDep) -> None:
+    sharing.decline(share_id)
 
 
 # --- the course advisor (D59) ---

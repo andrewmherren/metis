@@ -500,3 +500,24 @@ class AdvisorMessageRow(Base):
     # What the answer cites, in citation-number order (D33).
     sources: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CourseShareRow(Base):
+    """A copy of a map offered to someone by email (TECH_SPEC D60): a snapshot of its ideas
+    when shared, so the sharer's own map can change or go meanwhile."""
+
+    __tablename__ = "course_shares"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    from_learner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), index=True
+    )
+    source_curriculum_id: Mapped[uuid.UUID | None] = mapped_column(index=True)  # may be gone
+    to_email: Mapped[str] = mapped_column(String(320), index=True)  # lower-case
+    topic: Mapped[str] = mapped_column(String(1000))
+    title: Mapped[str | None] = mapped_column(String(120))
+    concepts: Mapped[list[dict]] = mapped_column(JSONB)  # ConceptRow fields, in order
+    status: Mapped[str] = mapped_column(String(10))  # pending | accepted | declined | withdrawn
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    copy_curriculum_id: Mapped[uuid.UUID | None]  # the recipient's copy, once accepted

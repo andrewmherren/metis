@@ -31,6 +31,7 @@ from app.learning import (
     SessionView,
     UpNext,
 )
+from app.learning.sharing import ShareView
 
 # --- requests ---
 # Hard caps on every free-text field (review S8). The use cases check the real limits with a
@@ -209,6 +210,25 @@ class SourceOut(Out):
     number: int  # cited in the text as [number]
     url: str
     title: str
+
+
+class ShareRequest(BaseModel):
+    email: str = Field(max_length=320)
+
+
+class ShareOut(Out):
+    """A course offered to someone (TECH_SPEC D60)."""
+
+    id: uuid.UUID
+    email: str  # who it's for
+    from_email: str | None  # who it's from
+    title: str
+    ideas: int
+    created_at: datetime
+
+    @classmethod
+    def of(cls, share: ShareView) -> "ShareOut":
+        return cls(**asdict(share))
 
 
 class AdvisorConceptOut(Out):

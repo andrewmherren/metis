@@ -29,7 +29,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | Package | What lives there |
 |---|---|
 | `engine/` | Pure rules: `ConceptGraph`, `LearnerModel` (standings, mastery), `pick_next_concept`, `SessionPolicy`, `LoadGauge`, priorities. Callers pass `now`. |
-| `learning/` | One class per use case (`Curricula`, `Path`, `Lessons`, `Assessments`, `Tangents`, `LearningGauge`, `Feedback`) over an owner-scoped `Repository`. They return plain views (`views.py`), never ORM rows. Background work (`background.py`) runs through a `JobQueue` (`jobs.py`). |
+| `learning/` | One class per use case (`Curricula`, `Path`, `Lessons`, `Assessments`, `Tangents`, `LearningGauge`, `Feedback`, the course `Advisor` (D59), `Sharing` (D60)) over an owner-scoped `Repository`. They return plain views (`views.py`), never ORM rows. Background work (`background.py`) runs through a `JobQueue` (`jobs.py`). |
 | `tutor/` | Every model task (`Tutor`): writing maps, lessons and questions, grading, discussion, placement, research. Prompts, output schemas, citation numbering, and a fake model for tests and e2e. |
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
 | `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites and membership (D51), user groups (D55), email sending, plan limits, metering and spend caps, the security log, and a learner's own data: exporting it and deleting the account (`export.py`, `removal.py`, D52). |

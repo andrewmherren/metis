@@ -139,20 +139,30 @@ class Invites:
         )
         return [self._view(r) for r in rows]
 
-    def add_for(self, email: str, by: uuid.UUID) -> Invite:
+    def add_for(self, email: str, by: uuid.UUID, note: str = "") -> Invite:
         """An invite from someone with the invites feature, not an admin (D56): emailed, and
         capped. An address already invited is renewed and emailed again."""
         mine = {invite.email for invite in self.sent_by(by)}
         if _key(email) not in mine and len(mine) >= MAX_OPEN_INVITES:
             raise NotInvited(ErrorCode.TOO_MANY_INVITES, limit=MAX_OPEN_INVITES)
-        return self.add(email, by, send=True)
+        return self.add(email, by, send=True, note=note)
+
+    def notify(self, email: str, subject: str, body: str) -> bool:
+        """A notice to someone with an account (a course shared with them, D60). Best effort:
+        False if the mail server refused it."""
+        try:
+            self._mailer.send(_key(email), subject, f"{body}\n\n{self._app_url}")
+        except EmailNotSent:
+            return False
+        return True
 
     def revoke_own(self, email: str, by: uuid.UUID) -> None:
         row = self._session.get(InviteRow, _key(email))
         if row is not None and row.invited_by == by:
             self.revoke(email, by)
 
-    def add(self, email: str, by: uuid.UUID | None, send: bool = True) -> Invite:
+    def add(self, email: str, by: uuid.UUID | None, send: bool = True, note: str = "") -> Invite:
+        """Invite an email; `note` opens the email (e.g. who shared which course, D60)."""
         key = _key(email)
         if "@" not in key or len(key) > 320:
             raise NotInvited(ErrorCode.UNKNOWN_OPTION, field="email")
@@ -171,7 +181,8 @@ class Invites:
                 self._mailer.send(
                     key,
                     f"You're invited to {self._app_name}",
-                    f"You're invited to try {self._app_name}, an AI tutor that teaches any topic "
+                    (f"{note}\n\n" if note else "")
+                    + f"You're invited to try {self._app_name}, an AI tutor that teaches any topic "
                     "one idea at a time.\n\n"
                     f"Open {self._app_url}, create an account with this email address "
                     f"({key}), and confirm it from the link we send you.",

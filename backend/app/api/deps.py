@@ -44,6 +44,7 @@ from app.learning.advisor import Advisor
 from app.learning.base import UseCase
 from app.learning.errors import LimitReached
 from app.learning.jobs import AfterResponse, JobQueue, JobRunner
+from app.learning.sharing import Sharing
 from app.runtime import RuntimeSettings
 from app.tutor import Tutor
 from app.tutor.factory import Tutors, build_tutors
@@ -278,6 +279,7 @@ LessonsDep = Annotated[Lessons, Depends(_use_case(Lessons))]
 AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
 TangentsDep = Annotated[Tangents, Depends(_use_case(Tangents))]
 AdvisorDep = Annotated[Advisor, Depends(_use_case(Advisor))]
+SharingDep = Annotated[Sharing, Depends(_use_case(Sharing))]
 GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
 FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback, get_principal))]  # open to all
 Jobs = Annotated[JobQueue, Depends(get_jobs)]
