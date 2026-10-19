@@ -42,3 +42,10 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
+
+locals {
+  # The deploy role's boundary (terraform/bootstrap) goes on every role and user made here:
+  # the deploy role may only create principals that carry it, so nothing it makes can do
+  # more than it can (review S29).
+  deploy_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.name}-deploy-boundary"
+}

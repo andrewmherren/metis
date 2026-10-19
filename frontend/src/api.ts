@@ -181,12 +181,20 @@ export const api = {
       request<void>("DELETE", `/admin/invites/${encodeURIComponent(email)}`),
     feedback: (filter: FeedbackFilter) =>
       request<FeedbackNote[]>("GET", `/admin/feedback?${feedbackQuery(filter)}`),
-    // The listed notes and their timelines as one Markdown file (TECH_SPEC D47).
+    // Notes as one Markdown file for Claude (TECH_SPEC D47, D49). Safe: the listed notes,
+    // with only what the app recorded. Full: the notes named, with what people wrote.
     exportFeedback: (filter: FeedbackFilter) =>
       request<Schemas["FeedbackExportOut"]>(
         "GET",
-        `/admin/feedback/export?${feedbackQuery(filter)}`,
+        `/admin/feedback/export?level=safe&${feedbackQuery(filter)}`,
       ),
+    exportFullFeedback: (ids: number[]) =>
+      request<Schemas["FeedbackExportOut"]>(
+        "GET",
+        `/admin/feedback/export?level=full&${ids.map((id) => `ids=${id}`).join("&")}`,
+      ),
+    resolveMany: (ids: number[], resolved = true) =>
+      request<Schemas["ResolveManyOut"]>("POST", "/admin/feedback/resolved", { ids, resolved }),
     feedbackSenders: () => request<FeedbackSender[]>("GET", "/admin/feedback/senders"),
     timeline: (noteId: number) =>
       request<TimelineEvent[]>("GET", `/admin/feedback/${noteId}/timeline`),

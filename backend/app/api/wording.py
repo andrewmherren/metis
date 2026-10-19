@@ -118,8 +118,11 @@ _ERRORS: dict[ErrorCode, str] = {
         "again tomorrow."
     ),
     ErrorCode.ADMIN_NEEDS_MFA: (
-        "Admin tools need two-step sign-in. Set up an authenticator app in your account menu, "
-        "then sign out and back in."
+        "Admin tools need two-step sign-in set up here. Set up an authenticator app in your "
+        "account menu (again, if it was set up before), then sign back in with its code."
+    ),
+    ErrorCode.ADMIN_SIGN_IN_AGAIN: (
+        "Admin tools need a sign-in that used your authenticator's code. Sign out and back in."
     ),
     ErrorCode.MFA_CODE_WRONG: "That code didn't match. Check the app and try again.",
     ErrorCode.BAD_SETTING: "Not saved: {reason}",

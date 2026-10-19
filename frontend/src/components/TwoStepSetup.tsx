@@ -1,18 +1,26 @@
 import { type FormEvent, useEffect, useState } from "react";
 
+import { useAccount } from "../account";
 import { api, type TwoStepStart } from "../api";
 
 /** Two-step sign-in: an authenticator app's code at every sign-in (review S18). Admin tools
- * need it. The sign-in pages can ask for a code but can't set one up, so it's set up here. */
+ * need it, in a session that signed in with a code (TECH_SPEC D48): setting it up ends every
+ * session, this one too. The sign-in pages can ask for a code but can't set one up, so it's
+ * set up here. */
 export default function TwoStepSetup() {
+  const { signOut } = useAccount();
   const [enrolled, setEnrolled] = useState<boolean | null>(null);
+  const [signInAgain, setSignInAgain] = useState(false);
   const [setup, setSetup] = useState<TwoStepStart | null>(null);
   const [code, setCode] = useState("");
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     api.twoStep().then(
-      (s) => setEnrolled(s.enrolled),
+      (s) => {
+        setEnrolled(s.enrolled);
+        setSignInAgain(s.sign_in_again ?? false);
+      },
       () => setEnrolled(null),
     );
   }, []);
@@ -31,8 +39,9 @@ export default function TwoStepSetup() {
     try {
       await api.confirmTwoStep(code);
       setEnrolled(true);
+      setSignInAgain(true);
       setSetup(null);
-      setStatus("Done. From your next sign-in, you'll be asked for a code from the app.");
+      setStatus("Done. Sign in again now: from here on, signing in asks for a code from the app.");
     } catch (err) {
       setStatus((err as Error).message);
     }
@@ -43,6 +52,11 @@ export default function TwoStepSetup() {
     <section className="two-step">
       <h2>Two-step sign-in</h2>
       {enrolled && !setup && <p className="small">On: signing in asks for a code from your app.</p>}
+      {enrolled && signInAgain && (
+        <button type="button" className="secondary" onClick={signOut}>
+          Sign out to sign in with a code
+        </button>
+      )}
       {!enrolled && !setup && (
         <>
           <p className="muted small">

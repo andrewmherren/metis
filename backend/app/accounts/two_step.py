@@ -6,8 +6,12 @@ credentials, and only ever on the learner's own account. Once set up, Cognito as
 code at every sign-in (the pool's MFA is optional, so only those who set it up are asked).
 
 Admin powers need it: one stolen password must not be enough to turn invite-only off, raise
-the budgets or replace the model key. The check asks Cognito whether the admin has an
-authenticator, remembered a few minutes. Locally (Keycloak, no sign-in) there's no check.
+the budgets or replace the model key. Having an authenticator isn't enough on its own (D48):
+a session that signed in before it was set up never used a code, and its refresh token
+would keep admin powers for weeks. So setting it up through the app records when, and signs
+out every other session; admin routes then need Cognito to report an authenticator
+(remembered a few minutes) and a session that signed in after that moment. Locally
+(Keycloak, no sign-in) there's no check.
 
 Swappable: `TwoStep` is a Protocol; Keycloak or another provider would be another
 implementation.
@@ -18,6 +22,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 from urllib.parse import quote, urlparse
 
@@ -51,6 +56,26 @@ class TwoStep(Protocol):
 
     def confirm(self, learner_id: uuid.UUID, token: str, code: str) -> None: ...
 
+    def sign_out_everywhere(self, token: str) -> None:
+        """End every session of the token's user, so none from before can be refreshed."""
+        ...
+
+
+def admin_refusal(
+    enrolled: bool, since: datetime | None, signed_in_at: datetime | None
+) -> ErrorCode | None:
+    """Why this session can't use admin powers yet, or None if it can (D48).
+
+    - No authenticator, or one never set up through the app (before D48, or straight at the
+      provider with a stolen token): set it up here.
+    - A session that signed in before it was set up may not have used a code: sign in again.
+    """
+    if not enrolled or since is None:
+        return ErrorCode.ADMIN_NEEDS_MFA
+    if signed_in_at is None or signed_in_at <= since:
+        return ErrorCode.ADMIN_SIGN_IN_AGAIN
+    return None
+
 
 class NoTwoStep:
     """Local development: nothing to set up, nothing required."""
@@ -65,6 +90,9 @@ class NoTwoStep:
 
     def confirm(self, learner_id: uuid.UUID, token: str, code: str) -> None:
         raise TwoStepFailed(ErrorCode.MFA_CODE_WRONG)
+
+    def sign_out_everywhere(self, token: str) -> None:
+        pass
 
 
 Call = Callable[[str, dict[str, Any]], dict[str, Any]]  # (operation, body) -> response
@@ -114,6 +142,10 @@ class CognitoTwoStep:
         )
         with self._lock:
             self._known.pop(learner_id, None)
+
+    def sign_out_everywhere(self, token: str) -> None:
+        # Revokes every refresh token of the user's, this session's too: they sign in again.
+        self._call("GlobalSignOut", {"AccessToken": token})
 
 
 def cognito_call(region: str) -> Call:

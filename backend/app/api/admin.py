@@ -6,12 +6,13 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.accounts.directory import AccountDirectory
 from app.accounts.invites import Invite, Invites
-from app.accounts.two_step import TwoStep, TwoStepFailed
+from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
 from app.admin import (
     Admin,
     FeedbackNote,
@@ -24,7 +25,7 @@ from app.admin import (
     UserPage,
     UserView,
 )
-from app.admin.export import feedback_markdown
+from app.admin.export import MAX_FULL_NOTES, ExportLevel, feedback_markdown
 from app.api.deps import (
     PrincipalDep,
     RuntimeDep,
@@ -38,7 +39,6 @@ from app.api.deps import (
 from app.api.schemas import Out
 from app.config import get_settings
 from app.db import get_session
-from app.errors import ErrorCode
 from app.learning import Clock, SessionFactory
 
 router = APIRouter(prefix="/api/admin")
@@ -55,15 +55,17 @@ def get_admin(
     two_step: Annotated[TwoStep, Depends(get_two_step)],
     directory: Annotated[AccountDirectory, Depends(get_directory)],
 ) -> Admin:
-    """An admin, signed in with two steps where the provider has them (review S18)."""
-    if principal.is_admin and principal.learner_id is not None:
+    """An admin, in a session that signed in with two steps where the provider has them
+    (review S18, D48)."""
+    if principal.is_admin and principal.learner_id is not None and two_step.available:
         token = bearer_token(request) or ""
         try:
             enrolled = two_step.enrolled(principal.learner_id, token)
         except TwoStepFailed:
             enrolled = False
-        if not enrolled:
-            raise NotAdmin(ErrorCode.ADMIN_NEEDS_MFA)
+        refusal = admin_refusal(enrolled, principal.two_step_since, principal.signed_in_at)
+        if refusal is not None:
+            raise NotAdmin(refusal)
     return Admin(
         session,
         clock,
@@ -341,25 +343,62 @@ class FeedbackExportOut(Out):
 
 @router.get("/feedback/export")
 def export_feedback(
+    request: Request,
     admin: AdminDep,
     clock: Annotated[Clock, Depends(get_clock)],
+    level: ExportLevel = ExportLevel.SAFE,
+    ids: Annotated[list[int], Query(max_length=MAX_FULL_NOTES)] = [],  # noqa: B006
     include_resolved: bool = False,
     learner_id: uuid.UUID | None = None,
     anonymous_only: bool = False,
 ) -> FeedbackExportOut:
-    """The listed notes with their timelines as one Markdown file, to work through outside
-    the dashboard (D47). The browser saves it; nothing changes here."""
+    """Notes with their timelines as one Markdown file, to work through outside the dashboard
+    (D47). Safe: the listed notes, with only what the app recorded. Full: the notes named by
+    `ids`, with what learners and the model wrote (D49). Nothing changes here."""
     now = clock()
-    filters = ", ".join(
-        [
-            "open and resolved" if include_resolved else "open only",
-            *([f"from learner {learner_id}"] if learner_id else []),
-            *(["notes without an account"] if anonymous_only else []),
-        ]
+    if level is ExportLevel.FULL:
+        notes = admin.export_notes(ids)
+        filters = f"the {len(ids)} note{'s' if len(ids) != 1 else ''} asked for"
+    else:
+        notes = admin.export_feedback(include_resolved, learner_id, anonymous_only)
+        filters = ", ".join(
+            [
+                "open and resolved" if include_resolved else "open only",
+                *(["from one account"] if learner_id else []),
+                *(["notes without an account"] if anonymous_only else []),
+            ]
+        )
+    markdown = feedback_markdown(
+        get_settings().app_name, level, notes, filters, now, _route_of(request)
     )
-    notes = admin.export_feedback(include_resolved, learner_id, anonymous_only)
-    markdown = feedback_markdown(get_settings().app_name, notes, filters, now)
-    return FeedbackExportOut(filename=f"feedback-{now:%Y%m%d-%H%M}.md", markdown=markdown)
+    return FeedbackExportOut(
+        filename=f"feedback-{level.value}-{now:%Y%m%d-%H%M}.md", markdown=markdown
+    )
+
+
+def _route_of(request: Request):
+    """An API path's route template (`/api/lessons/{lesson_id}/reply`), if it's one of ours."""
+    routes = [r for r in request.app.routes if isinstance(r, APIRoute)]
+
+    def route_of(path: str) -> str | None:
+        return next((r.path for r in routes if r.path_regex.match(path)), None)
+
+    return route_of
+
+
+class ResolveManyRequest(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    resolved: bool = True
+
+
+class ResolveManyOut(Out):
+    ids: list[int]  # the ones that were notes
+
+
+@router.post("/feedback/resolved")
+def resolve_many(body: ResolveManyRequest, admin: AdminDep) -> ResolveManyOut:
+    """Resolve (or reopen) many notes at once, e.g. the ids Claude listed (D49)."""
+    return ResolveManyOut(ids=admin.resolve_many(body.ids, body.resolved))
 
 
 @router.get("/feedback/senders")

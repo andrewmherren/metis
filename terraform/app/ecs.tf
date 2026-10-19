@@ -58,7 +58,8 @@ resource "aws_cloudwatch_log_group" "service" {
 # --- what ECS uses to start tasks: pull images, write logs, read the SSM secrets ---
 
 resource "aws_iam_role" "task_execution" {
-  name = "${var.name}-task-execution"
+  name                 = "${var.name}-task-execution"
+  permissions_boundary = local.deploy_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -171,7 +172,8 @@ resource "aws_ecs_task_definition" "api" {
 # The proxy's own role: only the TXT record that proves the origin's name to Let's Encrypt
 # (review S23). It reaches it through the ECS agent, not the server's metadata service.
 resource "aws_iam_role" "proxy" {
-  name = "${var.name}-proxy"
+  name                 = "${var.name}-proxy"
+  permissions_boundary = local.deploy_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

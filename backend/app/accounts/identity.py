@@ -18,6 +18,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import httpx
@@ -45,6 +46,9 @@ class Identity:
     subject: str  # the provider's stable user id
     email: str | None
     email_verified: bool = False  # the provider vouches for the email (D38)
+    # When this session signed in (`auth_time`); refreshed tokens keep the first value.
+    # Admin powers need it to come after two-step was set up (D48).
+    signed_in_at: datetime | None = None
 
 
 class IdentityProvider(Protocol):
@@ -104,7 +108,7 @@ class OidcIdentityProvider:
         email, verified = claims.get("email"), _true(claims.get("email_verified"))
         if email is None and self._userinfo is not None:
             email, verified = self._email_of(claims["sub"], token)
-        return Identity(claims["iss"], claims["sub"], email, verified)
+        return Identity(claims["iss"], claims["sub"], email, verified, _moment(claims))
 
     def _signing_key(self, token: str) -> Any:
         kid = jwt.get_unverified_header(token).get("kid")
@@ -193,3 +197,10 @@ def public_auth_config(settings: Settings) -> PublicAuthConfig | None:
         settings.oidc_logout_url or None,
         settings.oidc_sign_in_url or None,
     )
+
+
+def _moment(claims: dict[str, Any]) -> datetime | None:
+    auth_time = claims.get("auth_time")
+    if isinstance(auth_time, int | float) and not isinstance(auth_time, bool):
+        return datetime.fromtimestamp(auth_time, UTC)
+    return None

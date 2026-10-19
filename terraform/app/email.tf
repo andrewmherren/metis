@@ -43,9 +43,12 @@ resource "aws_sesv2_email_identity_policy" "cognito" {
 }
 
 # SMTP credentials are an IAM user's access key, converted (the SMTP password is derived
-# from the secret key). The user may only send, and only as this domain.
+# from the secret key). The user may only send, only as no-reply@ this domain, and only from
+# the server's address, so a leaked key is no use elsewhere (pentest S34). The key never
+# expires: replace it yearly (docs/DEPLOY.md).
 resource "aws_iam_user" "smtp" {
-  name = "${var.name}-smtp"
+  name                 = "${var.name}-smtp"
+  permissions_boundary = local.deploy_boundary
 }
 
 resource "aws_iam_user_policy" "smtp" {
@@ -57,6 +60,10 @@ resource "aws_iam_user_policy" "smtp" {
       Effect   = "Allow"
       Action   = ["ses:SendRawEmail"]
       Resource = aws_sesv2_email_identity.site.arn
+      Condition = {
+        StringEquals = { "ses:FromAddress" = "no-reply@${var.domain}" }
+        IpAddress    = { "aws:SourceIp" = "${aws_eip.server.public_ip}/32" }
+      }
     }]
   })
 }

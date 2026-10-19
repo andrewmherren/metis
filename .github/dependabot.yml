@@ -1,6 +1,8 @@
 # Keeps pinned versions current (review S16, S25): actions (pinned to commits), base images
 # (pinned to digests), Python and npm packages, Terraform providers. Monthly, grouped, so
-# updates arrive as a few pull requests rather than many. CI checks each one.
+# updates arrive as a few pull requests rather than many. CI checks each one. Each waits a
+# week after a release (pentest S33): most malicious releases are pulled within days.
+# Security updates still come at once.
 #
 # Not covered: the Postgres image in terraform/app/ecs.tf (bump it with the others by hand).
 
@@ -9,29 +11,34 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
 
   - package-ecosystem: docker
     directories: [/backend, /deploy/proxy]
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       images: { patterns: ["*"] }
 
   - package-ecosystem: uv
     directory: /backend
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       python: { patterns: ["*"] }
 
   - package-ecosystem: npm
     directories: [/frontend, /e2e]
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       npm: { patterns: ["*"] }
 
   - package-ecosystem: terraform
     directories: [/terraform/app, /terraform/bootstrap]
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     groups:
       terraform: { patterns: ["*"] }

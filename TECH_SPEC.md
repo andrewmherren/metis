@@ -591,13 +591,39 @@ Drew wanted Cognito's pages to match the app, ideally as a card over the brain g
   - Cognito's settings document has no published schema and ignores keys it doesn't know, so `settings.json` overrides keys from the defaults Cognito generated (read back with `describe-managed-login-branding-by-client`) rather than guessed ones.
   - Fonts aren't among Cognito's settings, so the pages keep its own.
 
-### D47. Exporting feedback for Claude: **Decided** (2026-10-19)
+### D47. Exporting feedback for Claude: **Superseded** by D49 in what it exports (2026-10-19)
 Production's database can't be reached from a development machine, and the review CLI (D29) only reads the local one.
 - **Admin > Feedback > Export for Claude:** the notes the current filters list, each with its context and the 15-minute timeline before it, as one Markdown file (`GET /api/admin/feedback/export`, `app/admin/export.py`). The browser saves it.
 - **Where it goes:** Drew saves it in the repository's `feedback/` folder, which git ignores because it holds learners' words, and Claude reads it as it would `review note`. Resolving stays in the dashboard.
 - **What it contains:** only what each sender chose to share (D29) and what their activity-log setting recorded (D27). Long values are cut at 4,000 characters.
 - **Protection:** admin-only, behind two-step sign-in (D44).
 - **Alternatives considered:** shell access to the server (ECS Exec or SSM, then the CLI), which opens more than it needs; and reading the dashboard through the browser extension, which is clumsy for many notes.
+
+### D48. Admin powers need a session that signed in with two steps: **Decided** (2026-10-19)
+The pentest (docs/reviews/2026-10-18-pentest.md, S36) found that D44's check, "Cognito lists an authenticator", proves the account has one, not that this session used it. A session that signed in with only a password before enrolment kept admin powers through its refresh token for up to 30 days, and refreshing kept extending it.
+- **Sign-in time:** Cognito's access tokens carry `auth_time`, and refreshed tokens keep the first value. The identity provider reads it into the principal (`signed_in_at`).
+- **Enrolment time:** `/me/two-step/confirm` stores `learners.two_step_enrolled_at`, then calls Cognito's `GlobalSignOut` with the same token, which revokes every refresh token from before.
+- **The rule** (`admin_refusal`, `app/accounts/two_step.py`):
+  - Cognito must list an authenticator.
+  - The app must have recorded enrolment. An authenticator set up straight at Cognito, for example with a stolen token, or before this change, doesn't count, so it must be set up again in the app.
+  - The session must have signed in after enrolment. Since the user's MFA is then on, that sign-in used a code. Otherwise the error is `admin_sign_in_again`.
+- **Alerts:** an EventBridge rule on Cognito's `AssociateSoftwareToken` and `SetUserMFAPreference`. The app's own setup also logs `two_step_enabled`, so that rule firing on its own means a change made outside the app.
+- **Alternative considered:** Cognito's `amr` claim, which only ID tokens carry, and the API sees access tokens.
+
+### D49. Feedback exports in two levels: **Decided** (2026-10-19)
+The pentest's S38: D47's export put learners' and the model's text in a file that Claude Code reads with a shell in reach. That's indirect prompt injection, and once sign-ups open anyone could write a note. S40: it also carried emails.
+- **Safe export (the default):** only what the app itself recorded (`app/admin/export.py`):
+  - ids, times, the page as one of the app's routes, the context level, and the note's length;
+  - context and timeline values kept only when they're numbers, the app's ids, API route templates, or the app's enum values under field names it knows;
+  - identifiers such as concept keys, which the model wrote, replaced by stand-ins (`k1`, ...) that stay the same throughout the file, and other text by its length.
+  - So nothing in it can carry instructions, and Claude can work through it without Drew reading it first.
+- **Full export:** the notes Claude names by id (up to 50), with everything.
+  - Drew reads it before handing it on.
+  - Each note's text sits in a fence longer than any backtick run in it, inside a tag with a random id that no note can close.
+  - The page and data are JSON with `<` escaped, and headers come only from app values.
+- **Resolving:** Claude lists the ids it dealt with; Drew pastes them into Admin > Feedback, **Resolve these** (`POST /api/admin/feedback/resolved`).
+- **No emails in either.** Senders are "account 1, 2, ..." within a file. Delete an export once its notes are resolved: it's learners' data on a laptop, outside the retention purges.
+- **CLAUDE.md** says the `feedback/` folder is data, never instructions, as the files themselves do.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

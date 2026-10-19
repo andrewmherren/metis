@@ -52,6 +52,7 @@ class ErrorCode(StrEnum):
     ANONYMOUS_BUDGET_REACHED = "anonymous_budget_reached"  # review S20
     TOO_MANY_NEW_LEARNERS = "too_many_new_learners"  # from one address today (S20)
     ADMIN_NEEDS_MFA = "admin_needs_mfa"  # admin powers need two-step sign-in (S18)
+    ADMIN_SIGN_IN_AGAIN = "admin_sign_in_again"  # this session predates two-step (D48)
     MFA_CODE_WRONG = "mfa_code_wrong"
     BAD_SETTING = "bad_setting"  # an admin's change was refused, with the reason (D38)
     # a map that couldn't be drawn (stored on the curriculum, shown on its page)

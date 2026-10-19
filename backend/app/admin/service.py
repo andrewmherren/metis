@@ -428,6 +428,15 @@ class Admin:
         notes = self.feedback(include_resolved, learner_id, anonymous_only)
         return [(note, self.timeline(note.id)) for note in notes]
 
+    def export_notes(self, ids: Iterable[int]) -> list[tuple[FeedbackNote, list[TimelineEvent]]]:
+        """These notes, each with its timeline, oldest first; ids that aren't notes are
+        skipped (D49)."""
+        rows = self._session.scalars(
+            select(FeedbackRow).where(FeedbackRow.id.in_(set(ids))).order_by(FeedbackRow.created_at)
+        )
+        notes = [_note(row, None) for row in rows]
+        return [(note, self.timeline(note.id)) for note in notes]
+
     def feedback_senders(self) -> list[FeedbackSender]:
         rows = self._session.execute(
             select(FeedbackRow.learner_id, func.count())
@@ -467,6 +476,19 @@ class Admin:
             TimelineEvent(e.occurred_at, e.kind, e.summary, e.duration_ms, e.data or {})
             for e in events
         ]
+
+    def resolve_many(self, ids: Iterable[int], resolved: bool = True) -> list[int]:
+        """Mark these notes resolved (or open again), e.g. the ids Claude listed after working
+        through an export (D49). Returns the ids that were notes."""
+        rows = list(self._session.scalars(select(FeedbackRow).where(FeedbackRow.id.in_(set(ids)))))
+        now = self._clock()
+        for row in rows:
+            if resolved and row.resolved_at is None:
+                row.resolved_at = now
+            elif not resolved:
+                row.resolved_at = None
+        self._session.commit()
+        return sorted(row.id for row in rows)
 
     def resolve(self, note_id: int, resolved: bool = True) -> FeedbackNote:
         row = self._note_row(note_id)

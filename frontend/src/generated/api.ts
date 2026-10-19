@@ -503,7 +503,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Two Step Confirm */
+        /**
+         * Two Step Confirm
+         * @description Turn two-step on, then end every session: those from before never used a code, so
+         *     admin powers need a new sign-in with one (D48).
+         */
         post: operations["two_step_confirm_api_me_two_step_confirm_post"];
         delete?: never;
         options?: never;
@@ -716,12 +720,33 @@ export interface paths {
         };
         /**
          * Export Feedback
-         * @description The listed notes with their timelines as one Markdown file, to work through outside
-         *     the dashboard (D47). The browser saves it; nothing changes here.
+         * @description Notes with their timelines as one Markdown file, to work through outside the dashboard
+         *     (D47). Safe: the listed notes, with only what the app recorded. Full: the notes named by
+         *     `ids`, with what learners and the model wrote (D49). Nothing changes here.
          */
         get: operations["export_feedback_api_admin_feedback_export_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/feedback/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Many
+         * @description Resolve (or reopen) many notes at once, e.g. the ids Claude listed (D49).
+         */
+        post: operations["resolve_many_api_admin_feedback_resolved_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1059,6 +1084,11 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * ExportLevel
+         * @enum {string}
+         */
+        ExportLevel: "safe" | "full";
         /**
          * FeedbackContext
          * @description How much context a learner sends with feedback (TECH_SPEC D29).
@@ -1400,6 +1430,21 @@ export interface components {
             /** Latency Ms */
             latency_ms?: number | null;
         };
+        /** ResolveManyOut */
+        ResolveManyOut: {
+            /** Ids */
+            ids: number[];
+        };
+        /** ResolveManyRequest */
+        ResolveManyRequest: {
+            /** Ids */
+            ids: number[];
+            /**
+             * Resolved
+             * @default true
+             */
+            resolved: boolean;
+        };
         /** ResolveRequest */
         ResolveRequest: {
             /**
@@ -1532,6 +1577,11 @@ export interface components {
             available: boolean;
             /** Enrolled */
             enrolled: boolean;
+            /**
+             * Sign In Again
+             * @default false
+             */
+            sign_in_again: boolean;
         };
         /** TwoStepStartOut */
         TwoStepStartOut: {
@@ -2940,6 +2990,8 @@ export interface operations {
     export_feedback_api_admin_feedback_export_get: {
         parameters: {
             query?: {
+                level?: components["schemas"]["ExportLevel"];
+                ids?: number[];
                 include_resolved?: boolean;
                 learner_id?: string | null;
                 anonymous_only?: boolean;
@@ -2957,6 +3009,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeedbackExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_many_api_admin_feedback_resolved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveManyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveManyOut"];
                 };
             };
             /** @description Validation Error */

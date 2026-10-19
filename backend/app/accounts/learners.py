@@ -54,6 +54,9 @@ class Principal:
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
     email_verified: bool = False
     is_admin: bool = False
+    # Admin powers need a session that signed in after two-step was set up here (D48).
+    signed_in_at: datetime | None = None  # this session's sign-in (the token's auth_time)
+    two_step_since: datetime | None = None  # when two-step was last set up through the app
 
 
 SEEN_EVERY = timedelta(days=1)  # how stale last_seen_at may get
@@ -261,7 +264,7 @@ class Learners:
                 self._session.commit()
             self._seen(row)
         promote_admin(self._session, row, self._admin_email, now)
-        return _principal(row)
+        return replace(_principal(row), signed_in_at=identity.signed_in_at)
 
     def _seen(self, row: LearnerRow) -> None:
         """Note the learner is active, at most once a day: it drives retention for anonymous
@@ -296,6 +299,7 @@ def _principal(row: LearnerRow) -> Principal:
         model_profile=row.model_profile,
         email_verified=row.email_verified,
         is_admin=row.is_admin,
+        two_step_since=row.two_step_enrolled_at,
     )
 
 

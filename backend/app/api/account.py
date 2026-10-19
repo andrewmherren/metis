@@ -1,5 +1,6 @@
 """The learner's account: who they are, sign-in, and account-wide settings (TECH_SPEC D27)."""
 
+import logging
 import uuid
 from typing import Annotated
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
 from app.accounts.invites import Invites, may_use
-from app.accounts.two_step import TwoStep
+from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
 from app.accounts.verification import EmailVerifications
 from app.api.deps import (
     CurrentSettings,
@@ -28,7 +29,9 @@ from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.errors import ErrorCode
 from app.learning import Clock
 from app.learning.repository import Repository
+from app.models import LearnerRow
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 TwoStepDep = Annotated[TwoStep, Depends(get_two_step)]
 
@@ -140,7 +143,8 @@ def verify_email(
 
 class TwoStepOut(Out):
     available: bool  # the sign-in provider supports it here
-    enrolled: bool
+    enrolled: bool  # set up through the app (D48)
+    sign_in_again: bool = False  # this session signed in before it was set up
 
 
 class TwoStepStartOut(Out):
@@ -164,7 +168,14 @@ def two_step_status(request: Request, principal: PrincipalDep, two_step: TwoStep
     learner_id, token = _signed_in(principal, request)
     if not two_step.available:
         return TwoStepOut(available=False, enrolled=False)
-    return TwoStepOut(available=True, enrolled=two_step.enrolled(learner_id, token))
+    refusal = admin_refusal(
+        two_step.enrolled(learner_id, token), principal.two_step_since, principal.signed_in_at
+    )
+    return TwoStepOut(
+        available=True,
+        enrolled=refusal is not ErrorCode.ADMIN_NEEDS_MFA,
+        sign_in_again=refusal is ErrorCode.ADMIN_SIGN_IN_AGAIN,
+    )
 
 
 @router.post("/me/two-step")
@@ -186,11 +197,21 @@ def two_step_confirm(
     session: SessionDep,
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> TwoStepOut:
+    """Turn two-step on, then end every session: those from before never used a code, so
+    admin powers need a new sign-in with one (D48)."""
     learner_id, token = _signed_in(principal, request)
     two_step.confirm(learner_id, token, body.code)
-    record_security(session, SecurityKind.TWO_STEP_ENABLED, learner_id, clock())
+    now = clock()
+    row = session.get(LearnerRow, learner_id)
+    assert row is not None
+    row.two_step_enrolled_at = now
+    record_security(session, SecurityKind.TWO_STEP_ENABLED, learner_id, now)
     session.commit()
-    return TwoStepOut(available=True, enrolled=True)
+    try:
+        two_step.sign_out_everywhere(token)
+    except TwoStepFailed:  # admin routes still refuse older sessions; this is belt and braces
+        logger.warning("Couldn't sign out other sessions after two-step was set up")
+    return TwoStepOut(available=True, enrolled=True, sign_in_again=True)
 
 
 @router.post("/session")

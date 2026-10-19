@@ -143,6 +143,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 11. **Sign up, and set up two-step sign-in at once.**
     - Open the site and create an account with `ADMIN_EMAIL`. Cognito emails a code; enter it.
     - Account menu (top right) > Two-step sign-in > **Set up**. Add the key to an authenticator app (Google Authenticator, 1Password, ...), then enter the 6-digit code it shows.
+    - Setting it up signs you out everywhere. Sign in again with a code: admin tools only open in a session that used one (TECH_SPEC D48).
     - Do this before anything else. The admin tools stay locked until you do, and until then your password alone would be enough for someone else to set one up first.
 12. **Admin dashboard** (account menu):
     - **Model keys:** paste your Anthropic (or OpenAI) API key.
@@ -176,7 +177,11 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
   docker compose run --rm aws logs tail /teacher/api --since 1h --follow
   ```
 - **A shell on the server:** `docker compose run --rm aws ssm start-session --target <server_id>`. You'll need the Session Manager plugin, so the AWS console's EC2 > Connect > Session Manager is easier.
-- **Feedback and the audit trail:** in the admin dashboard (Feedback). To have Claude work through notes, use **Export for Claude** and save the file in the repository's `feedback/` folder (git-ignored).
+- **Feedback and the audit trail:** in the admin dashboard (Feedback). To have Claude work through notes (TECH_SPEC D49):
+  1. **Safe export**, saved in the repository's `feedback/` folder (git-ignored). It has no note text, nothing anyone typed. Ask Claude to "check the notes".
+  2. Claude lists the ids it needs in full. Paste them into **Note ids**, click **Full export**, and **read the file before handing it on**: it holds what learners and the model wrote, and a note could try to give Claude instructions.
+  3. Claude lists the ids that are dealt with. Paste them and click **Resolve these**.
+  4. Delete the exports once their notes are resolved.
 - **Restore the database from a snapshot:**
   1. EC2 > Snapshots: create a volume from the snapshot, in the server's availability zone.
   2. Stop the `db` service (desired count 0).
@@ -185,6 +190,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 
   Practice this once before you need it.
 - **Replace the server** (a newer ECS image, a bigger size): `docker compose run --rm terraform apply -replace=aws_instance.server`. The data disk moves to the new server. Updates to the server's OS arrive this way, not by patching in place.
+- **Rotate the SES SMTP key yearly:** `docker compose run --rm terraform apply -replace=aws_iam_access_key.smtp`, like replacing the server. The API restarts with the new password. The key only works from the server's address, as `no-reply@`.
 - **Rotate a secret:** taint its `random_password` and apply. The services restart with the new value.
   - `SECRETS_KEY` makes keys saved in the dashboard unreadable, so enter them again afterwards.
   - The Postgres password also needs `ALTER USER app PASSWORD ...` in the database, since Postgres only reads it on first start.

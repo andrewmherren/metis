@@ -8,6 +8,7 @@ shows it at http://localhost:8025, so nothing is really sent) and Amazon SES in 
 
 import logging
 import smtplib
+import ssl
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Protocol
@@ -48,14 +49,22 @@ class SmtpEmailSender:
         try:
             with smtplib.SMTP(self._host, self._port, timeout=10) as smtp:
                 if self._starttls:
-                    smtp.starttls()
+                    # Without a context, smtplib accepts any certificate (review S30).
+                    smtp.starttls(context=tls_context())
                 if self._username:
                     smtp.login(self._username, self._password)
                 smtp.send_message(message)
         except (smtplib.SMTPException, OSError) as exc:
-            # The server's reason goes to the log; the address doesn't (it's personal).
-            logger.warning("Email %r not sent: %s", subject, exc)
-            raise EmailNotSent(str(exc)) from exc
+            # The kind of failure and the server's code go to the log, not its text: refusals
+            # name the address, which is personal (review S39).
+            reason = f"{type(exc).__name__} {getattr(exc, 'smtp_code', '')}".strip()
+            logger.warning("Email %r not sent: %s", subject, reason)
+            raise EmailNotSent(reason) from exc
+
+
+def tls_context() -> ssl.SSLContext:
+    """Checks the server's certificate and name against the system's trusted authorities."""
+    return ssl.create_default_context()
 
 
 class LoggedEmailSender:

@@ -23,11 +23,17 @@ export default function FeedbackReview() {
   );
   const fetchNotes = useCallback(() => api.admin.feedback(filter), [filter]);
 
-  // The notes listed, with their timelines, as one file to hand to Claude (TECH_SPEC D47):
-  // save it in the repository's feedback/ folder (git-ignored) and say "check the notes".
-  async function exportNotes() {
+  // Notes as files to hand to Claude (TECH_SPEC D47, D49), saved in the repository's
+  // feedback/ folder (git-ignored). The safe export has only what the app recorded, so
+  // nothing in it can instruct Claude; Claude then lists the ids it needs in full (read that
+  // file before handing it on) and the ids that are dealt with, to resolve here.
+  const [ids, setIds] = useState("");
+  const [claudeStatus, setClaudeStatus] = useState<string | null>(null);
+  const idList = useMemo(() => parseIds(ids), [ids]);
+
+  async function download(exported: Promise<{ filename: string; markdown: string }>) {
     try {
-      const { filename, markdown } = await api.admin.exportFeedback(filter);
+      const { filename, markdown } = await exported;
       const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
       const link = document.createElement("a");
       link.href = url;
@@ -36,6 +42,21 @@ export default function FeedbackReview() {
       URL.revokeObjectURL(url);
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+
+  async function resolveIds() {
+    try {
+      const { ids: done } = await api.admin.resolveMany(idList);
+      const missing = idList.filter((id) => !done.includes(id));
+      setClaudeStatus(
+        `Resolved ${done.length} note${done.length === 1 ? "" : "s"}` +
+          (missing.length ? `; no note ${missing.join(", ")}.` : "."),
+      );
+      setIds("");
+      show(await fetchNotes());
+    } catch (err) {
+      setClaudeStatus((err as Error).message);
     }
   }
 
@@ -96,12 +117,44 @@ export default function FeedbackReview() {
           type="button"
           className="secondary"
           disabled={!notes?.length}
-          onClick={() => void exportNotes()}
-          title="Download these notes and their timelines as one Markdown file, for Claude"
+          onClick={() => void download(api.admin.exportFeedback(filter))}
+          title="These notes as one Markdown file for Claude, with only what the app recorded: no note text, nothing anyone typed"
         >
-          Export for Claude
+          Safe export
         </button>
       </div>
+      <div className="admin-toolbar">
+        <label>
+          Note ids{" "}
+          <input
+            value={ids}
+            onChange={(e) => setIds(e.target.value)}
+            placeholder="e.g. 3, 5, 9"
+            aria-describedby="note-ids-help"
+          />
+        </label>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!idList.length || idList.length > MAX_FULL_NOTES}
+          onClick={() => void download(api.admin.exportFullFeedback(idList))}
+          title="These notes with everything: what learners and the model wrote. Read it before handing it to Claude."
+        >
+          Full export
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!idList.length}
+          onClick={() => void resolveIds()}
+        >
+          Resolve these
+        </button>
+      </div>
+      <p id="note-ids-help" className="muted small">
+        {claudeStatus ??
+          `Paste the ids Claude lists: to export in full (up to ${MAX_FULL_NOTES}; read the file first), or to resolve.`}
+      </p>
       {error && <p className="error">{error}</p>}
 
       {note && (
@@ -176,4 +229,12 @@ function Timeline({ noteId }: { noteId: number }) {
       </ol>
     </details>
   );
+}
+
+const MAX_FULL_NOTES = 50; // the backend's limit (app/admin/export.py)
+
+/** Note ids from whatever was pasted: "3, 5, 9", a CSV column, one per line. */
+export function parseIds(text: string): number[] {
+  const ids = text.split(/[^0-9]+/).filter(Boolean).map(Number);
+  return [...new Set(ids)].filter((id) => Number.isSafeInteger(id) && id > 0);
 }

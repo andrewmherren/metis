@@ -15,7 +15,8 @@ data "archive_file" "pre_sign_up" {
 }
 
 resource "aws_iam_role" "pre_sign_up" {
-  name = "${var.name}-pre-sign-up"
+  name                 = "${var.name}-pre-sign-up"
+  permissions_boundary = local.deploy_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -87,7 +88,8 @@ resource "aws_lambda_permission" "cognito" {
 # --- the API's own role: deleting an account at Cognito too (D45) ---
 
 resource "aws_iam_role" "api" {
-  name = "${var.name}-api"
+  name                 = "${var.name}-api"
+  permissions_boundary = local.deploy_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

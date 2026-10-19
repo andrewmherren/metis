@@ -97,3 +97,19 @@ resource "aws_route53_record" "origin" {
   ttl     = 300
   records = [aws_eip.server.public_ip]
 }
+
+# Only these authorities may issue certificates for the domain and its subdomains (pentest
+# S35): Amazon's (ACM: the site and auth.) and Let's Encrypt (the origin's proxy).
+resource "aws_route53_record" "caa" {
+  zone_id = aws_route53_zone.site.zone_id
+  name    = var.domain
+  type    = "CAA"
+  ttl     = 3600
+  records = [
+    "0 issue \"amazon.com\"",
+    "0 issue \"amazontrust.com\"",
+    "0 issue \"awstrust.com\"",
+    "0 issue \"amazonaws.com\"",
+    "0 issue \"letsencrypt.org\"",
+  ]
+}

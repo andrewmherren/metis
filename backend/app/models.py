@@ -64,6 +64,9 @@ class LearnerRow(Base):
     # Accounts only: the email is proven, by the sign-in provider or by our own link (D38).
     email_verified: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # When two-step sign-in was last set up through the app; admin sessions must sign in
+    # after it (D48).
+    two_step_enrolled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set by an operator to try a model profile on this learner (app/llm/profiles.py, D32).
     model_profile: Mapped[str | None] = mapped_column(String(32))
     # An anonymous learner who later signed in: their maps moved to this account.

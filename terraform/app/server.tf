@@ -40,7 +40,8 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 # --- the server's own role: join the ECS cluster, Session Manager ---
 
 resource "aws_iam_role" "server" {
-  name = "${var.name}-server"
+  name                 = "${var.name}-server"
+  permissions_boundary = local.deploy_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -144,7 +145,8 @@ resource "aws_eip" "server" {
 # --- daily snapshots of the data disk ---
 
 resource "aws_iam_role" "snapshots" {
-  name = "${var.name}-snapshots"
+  name                 = "${var.name}-snapshots"
+  permissions_boundary = local.deploy_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

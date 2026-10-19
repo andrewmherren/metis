@@ -108,7 +108,10 @@ resource "aws_s3_bucket_policy" "state" {
 # The workflows sign in to AWS with GitHub's OIDC token: no AWS keys are stored in GitHub.
 #
 # Two roles, each trusted for one workflow file on main (review S16, S17):
-# - teacher-plan, for plan.yml: reads everything, changes nothing but Terraform's lock.
+# - teacher-plan, for plan.yml: reads everything, *including every secret* (the state and the
+#   SecureString parameters, which a plan refreshes), and changes nothing but Terraform's
+#   lock. "Read-only" isn't "harmless": never let anything less trusted than a run on main,
+#   such as a pull request's preview, assume it (review S31).
 # - teacher-deploy, for deploy.yml: changes things, inside a permissions boundary.
 #
 # The trust names the workflow file, which GitHub only puts in the token's subject once the
@@ -137,6 +140,8 @@ locals {
     "repo:${var.github_repository_ids}:ref:refs/heads/main:job_workflow_ref:${var.github_repository}/.github/workflows/${file}@refs/heads/main"
   }
   state_bucket_arn = aws_s3_bucket.state.arn
+  # Built from its name: the boundary names itself in its own conditions.
+  deploy_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.name}-deploy-boundary"
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -212,7 +217,9 @@ resource "aws_iam_role" "deploy" {
 
 # Terraform creates IAM roles, users and policies of its own (terraform/app), so the role's
 # policy is AdministratorAccess. The boundary takes back what the app never needs, and what
-# would let a stolen deploy run outlast itself or hide (review S16).
+# would let a stolen deploy run outlast itself or hide (review S16). A boundary isn't passed
+# on to the roles and users its holder creates, so it makes them carry it too (pentest S29):
+# otherwise a run could leave behind an unbounded admin role trusted by another account.
 resource "aws_iam_role_policy_attachment" "deploy" {
   role       = aws_iam_role.deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
@@ -242,12 +249,43 @@ resource "aws_iam_policy" "deploy_boundary" {
         NotResource = "arn:aws:iam::*:user/${var.name}-*"
       },
       {
+        Sid    = "WhatItMakesIsBoundedToo"
+        Effect = "Deny"
+        Action = [
+          "iam:CreateRole", "iam:CreateUser",
+          "iam:PutRolePermissionsBoundary", "iam:PutUserPermissionsBoundary",
+        ]
+        Resource  = "*"
+        Condition = { StringNotEquals = { "iam:PermissionsBoundary" = local.deploy_boundary_arn } }
+      },
+      {
+        Sid      = "BoundariesStay"
+        Effect   = "Deny"
+        Action   = ["iam:DeleteRolePermissionsBoundary", "iam:DeleteUserPermissionsBoundary"]
+        Resource = "*"
+      },
+      {
+        Sid      = "NoReadyMadeAdminPolicies"
+        Effect   = "Deny"
+        Action   = ["iam:AttachRolePolicy", "iam:AttachUserPolicy", "iam:AttachGroupPolicy"]
+        Resource = "*"
+        Condition = {
+          ArnLike = {
+            "iam:PolicyARN" = [
+              "arn:aws:iam::aws:policy/AdministratorAccess",
+              "arn:aws:iam::aws:policy/PowerUserAccess",
+              "arn:aws:iam::aws:policy/IAMFullAccess",
+            ]
+          }
+        }
+      },
+      {
         Sid    = "NotTheseRolesOrThisBoundary"
         Effect = "Deny"
         Action = [
           "iam:UpdateAssumeRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy",
           "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole",
-          "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary",
+          "iam:PutRolePermissionsBoundary",
         ]
         Resource = [
           "arn:aws:iam::*:role/${var.name}-deploy",

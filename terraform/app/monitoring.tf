@@ -172,6 +172,46 @@ resource "aws_cloudwatch_event_target" "root_sign_in" {
   arn  = aws_sns_topic.alerts.arn
 }
 
+# --- new ways in: principals and keys created, trusts changed (pentest S29) ---
+# A stolen deploy run could leave a role or key behind; the boundary limits what it can do,
+# and this says it happened. Deploys rarely create these, so an unexpected alert matters.
+
+resource "aws_cloudwatch_event_rule" "iam_changes" {
+  name        = "${var.name}-iam-principals"
+  description = "An IAM role, user or access key was created, or a role's trust changed"
+  event_pattern = jsonencode({
+    source        = ["aws.iam"]
+    "detail-type" = ["AWS API Call via CloudTrail"]
+    detail = {
+      eventName = ["CreateRole", "CreateUser", "CreateAccessKey", "UpdateAssumeRolePolicy"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "iam_changes" {
+  rule = aws_cloudwatch_event_rule.iam_changes.name
+  arn  = aws_sns_topic.alerts.arn
+}
+
+# --- authenticators changed at Cognito, in or outside the app (pentest S36, D48) ---
+# The app's own setup also logs two_step_enabled; this one alone means it was done straight
+# at Cognito, e.g. with a stolen token.
+
+resource "aws_cloudwatch_event_rule" "two_step_changes" {
+  name        = "${var.name}-two-step-changes"
+  description = "An authenticator was associated, or two-step turned on or off, at Cognito"
+  event_pattern = jsonencode({
+    source        = ["aws.cognito-idp"]
+    "detail-type" = ["AWS API Call via CloudTrail"]
+    detail        = { eventName = ["AssociateSoftwareToken", "SetUserMFAPreference"] }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "two_step_changes" {
+  rule = aws_cloudwatch_event_rule.two_step_changes.name
+  arn  = aws_sns_topic.alerts.arn
+}
+
 # --- image scans: a pushed image with HIGH or CRITICAL findings ---
 
 resource "aws_cloudwatch_event_rule" "image_scan" {
