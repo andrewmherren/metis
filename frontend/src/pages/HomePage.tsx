@@ -16,7 +16,9 @@ const EXAMPLES = [
   "How do I start a small business?",
 ];
 
-const MAX_TOPIC = 1000; // backend MAX_TOPIC_LENGTH
+// Short on purpose (TECH_SPEC D37, 2026-10-18): a long, detailed topic makes the map chase
+// details. The backend still accepts up to MAX_TOPIC_LENGTH (1,000).
+const MAX_TOPIC = 300;
 
 const STATUS_NOTES: Record<CurriculumSummary["status"], string> = {
   generating: "Building map…",

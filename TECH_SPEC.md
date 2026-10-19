@@ -394,7 +394,7 @@ Either sits behind a `Moderator` interface like the other swappable parts, off b
 From feedback notes #8-#12 and Drew's ToDo.
 - **Lessons confirm what they build on (#9):** passing a *lesson* on an idea promotes the skipped ideas under it to passed (with reviews scheduled), so they aren't verified separately. A single quick check doesn't, since passing one on a harder idea is what skips its foundations in the first place (`LearnerModel.confirm`, `SessionPolicy.grade_round`).
 - **Feedback context (#9):** the form starts at the learner's own activity-log level when that's Full, else Anonymous.
-- **Topics (#10):** up to 1,000 characters in a box that grows. The model also names each map (`GeneratedCurriculum.title`), and lists and headings use that short title.
+- **Topics (#10):** up to 1,000 characters in a box that grows. *Changed 2026-10-18: the box allows 300; Drew found long topics made maps chase the wrong details. The API still accepts 1,000.* The model also names each map (`GeneratedCurriculum.title`), and lists and headings use that short title.
 - **The map panel:**
   - It never scrolls: the graph takes the height the facts below leave. Those facts (Up next, path to your goal, the learning load) are separate labeled rows.
   - While a map streams in (#11), new nodes start beside what they build on, and the layout settles faster.
