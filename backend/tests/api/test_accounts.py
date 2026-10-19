@@ -292,16 +292,21 @@ def test_unused_invites_lapse_and_inviting_again_renews_them(session, clock):
     assert invites.is_invited("late@example.test")
 
 
-def test_members_may_sign_up_again_and_nobody_else_without_an_invite(session, clock):
-    """D51: after a rebuilt sign-in pool, members create their sign-in again."""
+def test_accounts_let_in_may_sign_up_again_unless_locked(session, clock):
+    """D61: after a rebuilt sign-in pool, accounts let in create their sign-in again."""
     invites = Invites(session, clock, RecordingEmailSender(), "http://app", "T")
     now = clock()
-    for email, member in (("in@example.test", True), ("out@example.test", False)):
+    for email, admitted, locked in (
+        ("in@example.test", now, None),
+        ("out@example.test", None, None),
+        ("locked@example.test", now, now),
+    ):
         session.add(
             LearnerRow(
                 kind="account",
                 email=email,
-                member=member,
+                admitted_at=admitted,
+                locked_at=locked,
                 settings={},
                 created_at=now,
                 last_seen_at=now,
@@ -310,6 +315,7 @@ def test_members_may_sign_up_again_and_nobody_else_without_an_invite(session, cl
     session.commit()
     assert invites.may_sign_up("IN@example.test")
     assert not invites.may_sign_up("out@example.test")
+    assert not invites.may_sign_up("locked@example.test")
 
 
 def test_feedback_needs_an_account_when_accounts_exist(accounts):

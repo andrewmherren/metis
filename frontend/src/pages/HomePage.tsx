@@ -40,8 +40,10 @@ export default function HomePage() {
   const closed = account.me?.may_use === false; // unknown (still loading): open
   const closedReason = !closed
     ? null
-    : !account.me?.signed_in
-      ? "We're invite only right now. Have an invite? Log in or create an account with the email it went to."
+    : account.me?.locked
+      ? "Your account is locked. If you think that's a mistake, contact whoever runs this app."
+      : !account.me?.signed_in
+        ? "We're invite only right now. Have an invite? Log in or create an account with the email it went to."
       : !account.me.email_verified
         ? "Confirm your email (account menu, top right) to use your invite."
         : "We're invite only right now. Check back soon.";

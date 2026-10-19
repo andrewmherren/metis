@@ -31,7 +31,7 @@ ROUTES = [
     ("get", "/api/admin/feedback"),
     ("get", "/api/admin/feedback/senders"),
     ("get", "/api/admin/feedback/export"),
-    ("put", f"/api/admin/users/{uuid.uuid4()}/member"),
+    ("put", f"/api/admin/users/{uuid.uuid4()}/locked"),
     ("put", f"/api/admin/users/{uuid.uuid4()}/groups"),
     ("get", "/api/admin/groups"),
     ("post", "/api/admin/groups"),
@@ -151,6 +151,11 @@ def test_switching_provider_needs_its_models_named(admin):
 class FakeDirectory:
     def __init__(self) -> None:
         self.removed: list[str] = []
+        self.signed_out: list[str] = []
+
+    def sign_out(self, subject: str) -> bool:
+        self.signed_out.append(subject)
+        return True
 
     def remove(self, subject: str) -> bool:
         self.removed.append(subject)
@@ -281,28 +286,54 @@ def test_sign_up_is_only_for_the_invited_while_invite_only(admin, client, monkey
     assert allowed("boss@example.test")  # ADMIN_EMAIL
 
 
-def test_admins_let_accounts_in_or_take_it_away(admin, accounts, session):
-    """D51: access belongs to the account once its invite is used."""
-    from app.models import LearnerRow
+def test_admins_lock_and_unlock_accounts(admin, accounts, directory, session):
+    """D61: a locked account can't use the app, and is signed out everywhere."""
+    from app.models import InviteRow
 
     admin.put("/api/admin/settings", json={"changes": {"invite_only": True}})
     admin.post("/api/admin/invites", json={"email": "friend@example.test", "send": False})
     boss = accounts.headers["Authorization"]
     _account(accounts, "friend", "friend@example.test")
     assert accounts.get("/api/curricula").status_code == 200  # uses the invite
+    assert session.get(InviteRow, "friend@example.test") is None
     friend_token = accounts.headers["Authorization"]
     accounts.headers["Authorization"] = boss
-    assert admin.get("/api/admin/invites").json() == []
     [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
-    assert friend["member"]
+    assert friend["locked_at"] is None
 
-    assert not admin.put(f"/api/admin/users/{friend['id']}/member", json={"member": False}).json()[
-        "member"
-    ]
+    locked = admin.put(f"/api/admin/users/{friend['id']}/locked", json={"locked": True}).json()
+    assert locked["locked_at"] is not None and directory.signed_out == ["friend"]
+    me = admin.get("/api/me").json()
+    refused = admin.put(f"/api/admin/users/{me_id(admin)}/locked", json={"locked": True})
+    assert refused.status_code == 422 and not me["locked"]  # never yourself
+
     accounts.headers["Authorization"] = friend_token
-    assert accounts.get("/api/curricula").status_code == 403
-    row = session.get(LearnerRow, uuid.UUID(friend["id"]))
-    assert row is not None and not row.member
+    blocked = accounts.get("/api/curricula")
+    assert blocked.status_code == 403 and blocked.json()["code"] == "account_locked"
+    assert accounts.get("/api/me").json()["locked"]
+    assert accounts.get("/api/me/export").status_code == 200  # still their data to take
+
+    accounts.headers["Authorization"] = boss
+    admin.put(f"/api/admin/users/{friend['id']}/locked", json={"locked": False})
+    accounts.headers["Authorization"] = friend_token
+    assert accounts.get("/api/curricula").status_code == 200
+
+
+def test_accounts_from_an_open_period_keep_using_the_app(admin, accounts):
+    """D61: invite-only decides who can create an account, not who keeps using one."""
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "early", "early@example.test")
+    assert accounts.get("/api/curricula").status_code == 200  # the app is open: let in
+    accounts.headers["Authorization"] = boss
+    admin.put("/api/admin/settings", json={"changes": {"invite_only": True}})
+    _account(accounts, "early", "early@example.test")
+    assert accounts.get("/api/curricula").status_code == 200
+    _account(accounts, "late", "late@example.test")
+    assert accounts.get("/api/curricula").status_code == 403  # new, and no invite
+
+
+def me_id(client) -> str:
+    return client.get("/api/admin/users?query=boss").json()["users"][0]["id"]
 
 
 def test_cognito_accounts_are_signed_out_then_deleted():

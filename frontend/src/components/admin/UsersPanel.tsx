@@ -127,12 +127,12 @@ export default function UsersPanel() {
                       `${user.email ?? "The learner"} now uses ${profile ?? "the default"} models.`,
                     )
                   }
-                  onMember={(member) =>
+                  onLock={(locked) =>
                     act(
-                      () => api.admin.setMember(user.id, member),
-                      member
-                        ? `${user.email} may use the app while it's invite only.`
-                        : `${user.email} can't use the app while it's invite only.`,
+                      () => api.admin.setLocked(user.id, locked),
+                      locked
+                        ? `Locked ${user.email} and signed them out everywhere.`
+                        : `Unlocked ${user.email}.`,
                     )
                   }
                   onDelete={() =>
@@ -181,14 +181,14 @@ function UserRow({
   onGroups,
   onAdmin,
   onProfile,
-  onMember,
+  onLock,
   onDelete,
 }: {
   user: AdminUser;
   groups: Group[];
   onGroups: (ids: string[]) => void;
   onAdmin: (admin: boolean) => void;
-  onMember: (member: boolean) => void;
+  onLock: (locked: boolean) => void;
   onProfile: (profile: string | null) => void;
   onDelete: () => void;
 }) {
@@ -200,6 +200,7 @@ function UserRow({
     <tr>
       <td>
         {name}
+        {user.locked_at && <span className="locked-tag small"> locked</span>}
         {account && !user.email_verified && (
           <span className="muted small"> (email not proven)</span>
         )}
@@ -209,16 +210,6 @@ function UserRow({
       <td>{ago(user.last_seen_at)}</td>
       <td>{user.maps}</td>
       <td>
-        {account && (
-          <label title="May use the app while it's invite only; set when their invite was used">
-            <input
-              type="checkbox"
-              checked={user.member}
-              onChange={(e) => onMember(e.target.checked)}
-            />{" "}
-            member
-          </label>
-        )}{" "}
         {account && (
           <label title={user.email_verified ? undefined : "Their email must be proven first"}>
             <input
@@ -266,9 +257,29 @@ function UserRow({
             </button>
           </span>
         ) : (
-          <button type="button" className="link small danger" onClick={() => setConfirming(true)}>
-            Delete
-          </button>
+          <>
+            {account && (
+              <button
+                type="button"
+                className="link small"
+                onClick={() => onLock(!user.locked_at)}
+                title={
+                  user.locked_at
+                    ? `Locked ${new Date(user.locked_at).toLocaleString()}`
+                    : "Stop them using the app (abuse, leaked password); signs them out everywhere"
+                }
+              >
+                {user.locked_at ? "Unlock" : "Lock"}
+              </button>
+            )}{" "}
+            <button
+              type="button"
+              className="link small danger"
+              onClick={() => setConfirming(true)}
+            >
+              Delete
+            </button>
+          </>
         )}
       </td>
     </tr>

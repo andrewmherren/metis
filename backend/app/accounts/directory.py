@@ -23,6 +23,10 @@ class AccountDirectory(Protocol):
         """Sign the account out everywhere and delete it; True if it was there."""
         ...
 
+    def sign_out(self, subject: str) -> bool:
+        """Revoke every session of the account (when it's locked, D61); True if it was there."""
+        ...
+
 
 class LocalDirectory:
     """Keycloak locally, or no sign-in: nothing to remove."""
@@ -30,10 +34,20 @@ class LocalDirectory:
     def remove(self, subject: str) -> bool:
         return False
 
+    def sign_out(self, subject: str) -> bool:
+        return False
+
 
 class CognitoDirectory:
     def __init__(self, pool_id: str, client: Any) -> None:
         self._pool_id, self._client = pool_id, client
+
+    def sign_out(self, subject: str) -> bool:
+        try:
+            self._client.admin_user_global_sign_out(UserPoolId=self._pool_id, Username=subject)
+        except self._client.exceptions.UserNotFoundException:
+            return False
+        return True
 
     def remove(self, subject: str) -> bool:
         # In a pool that signs in by email, the username is the user's `sub`.

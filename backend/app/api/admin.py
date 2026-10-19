@@ -42,6 +42,7 @@ from app.api.deps import (
 from app.api.schemas import Out
 from app.config import get_settings
 from app.db import get_session
+from app.errors import ErrorCode
 from app.learning import Clock, SessionFactory
 
 router = APIRouter(prefix="/api/admin")
@@ -60,6 +61,8 @@ def get_admin(
 ) -> Admin:
     """An admin, in a session that signed in with two steps where the provider has them
     (review S18, D48)."""
+    if principal.locked:
+        raise NotAdmin(ErrorCode.ACCOUNT_LOCKED)
     if principal.is_admin and principal.learner_id is not None and two_step.available:
         token = bearer_token(request) or ""
         try:
@@ -163,7 +166,7 @@ class UserOut(Out):
     email: str | None
     email_verified: bool
     is_admin: bool
-    member: bool  # let in while invite only (D51)
+    locked_at: datetime | None  # locked by an admin (D61)
     groups: list[uuid.UUID]  # the user groups they're in (D55)
     model_profile: str | None  # their own AI models (D57); None: the default
     created_at: datetime
@@ -230,13 +233,14 @@ def set_profile(learner_id: uuid.UUID, body: ProfileChange, admin: AdminDep) -> 
     return UserOut.of(admin.set_profile(learner_id, body.profile))
 
 
-class MemberChange(BaseModel):
-    member: bool
+class LockChange(BaseModel):
+    locked: bool
 
 
-@router.put("/users/{learner_id}/member")
-def set_member(learner_id: uuid.UUID, body: MemberChange, admin: AdminDep) -> UserOut:
-    return UserOut.of(admin.set_member(learner_id, body.member))
+@router.put("/users/{learner_id}/locked")
+def set_locked(learner_id: uuid.UUID, body: LockChange, admin: AdminDep) -> UserOut:
+    """Lock an account, signing it out everywhere, or unlock it (D61)."""
+    return UserOut.of(admin.set_locked(learner_id, body.locked))
 
 
 @router.delete("/users/{learner_id}", status_code=204)

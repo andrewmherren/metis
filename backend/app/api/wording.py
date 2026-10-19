@@ -127,6 +127,10 @@ _ERRORS: dict[ErrorCode, str] = {
         "Too many new learners from your connection today. Create a free account, or try "
         "again tomorrow."
     ),
+    ErrorCode.ACCOUNT_LOCKED: (
+        "Your account is locked. If you think that's a mistake, contact whoever runs this app. "
+        "You can still download or delete your data from Account and security."
+    ),
     ErrorCode.ADMIN_NEEDS_MFA: (
         "Admin tools need two-step sign-in set up here. Set up an authenticator app in your "
         "account menu (again, if it was set up before), then sign back in with its code."
@@ -188,6 +192,8 @@ _SECURITY_EVENTS = {
     "invite_revoked": "Withdrew an invite (admin)",
     "invite_accepted": "Joined with an invite",
     "account_relinked": "Account moved to a new sign-in",
+    "account_locked": "Account locked by an admin; signed out everywhere",
+    "account_unlocked": "Account unlocked by an admin",
 }
 
 
@@ -206,6 +212,4 @@ def security_event(kind: str, details: dict[str, Any]) -> str:
         change = details["audit_level"]
         before, after = (_AUDIT_LEVELS.get(change.get(k), "?") for k in ("from", "to"))
         return f"Activity log changed from {before} to {after}"
-    if kind == "membership_changed":
-        return "An admin let you in" if details.get("member") else "An admin removed your access"
     return _SECURITY_EVENTS.get(kind, kind.replace("_", " ").capitalize())

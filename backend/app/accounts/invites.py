@@ -8,8 +8,11 @@ now" and can still send feedback.
 - An invite nobody takes up lapses after INVITE_DAYS (TECH_SPEC D50). Inviting the email
   again, or sending it again, renews it.
 - An invite is used once (D51): the first time its person uses the app, their account
-  becomes a member and the invite is deleted. Access then belongs to the account, so it
-  can't outlive it or be left behind under an old email. An admin can take it away.
+  is let in and the invite is deleted, so it can't outlive the account or be left behind
+  under an old email.
+- Invite-only decides who can create an account, not who keeps using one (D61): while the
+  app is open, everyone who uses it is let in, so turning invite-only on later never shuts
+  out an active account. An admin locks an account to stop it.
 """
 
 import builtins
@@ -39,8 +42,14 @@ class NotInvited(AppError):
     pass
 
 
+class AccountLocked(AppError):
+    """Locked by an admin (D61)."""
+
+
 def may_use(principal: Principal, invite_only: bool, invited: bool) -> bool:
-    if not invite_only or principal.is_admin or principal.member:
+    if principal.locked:
+        return False
+    if not invite_only or principal.is_admin or principal.admitted:
         return True
     return principal.kind is LearnerKind.ACCOUNT and principal.email_verified and invited
 
@@ -75,17 +84,23 @@ class Invites:
         return row is not None and not self._lapsed(row)
 
     def check(self, principal: Principal, invite_only: bool) -> None:
-        """Refuse a learner who may not use the app now. An invite's first use makes the
-        account a member, and the invite goes."""
-        if not invite_only or principal.is_admin or principal.member:
+        """Refuse a learner who may not use the app now. An account is let in by its
+        invite's first use (the invite goes), or by using the app while it's open."""
+        if principal.locked:
+            raise AccountLocked(ErrorCode.ACCOUNT_LOCKED)
+        if principal.is_admin or principal.admitted:
+            return
+        account = principal.kind is LearnerKind.ACCOUNT and principal.learner_id is not None
+        if not invite_only:
+            if account:
+                self._admit(principal)
             return
         invited = self.is_invited(principal.email)
         if not may_use(principal, invite_only, invited):
             raise NotInvited(ErrorCode.INVITE_ONLY)
-        learner = self._session.get(LearnerRow, principal.learner_id)
+        learner = self._admit(principal)
         invite = self._session.get(InviteRow, _key(principal.email or ""))
-        assert learner is not None and invite is not None
-        learner.member = True
+        assert invite is not None
         carry_over_invite(self._session, invite.email, learner.id, self._clock())  # D55
         self._session.delete(invite)
         record_security(
@@ -97,13 +112,22 @@ class Invites:
         )
         self._session.commit()
 
+    def _admit(self, principal: Principal) -> LearnerRow:
+        learner = self._session.get(LearnerRow, principal.learner_id)
+        assert learner is not None
+        learner.admitted_at = self._clock()
+        self._session.commit()
+        return learner
+
     def may_sign_up(self, email: str) -> bool:
-        """For the sign-up check: an open invite, or a member signing up again (for example
-        after the sign-in provider's accounts were rebuilt)."""
+        """For the sign-up check: an open invite, or someone let in before signing up again
+        (for example after the sign-in provider's accounts were rebuilt), unless locked."""
         if self.is_invited(email):
             return True
         members = select(func.count()).where(
-            LearnerRow.member.is_(True), func.lower(LearnerRow.email) == _key(email)
+            LearnerRow.admitted_at.is_not(None),
+            LearnerRow.locked_at.is_(None),
+            func.lower(LearnerRow.email) == _key(email),
         )
         return bool(self._session.scalar(members))
 

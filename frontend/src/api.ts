@@ -224,9 +224,9 @@ export const api = {
     // Which AI models teach someone: their own profile, or null for the default (D57).
     setProfile: (id: string, profile: string | null) =>
       request<AdminUser>("PUT", `/admin/users/${id}/profile`, { profile }),
-    // Let an account in while the app is invite only, or take that away (TECH_SPEC D51).
-    setMember: (id: string, member: boolean) =>
-      request<AdminUser>("PUT", `/admin/users/${id}/member`, { member }),
+    // Lock an account (signing it out everywhere) or unlock it (TECH_SPEC D61).
+    setLocked: (id: string, locked: boolean) =>
+      request<AdminUser>("PUT", `/admin/users/${id}/locked`, { locked }),
     deleteUser: (id: string) => request<void>("DELETE", `/admin/users/${id}`),
     secrets: () => request<ModelKey[]>("GET", "/admin/secrets"),
     setSecret: (name: string, value: string) =>

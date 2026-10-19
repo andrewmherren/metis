@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import audit
 from app.accounts import Unauthorized
 from app.accounts.features import FeatureOff
-from app.accounts.invites import NotInvited
+from app.accounts.invites import AccountLocked, NotInvited
 from app.accounts.two_step import TwoStepFailed
 from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
@@ -228,6 +228,7 @@ _APP_ERRORS: list[tuple[type[AppError], int]] = [
     (LimitReached, status.HTTP_403_FORBIDDEN),
     (NotInvited, status.HTTP_403_FORBIDDEN),
     (FeatureOff, status.HTTP_403_FORBIDDEN),
+    (AccountLocked, status.HTTP_403_FORBIDDEN),
     (NotAdmin, status.HTTP_403_FORBIDDEN),
     (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS),
     (Busy, status.HTTP_429_TOO_MANY_REQUESTS),

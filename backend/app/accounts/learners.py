@@ -56,7 +56,8 @@ class Principal:
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
     email_verified: bool = False
     is_admin: bool = False  # in the Admin group (D55)
-    member: bool = False  # let in while invite only (D51)
+    admitted: bool = False  # let in: may use the app while it's invite only (D61)
+    locked: bool = False  # locked by an admin: may not use the app (D61)
     groups: frozenset[uuid.UUID] = frozenset()  # the user groups they're in (D55)
     dev_options: DevOptions = DEFAULTS  # saved Dev settings; apply only with the flag (D57)
     # Admin powers need a session that signed in after two-step was set up here (D48).
@@ -315,7 +316,8 @@ def _principal(row: LearnerRow, session: Session) -> Principal:
         model_profile=row.model_profile,
         email_verified=row.email_verified,
         is_admin=ADMIN_GROUP in groups,
-        member=row.member,
+        admitted=row.admitted_at is not None,
+        locked=row.locked_at is not None,
         groups=groups,
         dev_options=DevOptions.from_json(row.dev_options),
         two_step_since=row.two_step_enrolled_at,

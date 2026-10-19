@@ -637,7 +637,7 @@ Drew's point: a used invite left in the list makes no sense, and it shouldn't ou
 - **The first time an invited person uses the app,** their account becomes a member (`learners.member`) and the invite is deleted.
 - **While the app is invite only,** it lets in admins, members, and proven emails with an open invite.
 - **Why on the account:** deleting a user removed the invite under their *current* email, so one invited as `a@x` who changed to `b@x` left `a@x` usable. Now nothing is left.
-- **Admin > Users:** a member checkbox lets an account in or takes it away, without deleting it.
+- ~~**Admin > Users:** a member checkbox lets an account in or takes it away, without deleting it.~~ Replaced by locking (D61).
 - **The sign-up check** also lets members create their sign-in again, for example after the user pool is rebuilt.
 - **Migration:** accounts with an accepted invite became members, and those invites were deleted.
 
@@ -746,6 +746,19 @@ Drew asked for a way to give someone a course: a copy, so either can change thei
   - An existing account gets a notice.
   - An address without one gets an invite naming who shared which course, but only from someone with the invites feature (D56), within their invite cap. Otherwise the offer waits until they join some other way.
 - **Nothing says whether an email has an account:** the answer is the same either way, so sharing can't be used to find out who's registered.
+
+### D61. Invite-only gates new accounts; admins lock accounts: **Decided** (2026-10-19)
+Drew found "Member" puzzling. For anyone invited it meant "has an account", and the cases it covered are better handled by a lock (abuse, a suspected credential leak).
+- **The rule:** invite-only decides who can create an account; any account that isn't locked can use the app. Accounts made while the app was open keep using it when invite-only is turned on.
+- **`learners.admitted_at`** replaces `member`. It's internal, never shown or edited, and set when:
+  - the invite is first used;
+  - or the account uses the app while it's open.
+  It still has to exist for one case: an account whose email isn't proven yet (local Keycloak, or mid-sign-up) mustn't get in until its invite matches. The migration counted every existing account as let in.
+- **Locking** (`locked_at`, `locked_by`; Lock/Unlock in Users):
+  - A locked account can't use the app or the admin tools (`account_locked`). It can still download or delete its data (D52).
+  - Locking signs it out everywhere at Cognito (`AdminUserGlobalSignOut`, which the API's role already had).
+  - Never yourself or the `ADMIN_EMAIL` account, so an admin can always unlock. Both events show in the account's own security log.
+- **The sign-up check** lets a let-in, unlocked account sign up again (a rebuilt pool), as before.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

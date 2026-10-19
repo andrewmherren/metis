@@ -174,3 +174,9 @@
   gap: 0.2rem;
   padding: 0.3rem 0;
 }
+
+.locked-tag {
+  color: var(--danger, #b42318);
+  font-weight: 600;
+}
+

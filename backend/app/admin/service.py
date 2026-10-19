@@ -85,7 +85,7 @@ class UserView:
     email: str | None
     email_verified: bool
     is_admin: bool  # in the Admin group (D55)
-    member: bool  # let in while invite only (D51)
+    locked_at: datetime | None  # locked by an admin (D61)
     groups: list[uuid.UUID]
     model_profile: str | None  # their own (D57); None: the default
     created_at: datetime
@@ -522,21 +522,31 @@ class Admin:
             self._session.commit()
         return self._user(row.id)
 
-    def set_member(self, learner_id: uuid.UUID, member: bool) -> UserView:
-        """Let an account in while the app is invite only, or take that away (D51). Admins
-        get in regardless; deleting the account is the way to remove them entirely."""
+    def set_locked(self, learner_id: uuid.UUID, locked: bool) -> UserView:
+        """Lock an account (abuse, leaked credentials) or unlock it (D61). Locking also signs
+        it out everywhere at the sign-in provider. Never yourself or the ADMIN_EMAIL account,
+        so there's always an admin who can unlock."""
         row = self._account(learner_id)
-        if row.member != member:
-            row.member = member
-            record_security(
-                self._session,
-                SecurityKind.MEMBERSHIP_CHANGED,
-                row.id,
-                self._clock(),
-                member=member,
-                by=str(self._principal.learner_id),
+        if row.id == self._principal.learner_id:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason="you can't lock your own account")
+        if locked and self._is_first_admin(row):
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="that's the ADMIN_EMAIL account; change it there"
             )
-            self._session.commit()
+        if (row.locked_at is not None) == locked:
+            return self._user(row.id)
+        now = self._clock()
+        row.locked_at, row.locked_by = (now, self._principal.learner_id) if locked else (None, None)
+        record_security(
+            self._session,
+            SecurityKind.ACCOUNT_LOCKED if locked else SecurityKind.ACCOUNT_UNLOCKED,
+            row.id,
+            now,
+            by=str(self._principal.learner_id),
+        )
+        self._session.commit()
+        if locked and row.oidc_subject:
+            self._directory.sign_out(row.oidc_subject)
         return self._user(row.id)
 
     def set_profile(self, learner_id: uuid.UUID, profile: str | None) -> UserView:
@@ -723,7 +733,7 @@ def _user(row: LearnerRow, maps: int, groups: list[uuid.UUID]) -> UserView:
         row.email,
         row.email_verified,
         ADMIN_GROUP in groups,
-        row.member,
+        row.locked_at,
         sorted(groups),
         row.model_profile,
         row.created_at,

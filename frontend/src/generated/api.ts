@@ -902,7 +902,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/users/{learner_id}/member": {
+    "/api/admin/users/{learner_id}/locked": {
         parameters: {
             query?: never;
             header?: never;
@@ -910,8 +910,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Member */
-        put: operations["set_member_api_admin_users__learner_id__member_put"];
+        /**
+         * Set Locked
+         * @description Lock an account, signing it out everywhere, or unlock it (D61).
+         */
+        put: operations["set_locked_api_admin_users__learner_id__locked_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1810,6 +1813,11 @@ export interface components {
             /** Daily Low */
             daily_low: boolean;
         };
+        /** LockChange */
+        LockChange: {
+            /** Locked */
+            locked: boolean;
+        };
         /** MeOut */
         MeOut: {
             kind: components["schemas"]["LearnerKind"];
@@ -1827,6 +1835,8 @@ export interface components {
             invite_only: boolean;
             /** May Use */
             may_use: boolean;
+            /** Locked */
+            locked: boolean;
             settings: components["schemas"]["SettingsOut"];
             /** Maps */
             maps: number;
@@ -1835,11 +1845,6 @@ export interface components {
             /** Features */
             features: components["schemas"]["Feature"][];
             dev_options: components["schemas"]["DevOptionsOut"] | null;
-        };
-        /** MemberChange */
-        MemberChange: {
-            /** Member */
-            member: boolean;
         };
         /** Message */
         Message: {
@@ -2232,8 +2237,8 @@ export interface components {
             email_verified: boolean;
             /** Is Admin */
             is_admin: boolean;
-            /** Member */
-            member: boolean;
+            /** Locked At */
+            locked_at: string | null;
             /** Groups */
             groups: string[];
             /** Model Profile */
@@ -3957,7 +3962,7 @@ export interface operations {
             };
         };
     };
-    set_member_api_admin_users__learner_id__member_put: {
+    set_locked_api_admin_users__learner_id__locked_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -3968,7 +3973,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MemberChange"];
+                "application/json": components["schemas"]["LockChange"];
             };
         };
         responses: {

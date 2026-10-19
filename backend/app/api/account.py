@@ -85,7 +85,8 @@ class MeOut(Out):
     email_verified: bool  # proven (D38); invites and admin rights depend on it
     is_admin: bool
     invite_only: bool  # the app is invite only right now (D38)
-    may_use: bool  # this learner may use it: always true unless invite only
+    may_use: bool  # this learner may use it: always true unless invite only or locked
+    locked: bool  # locked by an admin (D61)
     settings: SettingsOut
     maps: int  # how many maps they have
     max_maps: int  # their plan's limit
@@ -111,6 +112,7 @@ class MeOut(Out):
             is_admin=principal.is_admin,
             invite_only=settings.invite_only,
             may_use=may_use(principal, settings.invite_only, invited),
+            locked=principal.locked,
             settings=SettingsOut(
                 theme=principal.settings.theme, audit_level=principal.settings.audit_level
             ),

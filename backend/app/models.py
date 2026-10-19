@@ -63,9 +63,13 @@ class LearnerRow(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Accounts only: the email is proven, by the sign-in provider or by our own link (D38).
     email_verified: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
-    # Let in while the app is invite only: set when their invite is first used, which then
-    # goes; an admin can take it away (D51).
-    member: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # When the account was let in (D61): by its invite's first use, or by using the app while
+    # it was open. Never shown: it keeps an account whose email isn't proven yet out until it
+    # is, and keeps accounts from an open period in when invite-only is turned on.
+    admitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Locked by an admin (abuse, leaked credentials): it can't use the app until unlocked.
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locked_by: Mapped[uuid.UUID | None]
     # When two-step sign-in was last set up through the app; admin sessions must sign in
     # after it (D48).
     two_step_enrolled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
