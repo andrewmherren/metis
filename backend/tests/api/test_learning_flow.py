@@ -842,3 +842,33 @@ def test_my_courses_shows_where_the_learner_is(client):
 
     assert client.delete(f"/api/curricula/{cid}").status_code == 204
     assert client.get("/api/courses").json() == []
+
+
+# --- rewriting a lesson after the level changed (TECH_SPEC D54) ---
+
+
+def test_a_lesson_is_rewritten_at_the_maps_new_level(client):
+    cid = start(client)
+    first = lesson(client, cid)
+    assert first["level"] == "medium" and first["rewritten_at"] is None
+    same = client.post(f"/api/lessons/{first['id']}/rewrite").json()["lesson"]
+    assert len(same["messages"]) == 1  # already at the map's level: nothing to do
+
+    client.put(f"/api/curricula/{cid}/settings", json={"complexity": "hard"})
+    rewritten = client.post(f"/api/lessons/{first['id']}/rewrite").json()["lesson"]
+    assert rewritten["level"] == "hard" and rewritten["explanation"]
+    # The waiting question is asked again after the marker; the old one stays in history.
+    assert rewritten["rewritten_at"] == 1
+    assert [m["role"] for m in rewritten["messages"]] == ["tutor", "tutor"]
+    assert rewritten["question_open"]
+
+
+def test_a_finished_lesson_isnt_rewritten(client):
+    cid = start(client)
+    first = lesson(client, cid)
+    reply(client, first["id"], GOOD)
+    reply(client, first["id"], GOOD)
+    advance(client, first["id"])
+    client.put(f"/api/curricula/{cid}/settings", json={"complexity": "easy"})
+    refused = client.post(f"/api/lessons/{first['id']}/rewrite")
+    assert refused.status_code == 409 and refused.json()["code"] == "nothing_to_rewrite"

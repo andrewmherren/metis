@@ -301,6 +301,10 @@ class LessonRow(Base):
     # model, then writes only if it's unchanged (under SELECT ... FOR UPDATE) and bumps it,
     # so two replies racing on one lesson can't overwrite each other's messages.
     version: Mapped[int] = mapped_column(default=1, server_default="1")
+    # The map's level when the lesson was written; a rewrite brings it up to date (D54).
+    level: Mapped[str | None] = mapped_column(String(8))
+    # The message the latest rewrite came before: the chat marks it there (D54).
+    rewritten_at: Mapped[int | None]
 
 
 class ParkedQuestionRow(Base):

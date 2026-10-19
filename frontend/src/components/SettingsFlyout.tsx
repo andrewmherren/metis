@@ -83,7 +83,9 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
               </label>
             ))}
           </div>
-          <p className="muted small">Applies from the next lesson or question.</p>
+          <p className="muted small">
+            Applies from the next lesson; an open lesson offers to be rewritten.
+          </p>
 
           <h2>Links in "Resources"</h2>
           <div className="mode-picker" role="radiogroup">

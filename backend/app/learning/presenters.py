@@ -164,6 +164,8 @@ def session_view(
         can_advance=policy.can_advance(reason, standing),
         can_move_on=lesson.finished_at is None and policy.can_move_on(reason, standing),
         up_next=up_next,
+        level=Complexity(lesson.level) if lesson.level in set(Complexity) else None,
+        rewritten_at=lesson.rewritten_at,
     )
 
 

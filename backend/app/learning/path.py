@@ -62,6 +62,7 @@ class _Prepared:
     gaps: tuple[str, ...] = ()
     released: tuple[uuid.UUID, ...] = ()  # parked questions this lesson answers
     sources: tuple[Source, ...] = ()  # what the lesson cites (TECH_SPEC D33)
+    level: Complexity = Complexity.MEDIUM  # the map's level it was written at (D54)
 
 
 class Path(UseCase):
@@ -239,7 +240,7 @@ class Path(UseCase):
         if is_quick_check(step.reason):
             self._end_read()
             question = self._tutor.write_check_question(graph, key, cleared, level)
-            return _Prepared(step, why, question)
+            return _Prepared(step, why, question, level=level)
         parked = self._repo.parked_questions(ctx.id, key)
         missing = uncovered_prerequisites(graph, learner, key)
         questions = [p.question for p in parked]
@@ -263,6 +264,7 @@ class Path(UseCase):
             tuple(missing),
             released,
             tuple(cited),
+            level,
         )
 
     def _open(self, ctx: MapContext, prepared: _Prepared) -> LessonRow:
@@ -280,6 +282,7 @@ class Path(UseCase):
             gaps=list(prepared.gaps),
             sources=[source.to_json() for source in prepared.sources],
             messages=[Message("tutor", prepared.question).to_json()],
+            level=prepared.level.value,
             created_at=now,
             follow_ups=0,
             round_start=0,

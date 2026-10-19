@@ -225,6 +225,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lessons/{lesson_id}/rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Lesson
+         * @description After the map's level changed: the open lesson, and a question waiting at the start of
+         *     a round, rewritten at the new level (D54).
+         */
+        post: operations["rewrite_lesson_api_lessons__lesson_id__rewrite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/load": {
         parameters: {
             query?: never;
@@ -1004,7 +1025,7 @@ export interface components {
         };
         /**
          * Complexity
-         * @description How demanding lessons are, per map (TECH_SPEC D28). Easy was the original level.
+         * @description How demanding lessons are, per map (TECH_SPEC D28). New maps start at medium (D53).
          * @enum {string}
          */
         Complexity: "easy" | "medium" | "hard";
@@ -1332,6 +1353,9 @@ export interface components {
             /** Can Move On */
             can_move_on: boolean;
             up_next: components["schemas"]["UpNextOut"] | null;
+            level: components["schemas"]["Complexity"] | null;
+            /** Rewritten At */
+            rewritten_at: number | null;
         };
         /** LessonResources */
         LessonResources: {
@@ -2200,6 +2224,37 @@ export interface operations {
         };
     };
     more_questions_api_lessons__lesson_id__more_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_lesson_api_lessons__lesson_id__rewrite_post: {
         parameters: {
             query?: never;
             header?: never;

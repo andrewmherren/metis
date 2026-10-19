@@ -104,6 +104,56 @@ class Lessons(UseCase):
         audit.record(audit.Kind.ACTION, f"Asked for more questions on {key}", lesson_id=lesson.id)
         return self._result(read.ctx, lesson, round_done=False)
 
+    def rewrite(self, lesson_id: uuid.UUID) -> ReplyResult:
+        """Rewrite an open lesson at the map's level now, after the learner changed it (D54).
+
+        The text is rewritten from the lesson's own sources, so the numbers earlier replies
+        cite still match. A question waiting at the start of a round is asked again at the
+        new level, after a marker in the chat; answers, follow-ups and progress stay as
+        they are."""
+        read = self._read(lesson_id)
+        row = self._repo.lesson(lesson_id)
+        if read.finished or not read.explanation:
+            raise Conflict(ErrorCode.NOTHING_TO_REWRITE)
+        if row.level == read.complexity.value:
+            return self._result(read.ctx, row, round_done=False)
+        graph, key, cleared, gaps = read.ctx.graph, read.key, read.ctx.learner.cleared(), row.gaps
+        # A follow-up is part of a round already answered: it stays.
+        ask_again = read.question_open and read.follow_ups == 0
+        self._end_read()
+
+        content = self._tutor.write_lesson(
+            graph, key, cleared, (), gaps, read.complexity, sources=read.sources
+        )
+        (explanation, example), _ = citations.cite(
+            [content.explanation, content.example], read.sources, []
+        )
+        question = None
+        if ask_again:
+            asked = [Turn(m.role, m.text, m.mode) for m in read.messages if m.mode == "ask"]
+            taught = Taught(explanation, tuple(asked[-TAUGHT_DISCUSSION_TURNS:]))
+            question = (
+                content.check_question
+                if read.round_start == 0
+                else self._tutor.write_check_question(graph, key, cleared, read.complexity, taught)
+            )
+
+        lesson = self._lock(read)
+        lesson.explanation, lesson.example = explanation, example
+        lesson.new_terms = list(content.new_terms)
+        lesson.level = read.complexity.value
+        lesson.rewritten_at = len(lesson.messages)
+        if question is not None:
+            self._open_round(lesson, question)
+        self._session.commit()
+        audit.record(
+            audit.Kind.ACTION,
+            f"Rewrote the lesson on {key} at {read.complexity.value}",
+            data={"concept": key, "level": read.complexity.value, "question": ask_again},
+            lesson_id=lesson.id,
+        )
+        return self._result(read.ctx, lesson, round_done=False)
+
     def advance(self, lesson_id: uuid.UUID) -> NextResult:
         """Leave a lesson the tutor is confident about, and go on to what's next."""
         lesson = self._repo.lesson(lesson_id)

@@ -140,6 +140,9 @@ export const api = {
     }),
   load: () => request<LoadReading>("GET", "/load"),
   more: (lessonId: string) => request<ReplyResult>("POST", `/lessons/${lessonId}/more`),
+  // After the map's level changed: the lesson and a waiting question, at the new level (D54).
+  rewriteLesson: (lessonId: string) =>
+    request<ReplyResult>("POST", `/lessons/${lessonId}/rewrite`),
   advance: (lessonId: string) => request<NextStep>("POST", `/lessons/${lessonId}/advance`),
   startAssessment: (id: string) => request<Assessment>("POST", `/curricula/${id}/assessment`),
   replyAssessment: (assessmentId: string, message: string) =>

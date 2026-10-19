@@ -58,3 +58,18 @@ test("a lesson cites its sources inline and lists them", async ({ page }) => {
 
   await deleteMap(page, id);
 });
+
+test("after the level changes, the open lesson offers to be rewritten at it", async ({ page }) => {
+  const id = await startMap(page, "e2e: why the sky is blue");
+  await page.getByRole("button", { name: "⚙ Settings" }).click();
+  const depth = page.getByRole("radiogroup", { name: "Lesson depth" });
+  await depth.getByText("Hard", { exact: true }).click();
+  await expect(page.getByText("This lesson was written at Medium.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Rewrite it at Hard" }).click();
+  await expect(page.getByText("Lesson rewritten at Hard")).toBeVisible();
+  await expect(page.getByText("This lesson was written at")).toHaveCount(0);
+
+  await deleteMap(page, id);
+});
+

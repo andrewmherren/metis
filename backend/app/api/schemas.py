@@ -232,6 +232,8 @@ class LessonOut(Out):
     can_advance: bool  # "Next lesson" is open
     can_move_on: bool  # "Move on anyway" is open
     up_next: UpNextOut | None  # lessons only
+    level: Complexity | None  # written at; differs from the map's after a change (D54)
+    rewritten_at: int | None  # the chat marks a rewrite before this message
 
     @classmethod
     def of(cls, view: SessionView) -> "LessonOut":
@@ -248,6 +250,8 @@ class LessonOut(Out):
             messages=[Message.of(m) for m in view.messages],
             finished=view.finished,
             question_open=view.question_open,
+            level=view.level,
+            rewritten_at=view.rewritten_at,
             confidence=view.confidence,
             is_quick_check=view.is_quick_check,
             can_advance=view.can_advance,

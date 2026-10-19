@@ -663,6 +663,20 @@ From feedback: at hard, questions asked about things the lesson never covered. S
 - **Cost:** a few hundred more input tokens per graded answer (the lesson is 150 to 350 words). Quick checks (review, verification) have no lesson and are unchanged.
 - **New maps start at medium** instead of easy. Existing maps keep their level.
 
+### D54. Rewriting the open lesson after a level change: **Decided** (2026-10-19)
+Drew asked for a way to see the current lesson and its waiting question at a newly chosen level.
+- **Each lesson records the level it was written at** (`lessons.level`). Existing lessons were given their map's current level, so none offers a rewrite on its own.
+- **When the map's level no longer matches,** the open lesson shows a bar: "written at Medium · Rewrite it at Hard · Keep it". Keep dismisses it until the level changes again.
+- **A rewrite** (`POST /api/lessons/{id}/rewrite`):
+  - It rewrites the lesson's text and example from the lesson's own sources, so the citation numbers earlier Ask replies use still match.
+  - A question waiting at the start of a round is asked again at the new level, appended after a "Lesson rewritten at Hard" marker (`lessons.rewritten_at`). The chat history stays append-only.
+  - A follow-up in an answered round stays, and so do answers and progress.
+  - Only open lessons: finished ones keep their text.
+- **Cost:** one lesson call (about 10 to 15 s), plus a question call when the round isn't the first. No new web research.
+- **Alternatives considered:**
+  - A modal on changing the level: it interrupts, and the level can be changed with no lesson open.
+  - Regenerate buttons on every message: clutter for a rare need, and a "reroll" that would make questions gameable.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

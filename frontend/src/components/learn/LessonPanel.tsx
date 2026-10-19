@@ -1,4 +1,6 @@
-import type { Curriculum, Lesson, ReplyResult } from "../../api";
+import { useState } from "react";
+
+import { api, type Curriculum, type Lesson, type ReplyResult } from "../../api";
 import { SourcesButton } from "../Citations";
 import LessonChat from "../LessonChat";
 import ResourcesButton from "../ResourcesButton";
@@ -83,8 +85,10 @@ export default function LessonPanel({
           something it builds on, so we can explain it at the right level. Not sure? Just say so.
         </p>
       )}
+      <RewriteOffer lesson={lesson} level={curriculum.complexity} onReply={onReply} />
       <LessonChat
-        key={lesson.id}
+        // A rewrite opens the chat afresh at the new lesson's start (D54).
+        key={`${lesson.id}:${lesson.level}`}
         lesson={lesson}
         intro={<LessonIntro lesson={lesson} titles={titles} onGap={onGap} />}
         controls={
@@ -131,3 +135,71 @@ function QuickCheckOutcome({
     </div>
   );
 }
+
+const LEVEL_NAMES: Record<Curriculum["complexity"], string> = {
+  easy: "Easy",
+  medium: "Medium",
+  hard: "Hard",
+};
+
+/** The map's level changed since this lesson was written: offer to rewrite it, and a
+ * question waiting at the start of a round, at the new level (TECH_SPEC D54). Answers and
+ * progress stay. Only where the lesson is open; later lessons are written at the new level. */
+function RewriteOffer({
+  lesson,
+  level,
+  onReply,
+}: {
+  lesson: Lesson;
+  level: Curriculum["complexity"];
+  onReply: (result: ReplyResult) => void;
+}) {
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const offer = `${lesson.id}:${level}`; // changing the level again offers again
+
+  if (
+    lesson.finished ||
+    lesson.is_quick_check ||
+    !lesson.explanation ||
+    !lesson.level ||
+    lesson.level === level ||
+    dismissed === offer
+  ) {
+    return null;
+  }
+
+  async function rewrite() {
+    setBusy(true);
+    setError(null);
+    try {
+      onReply(await api.rewriteLesson(lesson.id));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rewrite-offer" role="status">
+      <span>
+        This lesson was written at {LEVEL_NAMES[lesson.level]}.
+        {busy && " Rewriting…"}
+      </span>
+      {!busy && (
+        <span className="actions">
+          <button type="button" onClick={() => void rewrite()}>
+            Rewrite it at {LEVEL_NAMES[level]}
+          </button>
+          <button type="button" className="secondary" onClick={() => setDismissed(offer)}>
+            Keep it
+          </button>
+        </span>
+      )}
+      {error && <p className="error small">{error}</p>}
+    </div>
+  );
+}
+

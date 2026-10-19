@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
 import { arrange } from "../lib/conversation";
@@ -46,6 +46,21 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
     mode === "answer" && !busy,
   );
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Where the lesson was rewritten at a new level (D54): a marker before the first message
+  // after it, or at the end when none is shown yet.
+  const rewritten = lesson.rewritten_at;
+  const afterRewrite = rewritten != null ? (messages[rewritten] ?? null) : null;
+  const rewriteMarker =
+    rewritten != null ? (
+      <p className="chat-marker muted small">
+        Lesson rewritten
+        {lesson.level ? ` at ${lesson.level[0].toUpperCase()}${lesson.level.slice(1)}` : ""}
+      </p>
+    ) : null;
+  const markerPlaced =
+    afterRewrite !== null &&
+    (shown.includes(afterRewrite) || (afterRewrite === waiting && mode === "answer"));
 
   // Give focus back to the box once the tutor has replied, so the learner can keep typing.
   useEffect(() => {
@@ -110,11 +125,18 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
       <div className="chat-log" ref={logRef} aria-live="polite" onScroll={followIfAtEnd}>
         {intro && <div className="chat-intro">{intro}</div>}
         {shown.map((m, i) => (
-          <Bubble key={i} message={m} sources={lesson.sources} />
+          <Fragment key={i}>
+            {m === afterRewrite && rewriteMarker}
+            <Bubble message={m} sources={lesson.sources} />
+          </Fragment>
         ))}
         {waiting && mode === "answer" && (
-          <Bubble message={waiting} sources={lesson.sources} className="returning" />
+          <>
+            {waiting === afterRewrite && rewriteMarker}
+            <Bubble message={waiting} sources={lesson.sources} className="returning" />
+          </>
         )}
+        {rewriteMarker && !markerPlaced && rewriteMarker}
         {busy && <Thinking />}
         {choosing && controls && !busy && (
           <div className="next-choice">

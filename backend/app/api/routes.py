@@ -149,6 +149,13 @@ def more_questions(lesson_id: uuid.UUID, lessons: LessonsDep) -> ReplyOut:
     return ReplyOut.of(lessons.more(lesson_id))
 
 
+@router.post("/lessons/{lesson_id}/rewrite", dependencies=[ModelCall])
+def rewrite_lesson(lesson_id: uuid.UUID, lessons: LessonsDep) -> ReplyOut:
+    """After the map's level changed: the open lesson, and a question waiting at the start of
+    a round, rewritten at the new level (D54)."""
+    return ReplyOut.of(lessons.rewrite(lesson_id))
+
+
 @router.get("/load")
 def load(gauge: GaugeDep) -> LoadOut:
     """The learning gauge, across all maps: how close the learner is to diminishing returns."""

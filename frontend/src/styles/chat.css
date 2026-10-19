@@ -252,3 +252,29 @@ button.advance:disabled {
     animation: none;
   }
 }
+
+/* The map's level changed since this lesson was written (TECH_SPEC D54). */
+.rewrite-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.rewrite-offer .actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Where a rewrite happened in the conversation. */
+.chat-marker {
+  align-self: center;
+  margin: 0.25rem 0;
+  text-transform: none;
+}

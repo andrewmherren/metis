@@ -135,6 +135,8 @@ class SessionView:
     can_advance: bool  # "Next lesson"
     can_move_on: bool  # "Move on anyway"
     up_next: UpNext | None = None  # lessons only: where leaving would lead (TECH_SPEC D25)
+    level: Complexity | None = None  # the level it was written at (D54)
+    rewritten_at: int | None = None  # the message a rewrite came before
 
 
 @dataclass(frozen=True)
