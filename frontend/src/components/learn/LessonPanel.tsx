@@ -4,16 +4,8 @@ import { api, type Curriculum, type Lesson, type ReplyResult } from "../../api";
 import { SourcesButton } from "../Citations";
 import LessonChat from "../LessonChat";
 import ResourcesButton from "../ResourcesButton";
+import { REASON_LABELS } from "../../lib/wording";
 import LessonIntro from "./LessonIntro";
-
-const REASON_LABELS: Record<Lesson["reason"], string> = {
-  new: "New idea",
-  continue: "Continuing",
-  review: "Quick review",
-  verify: "Quick check on something you skipped",
-  probe: "A quick question first",
-  retrieval: "Quick refresher",
-};
 
 // A question on something already learned, with no lesson first: it gets its own color and
 // title so it isn't mistaken for the next lesson (TECH_SPEC D34).

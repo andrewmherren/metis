@@ -261,20 +261,117 @@
   vertical-align: -1px;
 }
 
+/* --- the map column: a grid cell here, a drawer on a phone (TECH_SPEC D64) --- */
+
+.learn-bar,
+.learn-side-bar {
+  display: none;
+}
+
+.learn-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.learn-side > .map-panel {
+  flex: 1;
+}
+
+/* Room for the corner buttons (theme, feedback), so they don't sit on Send or the map. */
+.app:has(.learn) .app-main {
+  padding-bottom: 4rem;
+}
+
+/* A phone: the conversation has the screen, like a messaging app. A bar above it names the
+   lesson; ☰ opens the map, the course's tools and feedback in a drawer from the left. */
 @media (max-width: 900px) {
-  /* Small screens: stack the panels and let the page scroll normally. */
   .app:has(.learn) {
-    height: auto;
+    height: 100dvh; /* the visible height, as the browser's own bars come and go */
+  }
+
+  .app:has(.learn) .app-main {
+    padding: 0.5rem; /* no corner buttons here (below) */
   }
 
   .learn,
   .learn.layout-chat,
   .learn.layout-map {
-    height: auto;
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 
-  /* The panel is no longer full height, so "take what's left" left the map nothing. */
+  .learn-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  .learn-bar-title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .learn-bar-title .eyebrow {
+    margin: 0;
+  }
+
+  .learn-bar-heading {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .learn-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(420px, 92vw);
+    padding: 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    box-shadow: 4px 0 24px rgb(0 0 0 / 0.25);
+    /* Hidden by moving, not removing: the map keeps its size for when it opens. */
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 0.25s ease,
+      visibility 0.25s;
+  }
+
+  .learn-side.open {
+    transform: none;
+    visibility: visible;
+  }
+
+  .learn-side-bar {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .learn-side > .map-panel {
+    flex: none;
+    overflow: visible; /* the drawer scrolls instead */
+  }
+
+  .learn-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgb(0 0 0 / 0.4);
+  }
+
+  .layout-toggle {
+    display: none; /* bigger map or bigger chat: there's only the chat here */
+  }
+
   .graph.fill {
     flex: none;
   }
@@ -283,12 +380,59 @@
     height: 360px;
   }
 
-  .learn-main > .lesson .chat-log {
-    max-height: 70vh;
+  .learn-main {
+    flex: 1;
   }
 
-  /* Room below the conversation, so the corner buttons don't sit on top of Send. */
-  .app:has(.learn) .app-main {
-    padding-bottom: 4.5rem;
+  .learn-main > .lesson {
+    padding: 0.75rem;
+  }
+
+  /* The bar names the lesson; Sources and Resources stay, in a row of their own. */
+  .learn-main > .lesson .lesson-header > div:first-child,
+  .learn-main > .lesson .why {
+    display: none;
+  }
+
+  .learn-main > .lesson .chat {
+    margin-top: 0.5rem;
+  }
+
+  /* The message box and Send side by side; the lesson bar above them. */
+  .learn-main .chat-form {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .learn-main .chat-form > :not(textarea, button[type="submit"]) {
+    grid-column: 1 / -1;
+  }
+
+  .learn-main .lesson-bar {
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .learn-main .lesson-bar button {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  .learn-main > .lesson .lesson-header .actions button {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  .learn-main .chat-form textarea {
+    min-height: 2.75rem;
+    max-height: 8rem;
+    field-sizing: content; /* grows with what's typed, where supported */
+  }
+
+  /* The corner buttons would sit on Send: the drawer has Feedback, the menu the theme. */
+  .app:has(.learn) .feedback-toggle,
+  .app:has(.learn) .theme-switch {
+    display: none;
   }
 }

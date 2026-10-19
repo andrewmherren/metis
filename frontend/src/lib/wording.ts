@@ -44,3 +44,13 @@ export function ago(when: string | Date, now: Date = new Date()): string {
   return `${Math.floor(days / 30)} months ago`;
 }
 
+
+/** Why a lesson or quick check is on screen, as its eyebrow says it. */
+export const REASON_LABELS: Record<Lesson["reason"], string> = {
+  new: "New idea",
+  continue: "Continuing",
+  review: "Quick review",
+  verify: "Quick check on something you skipped",
+  probe: "A quick question first",
+  retrieval: "Quick refresher",
+};

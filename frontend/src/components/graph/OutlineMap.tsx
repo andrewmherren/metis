@@ -26,12 +26,17 @@ export default function OutlineMap({
   const needs = useMemo(() => directPrerequisites(concepts), [concepts]);
   const highlightArea = concepts.find((c) => c.key === highlightKey)?.area;
 
-  // The idea being learned (or pointed out) scrolls into view.
+  // The idea being learned (or pointed out) scrolls into view: within the outline only.
+  // scrollIntoView would scroll every scrolling ancestor too, such as the phone's drawer.
   const focusKey = highlightKey ?? currentKey;
   useEffect(() => {
-    if (!focusKey) return;
-    const row = scrollRef.current?.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
-    row?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const box = scrollRef.current;
+    if (!focusKey || !box) return;
+    const row = box.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`);
+    if (!row) return;
+    const offset = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    const top = box.scrollTop + offset - (box.clientHeight - row.offsetHeight) / 2;
+    box.scrollTo({ top, behavior: "smooth" });
   }, [focusKey]);
 
   return (

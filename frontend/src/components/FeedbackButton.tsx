@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 
 import { useAccount } from "../account";
@@ -31,14 +31,56 @@ const LEVELS: { value: ContextLevel; title: string; detail: string }[] = [
   },
 ];
 
+// Opens the form from elsewhere: on a phone the corner button is hidden in the learn view,
+// where it would cover Send, and the course drawer offers it instead.
+const OPEN_EVENT = "open-feedback";
+
+function useCanSendFeedback(): boolean {
+  const account = useAccount();
+  // Accounts only, when accounts exist (TECH_SPEC D40); without sign-in, anyone.
+  return !(account.canSignIn && !account.me?.signed_in);
+}
+
+/** A plain button that opens the feedback form; nothing when feedback isn't available. */
+export function FeedbackLink({ onOpen }: { onOpen?: () => void }) {
+  if (!useCanSendFeedback()) return null;
+  return (
+    <button
+      type="button"
+      className="secondary"
+      onClick={() => {
+        onOpen?.();
+        window.dispatchEvent(new Event(OPEN_EVENT));
+      }}
+    >
+      💬 Feedback
+    </button>
+  );
+}
+
 /** Signed-in learners can tell us what went well or could be better, from any page. */
 export default function FeedbackButton() {
   const location = useLocation();
   const account = useAccount();
+  const canSend = useCanSendFeedback();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [level, setLevel] = useState<ContextLevel>("anonymous");
   const [status, setStatus] = useState<string | null>(null);
+
+  // Suggest what the learner already allows, and at least Anonymous: enough context to look
+  // into a problem (feedback #9). They can still pick less.
+  const suggestedLevel: ContextLevel =
+    account.me?.settings.audit_level === "full" ? "full" : "anonymous";
+
+  useEffect(() => {
+    function openForm() {
+      setLevel(suggestedLevel);
+      setOpen(true);
+    }
+    window.addEventListener(OPEN_EVENT, openForm);
+    return () => window.removeEventListener(OPEN_EVENT, openForm);
+  }, [suggestedLevel]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -65,8 +107,7 @@ export default function FeedbackButton() {
     setTimeout(() => setStatus(null), 4000);
   }
 
-  // Accounts only, when accounts exist (TECH_SPEC D40); without sign-in, anyone.
-  if (account.canSignIn && !account.me?.signed_in) return null;
+  if (!canSend) return null;
 
   return (
     <div className="feedback-widget">
@@ -112,9 +153,7 @@ export default function FeedbackButton() {
       <button
         className="feedback-toggle"
         onClick={() => {
-          // Suggest what the learner already allows, and at least Anonymous: enough context
-          // to look into a problem (feedback #9). They can still pick less.
-          if (!open) setLevel(account.me?.settings.audit_level === "full" ? "full" : "anonymous");
+          if (!open) setLevel(suggestedLevel);
           setOpen(!open);
         }}
         aria-expanded={open}

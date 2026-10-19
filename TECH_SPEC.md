@@ -779,6 +779,14 @@ After comparing the D58 views, Drew chose how each is used.
 - **The graph's style** is still a Dev settings choice (`map_view`: whole web, following web, or Levels), now used wherever the map is a graph: while it's drawn, in its review, and on the Graph tab. **Levels is the default.** The outline left Dev settings: it's a tab for everyone now. A saved `outline` falls back to the default, since `DevOptions.from_json` drops values it no longer knows.
 - **Levels while a map grows** follows the new ideas until the learner zooms or pans, then stays where they put it.
 
+### D64. On a phone, the conversation has the screen: **Decided** (2026-10-19)
+Drew found the stacked phone layout (map, then lesson, then chat, scrolling as one page) hard to use. Most of the time a learner is in the conversation, so on screens up to 900px wide:
+- **The chat fills the screen**, with the message box and Send side by side at the bottom, like a messaging app. The lesson's text was already the start of the chat log, so it scrolls with the messages.
+- **A bar above it** names the idea being learned and why it's here (New idea, Quick review), or the step the learner is on (Choose what's next, Brief assessment).
+- **☰ opens a drawer** from the left, closed by default: the map with its Outline and Graph tabs (D63), the course's tools (assessment, advisor, settings), what's next, the learning gauge, and Feedback. Choosing an idea or the assessment closes it, since what happens next happens in the conversation. Escape or the backdrop also closes it.
+- **The corner buttons** (theme, feedback) would cover Send, so they're hidden in the phone's learn view: the theme is in the account menu, and Feedback is in the drawer (`FeedbackLink`). On wider screens the learn view now leaves room for them.
+- Wide screens are unchanged: the two columns, side by side.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

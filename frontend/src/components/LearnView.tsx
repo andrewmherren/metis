@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { Curriculum } from "../api";
 import { type Phase, useLearnFlow } from "../hooks/useLearnFlow";
 import { useDevOptions } from "../lib/devOptions";
-import { upNextText } from "../lib/wording";
+import { mapName, REASON_LABELS, upNextText } from "../lib/wording";
 import AskQuestion from "./AskQuestion";
 import AssessmentPanel from "./AssessmentPanel";
+import { FeedbackLink } from "./FeedbackButton";
 import ChoicePanel from "./learn/ChoicePanel";
 import LessonPanel from "./learn/LessonPanel";
 import MapPanel from "./learn/MapPanel";
@@ -13,6 +14,10 @@ import RevisitPanel from "./learn/RevisitPanel";
 import "../styles/learn.css";
 
 type Layout = "chat" | "map";
+
+// On a phone the map column is a drawer and the conversation has the screen (TECH_SPEC D64);
+// the same width as the stylesheet's (styles/learn.css).
+const PHONE = "(max-width: 900px)";
 
 // Two layouts: the conversation in focus while learning, the map in focus when choosing
 // where to go. The learner can flip it; their choice lasts for the current step.
@@ -41,6 +46,28 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
   const layout =
     layoutChoice?.kind === phase.kind ? layoutChoice.layout : DEFAULT_LAYOUT[phase.kind];
   const titles = new Map(curriculum.concepts.map((c) => [c.key, c.title]));
+  const [drawer, setDrawer] = useState(false);
+
+  useEffect(() => {
+    if (!drawer) return;
+    const wide = window.matchMedia(PHONE);
+    const close = () => setDrawer(false);
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && close();
+    wide.addEventListener("change", close); // turned to a wide screen: no drawer there
+    window.addEventListener("keydown", escape);
+    return () => {
+      wide.removeEventListener("change", close);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [drawer]);
+
+  // Whatever is chosen in the drawer happens in the conversation: close it to show that.
+  function fromDrawer<A extends unknown[]>(action: (...args: A) => void) {
+    return (...args: A) => {
+      setDrawer(false);
+      action(...args);
+    };
+  }
 
   const lessonPhase = phase.kind === "lesson" ? phase : null;
   const revisitPhase = phase.kind === "revisit" ? phase : null;
@@ -54,26 +81,58 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       ? (flow.hoveredOption ?? (flow.showSuggestion ? phase.suggested : null))
       : flow.pointAt;
 
+  const heading = barHeading(phase, titles, mapName(curriculum));
+
   return (
     <div className={`learn layout-${layout}`}>
-      <MapPanel
-        curriculum={curriculum}
-        mapInFocus={layout === "map"}
-        onToggleLayout={() =>
-          setLayoutChoice({ kind: phase.kind, layout: layout === "chat" ? "map" : "chat" })
-        }
-        assessing={phase.kind === "assessment"}
-        onAssess={flow.startAssessment}
-        onSettingsChanged={onProgress}
-        currentKey={currentKey}
-        highlightKey={highlightKey}
-        nextKey={nextKey}
-        nextHint={nextHint}
-        onPointAt={flow.setPointAt}
-        onSelect={flow.selectConcept}
-        gaugeRefreshKey={flow.activity}
-        graphView={devOptions.graphView}
-      />
+      <div className="learn-bar">
+        <button
+          type="button"
+          className="secondary icon"
+          onClick={() => setDrawer(true)}
+          aria-expanded={drawer}
+          aria-controls="learn-side"
+          aria-label="Map and course tools"
+        >
+          ☰
+        </button>
+        <div className="learn-bar-title">
+          {heading.eyebrow && <span className="eyebrow">{heading.eyebrow}</span>}
+          <span className="learn-bar-heading">{heading.title}</span>
+        </div>
+      </div>
+
+      <div
+        id="learn-side"
+        className={`learn-side ${drawer ? "open" : ""}`}
+        aria-label="Map and course tools"
+      >
+        <div className="learn-side-bar">
+          <FeedbackLink onOpen={() => setDrawer(false)} />
+          <button type="button" className="secondary" onClick={() => setDrawer(false)}>
+            Close ✕
+          </button>
+        </div>
+        <MapPanel
+          curriculum={curriculum}
+          mapInFocus={layout === "map"}
+          onToggleLayout={() =>
+            setLayoutChoice({ kind: phase.kind, layout: layout === "chat" ? "map" : "chat" })
+          }
+          assessing={phase.kind === "assessment"}
+          onAssess={fromDrawer(flow.startAssessment)}
+          onSettingsChanged={onProgress}
+          currentKey={currentKey}
+          highlightKey={highlightKey}
+          nextKey={nextKey}
+          nextHint={nextHint}
+          onPointAt={flow.setPointAt}
+          onSelect={fromDrawer(flow.selectConcept)}
+          gaugeRefreshKey={flow.activity}
+          graphView={devOptions.graphView}
+        />
+      </div>
+      {drawer && <div className="learn-backdrop" onClick={() => setDrawer(false)} aria-hidden />}
 
       <div className="learn-main">
         {phase.kind === "loading" && (
@@ -155,4 +214,29 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
       </div>
     </div>
   );
+}
+
+/** What the phone's top bar says: the idea being learned, or the step the learner is on. */
+function barHeading(
+  phase: Phase,
+  titles: Map<string, string>,
+  course: string,
+): { eyebrow?: string; title: string } {
+  switch (phase.kind) {
+    case "lesson":
+      return {
+        eyebrow: REASON_LABELS[phase.lesson.reason],
+        title: titles.get(phase.lesson.concept_key) ?? course,
+      };
+    case "revisit":
+      return { eyebrow: "Looking back", title: titles.get(phase.lesson.concept_key) ?? course };
+    case "assessment":
+      return { eyebrow: "Brief assessment", title: course };
+    case "choice":
+      return { eyebrow: course, title: "Choose what's next" };
+    case "done":
+      return { eyebrow: course, title: "Everything learned" };
+    default:
+      return { title: course };
+  }
 }

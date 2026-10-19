@@ -58,7 +58,7 @@ export default function MapPanel({
         <h2 title={curriculum.topic}>{mapName(curriculum)}</h2>
         <div className="actions">
           <button
-            className="secondary icon"
+            className="secondary icon layout-toggle" // not on a phone: the map's in a drawer
             onClick={onToggleLayout}
             title={mapInFocus ? "Make the conversation bigger" : "Make the map bigger"}
             aria-label={mapInFocus ? "Shrink map" : "Expand map"}
