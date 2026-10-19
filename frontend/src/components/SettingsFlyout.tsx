@@ -110,9 +110,15 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
           </div>
 
 
-          <button className="secondary" disabled title="Coming soon">
-            Refresh curriculum (coming soon)
-          </button>
+          <div className="actions">
+            <button className="secondary" disabled title="Coming soon">
+              Refresh curriculum (coming soon)
+            </button>
+            {/* On a phone the panel covers the Settings button, so it closes from here too. */}
+            <button type="button" onClick={() => setOpen(false)}>
+              Done
+            </button>
+          </div>
         </div>
       )}
     </div>

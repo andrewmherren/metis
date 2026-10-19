@@ -308,3 +308,18 @@ button.link {
   background: var(--accent);
   color: var(--accent-text);
 }
+
+/* On a phone a flyout lined up with its button runs off the screen: pin it to the screen,
+   inset on both sides, scrolling if it's tall. */
+@media (max-width: 760px) {
+  .flyout {
+    position: fixed;
+    top: 4rem;
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    max-height: calc(100dvh - 5.5rem);
+    overflow-y: auto;
+  }
+}
+

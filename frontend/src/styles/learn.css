@@ -267,11 +267,30 @@
     grid-template-columns: 1fr;
   }
 
+  /* The panel is no longer full height, so "take what's left" left the map nothing. */
+  .graph.fill {
+    flex: none;
+  }
+
   .graph.fill .graph-canvas {
-    height: 320px;
+    height: 360px;
   }
 
   .learn-main > .lesson .chat-log {
     max-height: 70vh;
+  }
+
+  /* The title gets the full width; Sources and Resources go below it. */
+  .lesson-header {
+    flex-wrap: wrap;
+  }
+
+  .lesson-header .actions {
+    flex-wrap: wrap;
+  }
+
+  /* Room below the conversation, so the corner buttons don't sit on top of Send. */
+  .app:has(.learn) .app-main {
+    padding-bottom: 4.5rem;
   }
 }
