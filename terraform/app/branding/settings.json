@@ -12,6 +12,7 @@
     }
   },
   "components": {
+    "favicon": { "enabledTypes": ["SVG"] },
     "pageBackground": {
       "image": { "enabled": true },
       "lightMode": { "color": "f6f5f1ff" },

@@ -92,6 +92,15 @@ resource "aws_cognito_managed_login_branding" "web" {
     }
   }
 
+  # The tab icon: the app's own (frontend/public/favicon.svg), which follows light and dark
+  # by itself.
+  asset {
+    category   = "FAVICON_SVG"
+    color_mode = "DYNAMIC"
+    extension  = "SVG"
+    bytes      = filebase64("${path.module}/../../frontend/public/favicon.svg")
+  }
+
   dynamic "asset" {
     for_each = { LIGHT = "#2f6f5e", DARK = "#5fb39a" } # --accent, light and dark
     content {

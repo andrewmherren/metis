@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <style>
+    .mark { fill: #2f6f5e; stroke: #2f6f5e; }
+    @media (prefers-color-scheme: dark) { .mark { fill: #5fb39a; stroke: #5fb39a; } }
+  </style>
+  <g class="mark">
+    <line x1="14" y1="44" x2="30" y2="14" stroke-width="4" opacity="0.6"/>
+    <line x1="30" y1="14" x2="50" y2="46" stroke-width="4" opacity="0.6"/>
+    <line x1="14" y1="44" x2="50" y2="46" stroke-width="4" opacity="0.6"/>
+    <circle cx="14" cy="44" r="9"/>
+    <circle cx="30" cy="14" r="10"/>
+    <circle cx="50" cy="46" r="9"/>
+  </g>
+</svg>
