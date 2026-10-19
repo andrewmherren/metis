@@ -538,6 +538,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/personal-info/not-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Personal Info Not Sent
+         * @description The learner was asked about personal information and cancelled (D62): recorded, with
+         *     what was found, in their security log. The other answers come with the resent text.
+         */
+        post: operations["personal_info_not_sent_api_personal_info_not_sent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -1295,6 +1316,7 @@ export interface components {
         };
         /** AssessmentReplyRequest */
         AssessmentReplyRequest: {
+            personal_info?: components["schemas"]["PersonalInfoDecisionIn"] | null;
             /** Message */
             message: string;
         };
@@ -1425,6 +1447,7 @@ export interface components {
         };
         /** CreateCurriculumRequest */
         CreateCurriculumRequest: {
+            personal_info?: components["schemas"]["PersonalInfoDecisionIn"] | null;
             /** Topic */
             topic: string;
         };
@@ -1533,7 +1556,7 @@ export interface components {
          * Feature
          * @enum {string}
          */
-        Feature: "dev_settings" | "invites";
+        Feature: "dev_settings" | "invites" | "personal_info_deep_check";
         /** FeatureChange */
         FeatureChange: {
             /** Mode */
@@ -1603,6 +1626,7 @@ export interface components {
         };
         /** FeedbackRequest */
         FeedbackRequest: {
+            personal_info?: components["schemas"]["PersonalInfoDecisionIn"] | null;
             /** Text */
             text: string;
             /** Page */
@@ -1693,6 +1717,12 @@ export interface components {
              */
             send: boolean;
         };
+        /**
+         * Kind
+         * @description What was found, in categories the learner can understand.
+         * @enum {string}
+         */
+        Kind: "email" | "phone" | "card" | "government_id" | "bank_account" | "ip_address" | "login" | "name" | "address";
         /** KnobOut */
         KnobOut: {
             /** Name */
@@ -1909,6 +1939,16 @@ export interface components {
             /** Suggestion Reason */
             suggestion_reason: string | null;
         };
+        /** NotSentRequest */
+        NotSentRequest: {
+            /**
+             * Where
+             * @enum {string}
+             */
+            where: "topic" | "lesson" | "question" | "advisor" | "assessment" | "feedback";
+            /** Kinds */
+            kinds: components["schemas"]["Kind"][];
+        };
         /** PastSessionOut */
         PastSessionOut: {
             reason: components["schemas"]["Reason"];
@@ -1921,6 +1961,19 @@ export interface components {
             messages: components["schemas"]["Message"][];
             /** Passed */
             passed: boolean | null;
+        };
+        /**
+         * PersonalInfoDecisionIn
+         * @description The learner's answer after being asked about personal information (D62).
+         */
+        PersonalInfoDecisionIn: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "send" | "removed";
+            /** Kinds */
+            kinds: components["schemas"]["Kind"][];
         };
         /** ProfileChange */
         ProfileChange: {
@@ -1940,6 +1993,7 @@ export interface components {
         };
         /** QuestionRequest */
         QuestionRequest: {
+            personal_info?: components["schemas"]["PersonalInfoDecisionIn"] | null;
             /** Question */
             question: string;
         };
@@ -1963,6 +2017,7 @@ export interface components {
         };
         /** ReplyRequest */
         ReplyRequest: {
+            personal_info?: components["schemas"]["PersonalInfoDecisionIn"] | null;
             /** Message */
             message: string;
             /**
@@ -3287,6 +3342,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeedbackOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    personal_info_not_sent_api_personal_info_not_sent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotSentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

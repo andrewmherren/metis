@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { api, type Assessment } from "../api";
+import { ApiError, api, type Assessment, NOT_SENT } from "../api";
 import Thinking from "./Thinking";
 
 interface Props {
@@ -58,12 +58,21 @@ export default function AssessmentPanel({ curriculumId, onDone, onCancel }: Prop
     event.preventDefault();
     if (!assessment || !draft.trim()) return;
     const text = draft;
+    const before = assessment;
     setDraft("");
     setAssessment({
       ...assessment,
       messages: [...assessment.messages, { role: "learner", text, mode: "answer" }],
     });
-    act(() => api.replyAssessment(assessment.id, text));
+    act(() =>
+      api.replyAssessment(assessment.id, text).catch((err: unknown) => {
+        if (err instanceof ApiError && err.code === NOT_SENT) {
+          setDraft(text); // they chose not to send it (D62): back to their draft
+          setAssessment(before);
+        }
+        throw err;
+      }),
+    );
   }
 
   return (

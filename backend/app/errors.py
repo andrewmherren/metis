@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
     NOT_CONFIDENT_YET = "not_confident_yet"
     CHANGED_MEANWHILE = "changed_meanwhile"
     ASSESSMENT_FINISHED = "assessment_finished"
+    PERSONAL_INFO_FOUND = "personal_info_found"  # the learner is asked first (D62)
     # bad input (422)
     EMPTY_TEXT = "empty_text"  # params: field
     TEXT_TOO_LONG = "text_too_long"  # params: field, max_length

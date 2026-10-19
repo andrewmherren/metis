@@ -30,6 +30,7 @@ from app.db import database_is_reachable, session_factory
 from app.errors import AppError, ErrorCode
 from app.learning import Conflict, InvalidInput, LimitReached, NotFound, fail_stale_generation
 from app.llm import LLMError, LLMRefusalError
+from app.privacy.guard import PersonalInfoFound
 
 logger = logging.getLogger(__name__)
 
@@ -193,12 +194,14 @@ def health() -> dict[str, str]:
     }
 
 
-def _error(status_code: int, code: ErrorCode, params: dict | None = None) -> JSONResponse:
+def _error(
+    status_code: int, code: ErrorCode, params: dict | None = None, **extra: object
+) -> JSONResponse:
     """The learner-facing sentence for a code, plus the code for clients to act on."""
     # With the security headers itself: the 500 handler runs outside every middleware.
     return JSONResponse(
         status_code=status_code,
-        content={"detail": wording.error(code, params), "code": code.value},
+        content={"detail": wording.error(code, params), "code": code.value, **extra},
         headers=_SECURITY_HEADERS,
     )
 
@@ -243,6 +246,15 @@ for _exc_type, _status in _APP_ERRORS:
         return _error(code, exc.code, exc.params)
 
     app.add_exception_handler(_exc_type, _app_error)
+
+
+@app.exception_handler(PersonalInfoFound)
+def _personal_info(request: Request, exc: Exception) -> JSONResponse:
+    """What was found and the text without it, for the browser to ask the learner (D62).
+    The text is the learner's own, going back to them; it's never logged."""
+    assert isinstance(exc, PersonalInfoFound)
+    return _error(status.HTTP_409_CONFLICT, exc.code, found=exc.found)
+
 
 # Service errors: a fixed code each. Their text (provider errors, setting names) only goes
 # to the log and the audit trail, never to the browser (review S6).

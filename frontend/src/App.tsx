@@ -2,6 +2,7 @@ import { Link, Route, Routes } from "react-router";
 
 import AccountMenu from "./components/AccountMenu";
 import FeedbackButton from "./components/FeedbackButton";
+import PersonalInfoDialog from "./components/PersonalInfoDialog";
 import ThemeSwitch from "./components/ThemeSwitch";
 import CurriculumPage from "./pages/CurriculumPage";
 import AccountPage from "./pages/AccountPage";
@@ -36,6 +37,7 @@ export default function App() {
       </main>
       <ThemeSwitch />
       <FeedbackButton />
+      <PersonalInfoDialog />
     </div>
   );
 }

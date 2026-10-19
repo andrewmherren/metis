@@ -102,6 +102,7 @@ Fix:
 **G7. Sensitive data in free text (Art. 9).** There's no Art. 9 basis.
 - Say in the notice and under the topic box: "Don't include personal details, such as health information, in topics or answers."
 - Optional: a fast-model check on topics that flags obvious special-category topics before a map is made (it fits the `Moderator` interface, D36).
+- *Done 2026-10-19 (TECH_SPEC D62):* the line under the topic box, and a check that asks before identifiers (emails, phone, card and ID numbers; names and addresses with the deep check) go to the model. It doesn't detect health information, so the notice line is still needed.
 
 **G8. No breach procedure (Art. 33–34).** The alarms exist (D44), but nothing says what to do when one fires.
 - Write `docs/INCIDENT.md`: who assesses; the 72-hour clock to the supervisory authority (through the Art. 27 representative, G10); when learners must be told; a breach log, kept even for breaches that aren't reported.

@@ -40,6 +40,7 @@ class SecurityKind(StrEnum):
     ACCOUNT_LOCKED = "account_locked"  # by an admin (D61)
     ACCOUNT_UNLOCKED = "account_unlocked"
     ACCOUNT_RELINKED = "account_relinked"  # moved to a new sign-in user (app.accounts.relink)
+    PERSONAL_INFO_CHECKED = "personal_info_checked"  # what was found, what they chose (D62)
 
 
 def record_security(

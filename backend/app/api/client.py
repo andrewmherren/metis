@@ -8,11 +8,13 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.accounts import IdentityProvider, Unauthorized, public_auth_config
-from app.api.deps import FeedbackDep, PrincipalDep, get_identity, get_two_step
-from app.api.schemas import Out
+from app.api.deps import FeedbackDep, PersonalInfoDep, PrincipalDep, get_identity, get_two_step
+from app.api.schemas import Checked, Out
 from app.config import get_settings
 from app.domain import AuthProviderName, FeedbackContext, LearnerKind
 from app.errors import ErrorCode
+from app.privacy.guard import Where
+from app.privacy.scanners import Kind
 
 router = APIRouter(prefix="/api")
 
@@ -44,7 +46,7 @@ class ClientContext(BaseModel):
     viewport: str | None = Field(default=None, max_length=20)
 
 
-class FeedbackRequest(BaseModel):
+class FeedbackRequest(Checked):
     text: str = Field(max_length=8000)
     page: str = Field(max_length=300)
     context_level: FeedbackContext = FeedbackContext.ANONYMOUS
@@ -70,6 +72,7 @@ def add_feedback(
     feedback: FeedbackDep,
     principal: PrincipalDep,
     identity: Annotated[IdentityProvider | None, Depends(get_identity)],
+    personal_info: PersonalInfoDep,
 ) -> FeedbackOut:
     """A learner's note about what went well or could be better, with the context they chose.
 
@@ -78,6 +81,7 @@ def add_feedback(
     """
     if identity is not None and principal.kind is not LearnerKind.ACCOUNT:
         raise Unauthorized(ErrorCode.SIGN_IN_FIRST)
+    personal_info.check(body.text, field="text", where="feedback", decision=body.decision())
     note_id = feedback.submit(
         body.text,
         body.page,
@@ -87,3 +91,15 @@ def add_feedback(
         body.client.model_dump(exclude_none=True),
     )
     return FeedbackOut(id=note_id)
+
+
+class NotSentRequest(BaseModel):
+    where: Where
+    kinds: list[Kind] = Field(max_length=len(Kind))
+
+
+@router.post("/personal-info/not-sent", status_code=status.HTTP_204_NO_CONTENT)
+def personal_info_not_sent(body: NotSentRequest, personal_info: PersonalInfoDep) -> None:
+    """The learner was asked about personal information and cancelled (D62): recorded, with
+    what was found, in their security log. The other answers come with the resent text."""
+    personal_info.cancelled(body.where, body.kinds)

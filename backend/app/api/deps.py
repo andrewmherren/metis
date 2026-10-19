@@ -45,6 +45,7 @@ from app.learning.base import UseCase
 from app.learning.errors import LimitReached
 from app.learning.jobs import AfterResponse, JobQueue, JobRunner
 from app.learning.sharing import Sharing
+from app.privacy.guard import PersonalInfo, Scanners, build_scanners
 from app.runtime import RuntimeSettings
 from app.tutor import Tutor
 from app.tutor.factory import Tutors, build_tutors
@@ -110,6 +111,11 @@ def _tutor_for(principal: Principal, tutors: Tutors) -> Tutor:
     return tutors.for_learner(
         principal.learner_id, principal.model_profile, principal.kind, principal.plan
     )
+
+
+def get_scanners(settings: CurrentSettings, runtime: RuntimeDep) -> Scanners:
+    """Personal-info scanners (D62), rebuilt only when the settings change."""
+    return runtime.derived("scanners", build_scanners)
 
 
 def get_in_flight(settings: CurrentSettings, runtime: RuntimeDep) -> InFlight:
@@ -231,6 +237,15 @@ def one_model_request_at_a_time(
         yield
 
 
+def get_personal_info(
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    principal: Annotated[Principal, Depends(get_principal)],
+    scanners: Annotated[Scanners, Depends(get_scanners)],
+) -> PersonalInfo:
+    return PersonalInfo(session, clock, principal, scanners)
+
+
 def bearer_token(request: Request) -> str | None:
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
@@ -283,3 +298,4 @@ SharingDep = Annotated[Sharing, Depends(_use_case(Sharing))]
 GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
 FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback, get_principal))]  # open to all
 Jobs = Annotated[JobQueue, Depends(get_jobs)]
+PersonalInfoDep = Annotated[PersonalInfo, Depends(get_personal_info)]  # ask first (D62)

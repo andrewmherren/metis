@@ -12,7 +12,14 @@ from typing import Literal, Self
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings
 
-from app.domain import AuthProviderName, GaugeName, LLMProvider, PaymentsName
+from app.domain import (
+    AuthProviderName,
+    GaugeName,
+    LLMProvider,
+    PaymentsName,
+    PersonalInfoCheckName,
+    PersonalInfoDeepCheckName,
+)
 
 Environment = Literal["dev", "prod"]
 _DEV_SECRETS_KEY = "development only: not a secret"
@@ -96,6 +103,12 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     email_from: str = "no-reply@localhost"
     payments: PaymentsName = "none"
+
+    # --- personal information in what learners send (TECH_SPEC D62) ---
+    personal_info_check: PersonalInfoCheckName = "patterns"  # emails, phone numbers, ...
+    # Names, addresses and more, by Amazon Comprehend (AWS only: the API's role may call it).
+    # Runs only for learners with the deep-check feature flag, which starts off.
+    personal_info_deep_check: PersonalInfoDeepCheckName = "none"
 
     # --- limits (TECH_SPEC D27; review S1, S2). Dollars per UTC day ---
     anonymous_max_curricula: int = 2

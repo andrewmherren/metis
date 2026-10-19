@@ -1,0 +1,56 @@
+/* Asking before personal information goes out (TECH_SPEC D62). */
+
+.personal-info {
+  margin: auto; /* centered, as a dialog is before .card's margins */
+  width: min(32rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  color: inherit;
+  background: var(--surface);
+}
+
+.personal-info::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.personal-info h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.personal-info p {
+  margin: 0 0 0.6rem;
+}
+
+.personal-info-preview {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.personal-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (max-width: 480px) {
+  .personal-info-actions {
+    flex-direction: column;
+  }
+
+  .personal-info-actions button {
+    width: 100%;
+  }
+
+  .personal-info-actions .primary-choice {
+    order: -1; /* the useful, safe choice first */
+  }
+}

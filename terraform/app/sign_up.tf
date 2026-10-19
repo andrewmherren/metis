@@ -101,6 +101,21 @@ resource "aws_iam_role" "api" {
   })
 }
 
+# The deep personal-info check (TECH_SPEC D62). DetectPiiEntities takes no resource ARN.
+# It's only called for learners with the feature flag, which starts off.
+resource "aws_iam_role_policy" "api_comprehend" {
+  name = "detect-personal-info"
+  role = aws_iam_role.api.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "comprehend:DetectPiiEntities"
+      Resource = "*"
+    }]
+  })
+}
+
 resource "aws_iam_role_policy" "api_cognito" {
   name = "delete-accounts"
   role = aws_iam_role.api.id

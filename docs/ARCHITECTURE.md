@@ -33,6 +33,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `tutor/` | Every model task (`Tutor`): writing maps, lessons and questions, grading, discussion, placement, research. Prompts, output schemas, citation numbering, and a fake model for tests and e2e. |
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
 | `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites and membership (D51), user groups (D55), email sending, plan limits, metering and spend caps, the security log, and a learner's own data: exporting it and deleting the account (`export.py`, `removal.py`, D52). |
+| `privacy/` | Asking before personal information goes out (D62): `scanners.py` (layer 1, patterns; layer 2, Amazon Comprehend; redaction) and `guard.py` (`PersonalInfo.check`, called by every route that takes a learner's own words, and the security-log record of their answer). |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
 | `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, users (D45), feedback review (D38), its Markdown export in a safe and a full level, and resolving many notes at once (D47, D49). |
 | `runtime.py` | Settings an admin can change while the app runs, over `.env`, including model keys; what's built from them is rebuilt when they change. |
@@ -40,7 +41,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `migrate.py` | Runs migrations under a Postgres advisory lock; the production image runs it on start (D41). |
 | `api/` | Routes, request and response schemas, learner-facing wording for codes, dependency wiring, load limits. `internal.py` answers the app's own infrastructure (Cognito's sign-up check, D45). |
 
-**Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, the learning gauge, priority, sign-in provider, usage policy, payments, the job queue.
+**Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, the learning gauge, priority, sign-in provider, usage policy, payments, the job queue, the two personal-info scanners (D62).
 
 ## One request, end to end: answering a check question
 
@@ -100,7 +101,7 @@ Things worth knowing from that trace:
 
 **Add an endpoint**
 1. A use-case method returning a view from `learning/views.py`. Use cases built with `_use_case` already require a learner who may use the app (invite only, D38). Look things up through `self._repo` / `self._map(...)`, which are owner-scoped.
-2. Request and response models in `api/schemas.py` (cap every free-text field).
+2. Request and response models in `api/schemas.py` (cap every free-text field). A request carrying the learner's own words, bound for the model or the team, subclasses `Checked`, and the route calls `personal_info.check(...)` before using them (D62).
 3. The route in `api/routes.py`. GETs only read. Add `dependencies=[ModelCall]` if it may call the model.
 4. Raise `AppError` subclasses with an `ErrorCode`, and add the wording.
 5. `npm run gen:api`, then the frontend call in `src/api.ts`.

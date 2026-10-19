@@ -114,6 +114,11 @@ export default function HomePage() {
             {topic.length} of {MAX_TOPIC} characters
           </p>
         )}
+        {/* No lawful basis for health and other special-category data (GDPR gap G7, D62). */}
+        <p className="muted small topic-privacy">
+          Please don't include personal details, such as health information, in topics or
+          answers.
+        </p>
         {closedReason && <p className="note small invite-note">{closedReason}</p>}
         {error && <p className="error">{error}</p>}
         {atLimit && account.canSignIn && !account.me?.signed_in && (

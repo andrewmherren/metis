@@ -27,6 +27,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
   - **Users:** search, make admins, delete learners. Locally, deleting leaves the Keycloak account in place; on AWS it removes the Cognito account too.
   - **Settings:** changes most limits and teaching knobs live, including the model provider and models. A setting changed there overrides `.env` until you reset it.
   - **Model keys:** an API key saved here replaces the one in `.env`. It's stored encrypted under `SECRETS_KEY` and never shown again; locally a fixed development key is used, so nothing needs setting.
+- **Personal information (D62):** before a topic, answer, question or note goes out, it's checked for emails, phone and card numbers and the like, and the learner is asked: cancel, send without it, or send anyway. Their answer (the kinds found, never the text) goes in their security log. The deeper check by Amazon Comprehend (names, addresses) only works on AWS, and only for those with the **Deep personal-info check** feature flag, which starts off; turn it on for a group under Features.
 - **Invite only:** turn it on in the dashboard's Settings. Then invite people under Invites. They sign up with the invited email and confirm it.
 
 ## Accounts and Keycloak

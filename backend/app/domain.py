@@ -70,6 +70,9 @@ class LearnerKind(StrEnum):
 
 ThemeChoice = Literal["system", "light", "dark"]
 AuthProviderName = Literal["none", "keycloak", "cognito"]  # OIDC presets (TECH_SPEC D27)
+# Scanners for personal information in what learners send (TECH_SPEC D62)
+PersonalInfoCheckName = Literal["patterns", "none"]  # layer 1
+PersonalInfoDeepCheckName = Literal["none", "comprehend"]  # layer 2, behind its flag
 PaymentsName = Literal["none"]  # PaymentProvider implementations; Stripe is the plan
 
 

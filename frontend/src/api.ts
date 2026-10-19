@@ -3,6 +3,7 @@
 // backend/app/api/schemas.py (TECH_SPEC D31). Only names and a few narrowings live here.
 
 import type { components } from "./generated/api";
+import type { PersonalKind, Where } from "./lib/personalInfo";
 
 type Schemas = components["schemas"];
 
@@ -90,6 +91,29 @@ export function currentAccessToken(): string | undefined {
   return accessToken();
 }
 
+/** Personal information found in what the learner wrote (TECH_SPEC D62): what, and the
+ * text without it. The learner decides; see PersonalInfoDialog. */
+export interface PersonalInfoFound {
+  where: Where;
+  field: string; // the request field the text came in
+  kinds: PersonalKind[];
+  redacted: string;
+}
+export type PersonalInfoAnswer = "send" | "removed" | "cancel";
+
+let askAboutPersonalInfo: (found: PersonalInfoFound) => Promise<PersonalInfoAnswer> = () =>
+  Promise.resolve("cancel");
+
+/** Set by the dialog when it mounts, like the token source above. */
+export function setPersonalInfoAsker(
+  ask: (found: PersonalInfoFound) => Promise<PersonalInfoAnswer>,
+): void {
+  askAboutPersonalInfo = ask;
+}
+
+/** The learner cancelled sending: callers keep the draft and show this. */
+export const NOT_SENT = "not_sent";
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -104,6 +128,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     const data = await response.json().catch(() => null);
     const detail = typeof data?.detail === "string" ? data.detail : null;
     const code = typeof data?.code === "string" ? data.code : null;
+    if (code === "personal_info_found" && data.found && isRecord(body)) {
+      return resendAfterAsking<T>(method, path, body, data.found as PersonalInfoFound);
+    }
     throw new ApiError(
       detail ?? `Something went wrong (error ${response.status}).`,
       response.status,
@@ -111,6 +138,31 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     );
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+/** Ask the learner, then send again with their answer (or record that they didn't). */
+async function resendAfterAsking<T>(
+  method: string,
+  path: string,
+  body: Record<string, unknown>,
+  found: PersonalInfoFound,
+): Promise<T> {
+  const answer = await askAboutPersonalInfo(found);
+  if (answer === "cancel") {
+    void request("POST", "/personal-info/not-sent", { where: found.where, kinds: found.kinds })
+      .catch(() => undefined); // only the log; the learner's draft is what matters
+    throw new ApiError("Not sent. You can edit it and send it again.", 409, NOT_SENT);
+  }
+  const resent: Record<string, unknown> = {
+    ...body,
+    personal_info: { choice: answer, kinds: found.kinds },
+  };
+  if (answer === "removed") resent[found.field] = found.redacted;
+  return request<T>(method, path, resent);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export const api = {

@@ -22,6 +22,7 @@ from app.api.deps import (
     MemberDep,
     ModelCall,
     PathDep,
+    PersonalInfoDep,
     PrincipalDep,
     SharingDep,
     TangentsDep,
@@ -70,7 +71,17 @@ def courses(curricula: CurriculaDep) -> list[CourseOut]:
     return [CourseOut.of(c) for c in curricula.courses()]
 
 
-@router.post("/curricula", status_code=status.HTTP_202_ACCEPTED)
+def _topic_checked(
+    body: CreateCurriculumRequest, personal_info: PersonalInfoDep, _: MemberDep
+) -> None:
+    """Before a visitor becomes an anonymous learner: a topic sent back for the learner to
+    decide on mustn't leave a learner behind each time (D62)."""
+    personal_info.check(body.topic, field="topic", where="topic", decision=body.decision())
+
+
+@router.post(
+    "/curricula", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(_topic_checked)]
+)
 def create_curriculum(
     body: CreateCurriculumRequest,
     curricula: CreatingCurriculaDep,
@@ -153,7 +164,15 @@ def reply(
     lessons: LessonsDep,
     principal: PrincipalDep,
     jobs: Jobs,
+    personal_info: PersonalInfoDep,
 ) -> ReplyOut:
+    personal_info.check(
+        body.message,
+        field="message",
+        where="lesson",
+        decision=body.decision(),
+        lesson_id=lesson_id,
+    )
     result = lessons.reply(lesson_id, body.message, body.mode, body.latency_ms)
     if result.reassess is not None:  # a lesson was learned: revise placement (D24)
         jobs.submit(Job(JobKind.REASSESS, result.reassess, principal.settings.audit_level))
@@ -193,8 +212,18 @@ def advance(lesson_id: uuid.UUID, lessons: LessonsDep) -> NextOut:
 
 @router.post("/curricula/{curriculum_id}/questions", dependencies=[ModelCall])
 def ask_question(
-    curriculum_id: uuid.UUID, body: QuestionRequest, tangents: TangentsDep
+    curriculum_id: uuid.UUID,
+    body: QuestionRequest,
+    tangents: TangentsDep,
+    personal_info: PersonalInfoDep,
 ) -> QuestionOut:
+    personal_info.check(
+        body.question,
+        field="question",
+        where="question",
+        decision=body.decision(),
+        curriculum_id=curriculum_id,
+    )
     return QuestionOut.of(tangents.ask(curriculum_id, body.question))
 
 
@@ -273,9 +302,20 @@ def advisor_history(
 
 @router.post("/curricula/{curriculum_id}/advisor", dependencies=[ModelCall])
 def ask_advisor(
-    curriculum_id: uuid.UUID, body: QuestionRequest, advisor: AdvisorDep, curricula: CurriculaDep
+    curriculum_id: uuid.UUID,
+    body: QuestionRequest,
+    advisor: AdvisorDep,
+    curricula: CurriculaDep,
+    personal_info: PersonalInfoDep,
 ) -> list[AdvisorMessageOut]:
     """A question about the course as a whole; returns the question and the answer."""
+    personal_info.check(
+        body.question,
+        field="question",
+        where="advisor",
+        decision=body.decision(),
+        curriculum_id=curriculum_id,
+    )
     return _advisor_out(advisor.ask(curriculum_id, body.question), curricula, curriculum_id)
 
 
@@ -308,8 +348,18 @@ def start_assessment(curriculum_id: uuid.UUID, assessments: AssessmentsDep) -> A
 
 @router.post("/assessments/{assessment_id}/reply", dependencies=[ModelCall])
 def reply_assessment(
-    assessment_id: uuid.UUID, body: AssessmentReplyRequest, assessments: AssessmentsDep
+    assessment_id: uuid.UUID,
+    body: AssessmentReplyRequest,
+    assessments: AssessmentsDep,
+    personal_info: PersonalInfoDep,
 ) -> AssessmentOut:
+    personal_info.check(
+        body.message,
+        field="message",
+        where="assessment",
+        decision=body.decision(),
+        assessment_id=assessment_id,
+    )
     return AssessmentOut.of(assessments.reply(assessment_id, body.message))
 
 

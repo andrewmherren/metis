@@ -91,6 +91,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.NOT_CONFIDENT_YET: "Keep going until the tutor is confident, or move on anyway.",
     ErrorCode.CHANGED_MEANWHILE: "This changed in the meantime. Reload to see the latest.",
     ErrorCode.ASSESSMENT_FINISHED: "This assessment is already finished.",
+    ErrorCode.PERSONAL_INFO_FOUND: "This seems to include personal information. Not sent yet.",
     ErrorCode.EMPTY_TEXT: "{field} can't be empty.",
     ErrorCode.TEXT_TOO_LONG: "{field} can be at most {max_length} characters.",
     ErrorCode.UNKNOWN_OPTION: "That isn't one of the choices for {field}.",
@@ -196,6 +197,24 @@ _SECURITY_EVENTS = {
     "account_unlocked": "Account unlocked by an admin",
 }
 
+# The personal-info check (D62): what was found, in the words the question used.
+_PERSONAL_KINDS = {
+    "email": "an email address",
+    "phone": "a phone number",
+    "card": "a card number",
+    "government_id": "an ID number",
+    "bank_account": "a bank account number",
+    "ip_address": "an IP address",
+    "login": "a password or key",
+    "name": "a name",
+    "address": "an address",
+}
+_PERSONAL_CHOICES = {
+    "send": "sent it anyway",
+    "removed": "took it out and sent the rest",
+    "cancel": "didn't send it",
+}
+
 
 _AUDIT_LEVELS = {"off": "Off", "standard": "Anonymous", "full": "Full"}  # as the menu names them
 
@@ -212,4 +231,9 @@ def security_event(kind: str, details: dict[str, Any]) -> str:
         change = details["audit_level"]
         before, after = (_AUDIT_LEVELS.get(change.get(k), "?") for k in ("from", "to"))
         return f"Activity log changed from {before} to {after}"
+    if kind == "personal_info_checked":
+        kinds = [_PERSONAL_KINDS.get(k, "personal information") for k in details.get("kinds", [])]
+        found = " and ".join(kinds) or "personal information"
+        choice = _PERSONAL_CHOICES.get(details.get("choice", ""), "chose")
+        return f"Warned about {found} in a message; you {choice}"
     return _SECURITY_EVENTS.get(kind, kind.replace("_", " ").capitalize())

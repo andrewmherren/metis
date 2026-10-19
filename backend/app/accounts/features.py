@@ -2,7 +2,8 @@
 for nobody.
 
 Every flag is defined here, with a label for the dashboard. A flag the admin hasn't set yet
-is on for the Admin group only, so a new feature can be tried before anyone else sees it.
+is on for the Admin group only, so a new feature can be tried before anyone else sees it;
+one that costs money (the deep personal-info check, D62) starts off for everyone.
 Flags decide what learners see and may do; admin tools are never behind one (they need the
 Admin group and two-step sign-in, D48).
 
@@ -36,12 +37,24 @@ MODES: tuple[Mode, ...] = ("off", "everyone", "groups")
 class Feature(StrEnum):
     DEV_SETTINGS = "dev_settings"
     INVITES = "invites"
+    PERSONAL_INFO_DEEP_CHECK = "personal_info_deep_check"
+
+
+@dataclass(frozen=True, slots=True)
+class FlagState:
+    mode: Mode
+    groups: frozenset[uuid.UUID]
+
+
+ADMINS_ONLY = FlagState("groups", frozenset({ADMIN_GROUP}))
+OFF = FlagState("off", frozenset())
 
 
 @dataclass(frozen=True, slots=True)
 class FeatureInfo:
     label: str
     description: str
+    default: FlagState = ADMINS_ONLY  # until an admin sets it
 
 
 FEATURES: dict[Feature, FeatureInfo] = {
@@ -55,16 +68,14 @@ FEATURES: dict[Feature, FeatureInfo] = {
         "Invite people by email from the Account page, and invite them when sharing a course "
         "with someone who has no account.",
     ),
+    Feature.PERSONAL_INFO_DEEP_CHECK: FeatureInfo(
+        "Deep personal-info check",
+        "Before a message goes to the AI, Amazon Comprehend also looks for names, addresses "
+        "and ID numbers the basic check misses (D62). Paid per message; needs "
+        "PERSONAL_INFO_DEEP_CHECK=comprehend on the server.",
+        default=OFF,
+    ),
 }
-
-
-@dataclass(frozen=True, slots=True)
-class FlagState:
-    mode: Mode
-    groups: frozenset[uuid.UUID]
-
-
-DEFAULT = FlagState("groups", frozenset({ADMIN_GROUP}))  # until an admin sets it
 
 
 def states(session: Session) -> dict[Feature, FlagState]:
@@ -78,7 +89,7 @@ def states(session: Session) -> dict[Feature, FlagState]:
         feature: (
             FlagState(rows[feature.value].mode, frozenset(groups.get(feature.value, ())))  # type: ignore[arg-type]
             if feature.value in rows
-            else DEFAULT
+            else FEATURES[feature].default
         )
         for feature in Feature
     }

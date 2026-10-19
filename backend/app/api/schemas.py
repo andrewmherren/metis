@@ -32,6 +32,8 @@ from app.learning import (
     UpNext,
 )
 from app.learning.sharing import ShareView
+from app.privacy.guard import Decision
+from app.privacy.scanners import Kind
 
 # --- requests ---
 # Hard caps on every free-text field (review S8). The use cases check the real limits with a
@@ -40,7 +42,27 @@ TEXT_CAP = 8000
 KEY_CAP = 100
 
 
-class CreateCurriculumRequest(BaseModel):
+class PersonalInfoDecisionIn(BaseModel):
+    """The learner's answer after being asked about personal information (D62)."""
+
+    choice: Literal["send", "removed"]  # sent as written, or with it taken out
+    kinds: list[Kind] = Field(max_length=len(Kind))
+
+    def decision(self) -> Decision:
+        return Decision(self.choice, self.kinds)
+
+
+class Checked(BaseModel):
+    """A request carrying the learner's own words: checked for personal information first.
+    Absent until the learner has been asked (D62)."""
+
+    personal_info: PersonalInfoDecisionIn | None = None
+
+    def decision(self) -> Decision | None:
+        return self.personal_info.decision() if self.personal_info else None
+
+
+class CreateCurriculumRequest(Checked):
     topic: str = Field(max_length=2000)
 
 
@@ -58,18 +80,18 @@ class ConceptKeyRequest(BaseModel):
     concept_key: str = Field(max_length=KEY_CAP)
 
 
-class ReplyRequest(BaseModel):
+class ReplyRequest(Checked):
     message: str = Field(max_length=TEXT_CAP)
     mode: ChatMode = "answer"  # answer the check, or ask the tutor
     # Question shown → first keystroke, counting only time the page was visible (D26)
     latency_ms: int | None = Field(default=None, ge=0, le=3_600_000)
 
 
-class AssessmentReplyRequest(BaseModel):
+class AssessmentReplyRequest(Checked):
     message: str = Field(max_length=TEXT_CAP)
 
 
-class QuestionRequest(BaseModel):
+class QuestionRequest(Checked):
     question: str = Field(max_length=TEXT_CAP)
 
 
