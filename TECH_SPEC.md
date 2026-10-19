@@ -803,6 +803,25 @@ The change:
 - **The learner sees** "Question 2 of 3" beside the meter, which fills by points covered.
 - Quick checks (review, verify, probe, refresher) are still a single question.
 
+### D66. Deploys handled gracefully, and drafts kept: **Decided** (2026-10-19)
+A deploy stops the old API before starting the new one (one server, D41), which learners saw as "Something went wrong (error 502)". Answers being graded were cut off after 20 seconds, and a map being drawn was marked failed. Layer 1 of three; the others are for later:
+- **The proxy says "updating":** Caddy answers any error of its own (the API unreachable) with `503 {"code": "updating"}` and `Retry-After`. The API's own responses pass through untouched, including its 502s for AI failures.
+- **The browser waits it out** (`request()` in `src/api.ts`):
+  - On "updating", or a gateway's error page (CloudFront's, if the proxy restarts too), a banner shows, the app checks `/api/health` every 3 seconds, and it sends the request again when the API is back.
+  - Resending is safe when the request was refused before it reached the API (502, 503), and for any read. One that may have run (a timeout, a dropped connection, for a write) isn't sent twice: the learner is told to check, and their text stays.
+  - It gives up after 10 minutes, or 3 updates in a row.
+- **Requests in progress finish:** uvicorn drains for up to 110 seconds and ECS waits 120 (its most) before stopping the API, since a model call can take two minutes. A deploy can take that much longer.
+- **Interrupted maps are drawn again:** at startup, `resume_interrupted_generation` claims maps still "generating" with a heartbeat from before this process started (one API process, D41), clears their partial ideas, and draws them again. This replaces failing them.
+- **Drafts:** what a learner has typed but not sent, in a lesson, the Ask box, the course advisor or the placement conversation, is kept in the browser (`lib/drafts.ts`, `hooks/useDraft.ts`). With privacy in mind:
+  - It never leaves the device.
+  - It's keyed by the lesson or course, which only its owner can open.
+  - It's forgotten when sent, after 3 days, and entirely at sign-out, so a shared computer keeps nothing for the next person.
+  - It's capped at the API's length limit.
+  - Like Claude's own drafts, it's local storage, not the server: a draft shouldn't be data the app holds about someone.
+- **Later:**
+  - *Layer 2:* an announced maintenance mode. The deploy, or an admin, sets a flag; learners see "Update in about 2 minutes"; new model calls are refused politely while the old ones drain.
+  - *Layer 3:* zero downtime, old and new APIs side by side. That needs dynamic ports, more memory and migrations that work with both versions; not worth it for one server yet.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

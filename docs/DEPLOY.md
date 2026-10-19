@@ -164,7 +164,10 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 - **Deploy a change:** push to `main`, run **Plan** to see what would change, then run **Deploy**.
   - Deploy's choices: `deploy` does it all (the arm64 images build under emulation, except Caddy, which cross-compiles); `infra` applies only Terraform, keeping the images already deployed (a few minutes: use it when only `terraform/` changed); `site` uploads only the web app.
   - A rerun for the same commit reuses its images.
-  - Each service stops its old task before starting the new one, so the API is down for a few seconds per deploy.
+  - Each service stops its old task before starting the new one, so the API is down for a minute or two per deploy (TECH_SPEC D66):
+    - The old API first finishes the requests it's working on, for up to two minutes (an answer being graded, say), and takes no new ones.
+    - Meanwhile the proxy answers "updating". Learners see a banner, their request waits, and it's sent again when the API is back. What they've typed stays in their browser.
+    - A map that was being drawn is drawn again from the start when the new API starts.
   - Migrations run when the API starts (`app/migrate.py`, under a lock).
   - A build that won't start rolls back to the last one that did.
 - **From your machine instead:** `deploy/deploy.sh plan|deploy|site`, with the same inputs in `terraform/app/terraform.tfvars` (see the example). It asks before applying. Both use the same state, and Terraform's lock keeps them from running at once.
@@ -201,7 +204,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 
 This is sized for the alpha: you and a few friends.
 
-- **One server, one availability zone.** If it fails, the app is down until it's replaced, which takes minutes, and the data disk survives. A deploy causes a few seconds of downtime.
+- **One server, one availability zone.** If it fails, the app is down until it's replaced, which takes minutes, and the data disk survives. A deploy takes the API away for a minute or two, which learners see as a banner, not an error (D66).
 - **CloudFront waits 60 s for the API.** The slowest request so far took 13 s, since lessons are prepared in the background. AWS can raise the limit to 180 s on request.
 - **No WAF** (from about $8/month). The app's limits cover the alpha: writes and bad tokens per address (an IPv6 /64 counts as one), new anonymous learners per address per day, per-learner spend, and a separate budget for all anonymous learners. Add a WAF rate rule on CloudFront and Cognito before opening sign-ups to everyone.
 - **Backups are in the same account.** Before there's learner data worth protecting, copy snapshots to another region or account, or use AWS Backup with a vault lock (review S27).

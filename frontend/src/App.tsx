@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router";
 import AccountMenu from "./components/AccountMenu";
 import FeedbackButton from "./components/FeedbackButton";
 import PersonalInfoDialog from "./components/PersonalInfoDialog";
+import UpdatingBanner from "./components/UpdatingBanner";
 import ThemeSwitch from "./components/ThemeSwitch";
 import CurriculumPage from "./pages/CurriculumPage";
 import AccountPage from "./pages/AccountPage";
@@ -21,6 +22,7 @@ export default function App() {
         </Link>
         <AccountMenu />
       </header>
+      <UpdatingBanner />
       <main className="app-main">
         <Routes>
           <Route path="/" element={<HomePage />} />

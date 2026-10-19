@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { api, type AdvisorMessage, type Concept } from "../../api";
+import { useDraft } from "../../hooks/useDraft";
 import { CitedText } from "../Citations";
 import "../../styles/chat.css";
 
@@ -19,7 +20,7 @@ export default function AdvisorPanel({
   onSelect: (concept: Concept) => void;
 }) {
   const [messages, setMessages] = useState<AdvisorMessage[] | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useDraft(`advisor:${curriculumId}`); // kept until sent (D66)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);

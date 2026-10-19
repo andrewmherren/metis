@@ -16,9 +16,9 @@ from app.learning import (
     Lessons,
     Path,
 )
-from app.learning.background import STALE_AFTER, fail_stale_generation
+from app.learning.background import STALE_AFTER, resume_interrupted_generation
 from app.llm.profiles import PROFILES, TaskModels, TierModels
-from app.models import CurriculumRow, LessonRow
+from app.models import ConceptRow, CurriculumRow, LessonRow
 from app.tutor import Tutor
 
 GOOD = "a long and thoughtful answer that clearly explains the idea in my own words here"
@@ -82,19 +82,39 @@ def test_a_reply_that_raced_another_is_refused_not_lost(session, tutor, make, cu
     assert [m["text"] for m in messages][-1] == "x"  # the other reply's message survived
 
 
-def test_a_map_whose_generation_died_shows_as_failed_and_is_marked_at_startup(session, make, clock):
+def test_a_map_whose_generation_died_shows_as_failed_until_startup_draws_it_again(
+    session, make, clock
+):
     view = make(Curricula).start("gardening")  # generation never runs: the process "died"
+    row = session.get(CurriculumRow, view.id)
+    row.concepts.append(
+        ConceptRow(
+            key="half",
+            title="Half",
+            area="A",
+            position=0,
+            summary="",
+            why_it_matters="",
+            prerequisites=[],
+        )
+    )
+    session.commit()
     assert make(Curricula).get(view.id).status is CurriculumStatus.GENERATING
 
     clock.advance(seconds=STALE_AFTER.total_seconds() + 1)
     stale = make(Curricula).get(view.id)
     assert stale.status is CurriculumStatus.FAILED
     assert "interrupted" in (stale.error or "")
-    row = session.get(CurriculumRow, view.id)
     assert row.status is CurriculumStatus.GENERATING  # looking never writes (review B3)
 
-    assert fail_stale_generation(session, clock.now) == 1
-    assert session.get(CurriculumRow, view.id).status is CurriculumStatus.FAILED
+    # The next process to start claims it to be drawn again, from the start (D66).
+    started = clock.now
+    assert resume_interrupted_generation(session, started) == [view.id]
+    session.refresh(row)
+    assert row.status is CurriculumStatus.GENERATING and row.concepts == []
+    assert make(Curricula).get(view.id).status is CurriculumStatus.GENERATING
+    # Claimed once: the same start never claims it twice (a later process would).
+    assert resume_interrupted_generation(session, started) == []
 
 
 def test_an_unexpected_generation_error_still_ends_in_failed(session, tutor, clock, make):

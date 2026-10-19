@@ -349,3 +349,19 @@ input[type="radio"] {
   accent-color: var(--accent);
 }
 
+
+/* While requests wait for the app to come back from a deploy (TECH_SPEC D66). */
+.updating-banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--warn-soft);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+  text-align: center;
+}

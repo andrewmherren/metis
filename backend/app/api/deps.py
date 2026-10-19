@@ -265,13 +265,8 @@ def _use_case[T: UseCase](cls: type[T], principal_dep=get_member):
     return build
 
 
-def get_jobs(
-    background: BackgroundTasks,
-    factory: Annotated[SessionFactory, Depends(get_session_factory)],
-    tutors: Annotated[Tutors, Depends(get_tutors)],
-    clock: Annotated[Clock, Depends(get_clock)],
-) -> JobQueue:
-    """Background work (review A4): in this server after the response, for now."""
+def job_runner(factory: SessionFactory, tutors: Tutors, clock: Clock) -> JobRunner:
+    """Runs a job as the map's owner: their models and their budget."""
 
     def tutor_for_owner(owner: uuid.UUID | None) -> Tutor:
         with factory() as session:
@@ -279,7 +274,25 @@ def get_jobs(
             session.commit()
         return _tutor_for(principal, tutors)
 
-    return AfterResponse(background.add_task, JobRunner(factory, tutor_for_owner, clock))
+    return JobRunner(factory, tutor_for_owner, clock)
+
+
+def get_jobs(
+    background: BackgroundTasks,
+    factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    tutors: Annotated[Tutors, Depends(get_tutors)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> JobQueue:
+    """Background work (review A4): in this server after the response, for now."""
+    return AfterResponse(background.add_task, job_runner(factory, tutors, clock))
+
+
+def startup_job_runner() -> JobRunner:
+    """The same runner outside any request, for work picked up at startup (D66)."""
+    runtime, factory = get_runtime(), get_session_factory()
+    settings = get_current_settings(runtime, factory)
+    policies = get_policies(settings, runtime)
+    return job_runner(factory, get_tutors(settings, runtime, policies), get_clock())
 
 
 ModelCall = Depends(one_model_request_at_a_time)

@@ -6,9 +6,11 @@ import { BrowserRouter } from "react-router";
 
 import { AccountProvider } from "./account";
 import App from "./App";
+import { clearDrafts } from "./lib/drafts";
 import { initTheme } from "./theme";
 
 initTheme();
+clearDrafts({ expiredOnly: true }); // drafts past their few days, even for boxes not opened
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

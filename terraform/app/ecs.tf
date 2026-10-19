@@ -166,7 +166,9 @@ resource "aws_ecs_task_definition" "api" {
         INTERNAL_SECRET = "internal_secret"
       } : { name = env, valueFrom = aws_ssm_parameter.secret[param].arn }
     ]
-    stopTimeout      = 30
+    # A deploy lets requests in progress finish: a model call can take up to two minutes.
+    # The most ECS allows; uvicorn's own limit is 110s (backend/Dockerfile.prod, D66).
+    stopTimeout      = 120
     healthCheck      = { command = ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"], interval = 30, timeout = 5, retries = 3, startPeriod = 90 }
     logConfiguration = local.log_options["api"]
   }])

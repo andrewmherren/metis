@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import threading
 import time
 import traceback
 import uuid
@@ -20,7 +21,7 @@ from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
 from app.admin import NotAdmin
 from app.api import account, admin, client, internal, wording
-from app.api.deps import get_runtime, get_write_limit
+from app.api.deps import get_runtime, get_write_limit, startup_job_runner
 from app.api.limits import Busy, FailureLimit, client_address
 from app.api.routes import router
 from app.audit.context import AuditContext, bind, use
@@ -28,7 +29,14 @@ from app.audit.retention import purge_expired, purge_idle_anonymous, purge_secur
 from app.config import ConfigError, get_settings
 from app.db import database_is_reachable, session_factory
 from app.errors import AppError, ErrorCode
-from app.learning import Conflict, InvalidInput, LimitReached, NotFound, fail_stale_generation
+from app.learning import (
+    Conflict,
+    InvalidInput,
+    LimitReached,
+    NotFound,
+    resume_interrupted_generation,
+)
+from app.learning.jobs import Job, JobKind
 from app.llm import LLMError, LLMRefusalError
 from app.privacy.guard import PersonalInfoFound
 
@@ -62,12 +70,21 @@ def _purge() -> None:
         )
 
 
-def _fail_interrupted_generation() -> None:
-    """Maps left "generating" by a previous run (a crash or a reload) are failed, not stuck
-    (TECH_SPEC D31)."""
-    with suppress(Exception), session_factory()() as session:
-        if failed := fail_stale_generation(session, datetime.now(UTC)):
-            logger.info("Marked %d interrupted map generation(s) as failed", failed)
+def _resume_interrupted_generation(started: datetime) -> None:
+    """Maps a previous run left half drawn (a deploy, a crash, a reload) are drawn again from
+    the start, in the background (TECH_SPEC D31, D66)."""
+    try:
+        with session_factory()() as session:
+            ids = resume_interrupted_generation(session, started)
+        if not ids:
+            return
+        logger.info("Drawing %d interrupted map(s) again", len(ids))
+        runner = startup_job_runner()
+        for curriculum_id in ids:  # side by side, as when they were first asked for
+            job = Job(JobKind.GENERATE_MAP, curriculum_id, None)
+            threading.Thread(target=runner.run, args=(job,), daemon=True).start()
+    except Exception:
+        logger.exception("Resuming interrupted map generation failed")
 
 
 async def _purge_periodically() -> None:
@@ -82,10 +99,13 @@ async def lifespan(_: FastAPI):
     get_settings()  # fail fast on bad configuration
     # How much is recorded is each learner's setting (D27); outside a learner's request, off.
     audit.configure(audit.DatabaseSink(session_factory()), audit.AuditLevel.OFF)
-    await run_in_threadpool(_fail_interrupted_generation)
+    resumer = asyncio.create_task(
+        run_in_threadpool(_resume_interrupted_generation, datetime.now(UTC))
+    )
     purger = asyncio.create_task(_purge_periodically())
     yield
     purger.cancel()
+    resumer.cancel()
 
 
 _settings = get_settings()

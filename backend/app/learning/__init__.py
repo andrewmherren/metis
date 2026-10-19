@@ -10,7 +10,7 @@ from app.learning.background import (
     CurriculumGenerator,
     CurriculumScorer,
     Reassessor,
-    fail_stale_generation,
+    resume_interrupted_generation,
 )
 from app.learning.base import Clock, SessionFactory
 from app.learning.curricula import Curricula
@@ -71,5 +71,5 @@ __all__ = [
     "UpNext",
     "WhyCode",
     "build_policies",
-    "fail_stale_generation",
+    "resume_interrupted_generation",
 ]

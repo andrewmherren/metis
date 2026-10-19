@@ -2,6 +2,7 @@ import { type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState }
 
 import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
 import { arrange } from "../lib/conversation";
+import { useDraft } from "../hooks/useDraft";
 import { CitedText } from "./Citations";
 import "../styles/chat.css";
 import Thinking from "./Thinking";
@@ -36,7 +37,7 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
   const mode: ChatMode = askOnly || choosing ? "ask" : chosenMode;
   const [sending, setSending] = useState<Message | null>(null); // shown until the reply lands
   const messages = sending ? [...lesson.messages, sending] : lesson.messages;
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useDraft(`lesson:${lesson.id}`); // kept until sent (D66)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);

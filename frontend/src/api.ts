@@ -114,18 +114,106 @@ export function setPersonalInfoAsker(
 /** The learner cancelled sending: callers keep the draft and show this. */
 export const NOT_SENT = "not_sent";
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// --- the app updating (TECH_SPEC D66) ---
+// During a deploy the API restarts for a minute or two. The proxy answers meanwhile with
+// {"code": "updating"}; CloudFront, if the proxy restarts too, with a page of its own. Either
+// way the request waits for the API to come back and is sent again, while a banner says
+// what's happening. One that may already have run (a timeout, a dropped connection, for
+// anything but a read) isn't sent twice: the learner is told to check.
+
+const HEALTH_EVERY_MS = 3000;
+const GIVE_UP_AFTER_MS = 10 * 60 * 1000;
+const MAX_WAITS = 3; // updates in a row one request waits through
+
+type UpdatingListener = (updating: boolean) => void;
+const updatingListeners = new Set<UpdatingListener>();
+let waiting = 0; // requests waiting for the API right now
+
+/** Called with true while requests wait for the app to come back; false when they may go. */
+export function onUpdating(listener: UpdatingListener): () => void {
+  updatingListeners.add(listener);
+  return () => updatingListeners.delete(listener);
+}
+
+function setWaiting(change: 1 | -1) {
+  const before = waiting > 0;
+  waiting += change;
+  if (before !== waiting > 0) updatingListeners.forEach((listener) => listener(waiting > 0));
+}
+
+/** Waits until the API answers its health check; false if it never does. */
+async function backAgain(): Promise<boolean> {
+  setWaiting(1);
+  try {
+    const deadline = Date.now() + GIVE_UP_AFTER_MS;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, HEALTH_EVERY_MS));
+      const up = await fetch("/api/health", { cache: "no-store" })
+        .then((r) => r.ok)
+        .catch(() => false);
+      if (up) return true;
+    }
+    return false;
+  } finally {
+    setWaiting(-1);
+  }
+}
+
+/** The app updating, as the proxy says it, or a gateway's own error page. */
+function isUpdating(status: number, data: unknown): boolean {
+  if (isRecord(data) && data.code === "updating") return true;
+  return [502, 503, 504].includes(status) && !isRecord(data); // not our API's JSON
+}
+
+export const MAYBE_SENT = "maybe_sent";
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  waits = 0,
+): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const token = accessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const read = method === "GET";
+
+  // Wait for the app, then send again if that's safe (see above).
+  async function afterTheUpdate(safeToResend: boolean): Promise<T> {
+    if (waits >= MAX_WAITS || !(await backAgain())) {
+      throw new ApiError(
+        "The app is taking longer than usual to update. Please try again in a few minutes.",
+        503,
+        "updating",
+      );
+    }
+    if (safeToResend) return request<T>(method, path, body, waits + 1);
+    throw new ApiError(
+      "The app updated while this was being sent. Check whether it went through; your " +
+        "text is still here if not.",
+      503,
+      MAYBE_SENT,
+    );
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    // Offline, or the connection dropped: a write may have arrived.
+    return afterTheUpdate(read);
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
+    if (isUpdating(response.status, data)) {
+      // Refused before reaching the API (502, 503) is safe to resend; a timeout may have run.
+      return afterTheUpdate(read || response.status !== 504);
+    }
     const detail = typeof data?.detail === "string" ? data.detail : null;
     const code = typeof data?.code === "string" ? data.code : null;
     if (code === "personal_info_found" && data.found && isRecord(body)) {

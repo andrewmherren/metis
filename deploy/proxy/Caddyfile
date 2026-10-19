@@ -31,6 +31,15 @@ https://{$ORIGIN_DOMAIN}:8443 {
 			}
 		}
 	}
+
+	# The API itself unreachable: it's restarting for a deploy. Say so in the API's own
+	# shape, so the app shows "updating" and retries rather than an error (TECH_SPEC D66).
+	# Only errors Caddy raises come here; the API's own responses pass through untouched.
+	handle_errors 502 503 504 {
+		header Content-Type application/json
+		header Retry-After 10
+		respond `{"detail": "The app is updating. It'll be back in a minute.", "code": "updating"}` 503
+	}
 	handle {
 		respond "Not here." 403
 	}

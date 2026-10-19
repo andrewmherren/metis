@@ -1,11 +1,12 @@
 import { type FormEvent, useState } from "react";
 
 import { api, type QuestionResult } from "../api";
+import { useDraft } from "../hooks/useDraft";
 import "../styles/ask.css";
 
 /** Tangents get a one-line answer now and a full one when their concept comes up. */
 export default function AskQuestion({ curriculumId }: { curriculumId: string }) {
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useDraft(`ask:${curriculumId}`); // kept until sent (D66)
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<QuestionResult | null>(null);
   const [error, setError] = useState<string | null>(null);

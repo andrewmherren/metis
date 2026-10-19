@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { ApiError, api, type Assessment, NOT_SENT } from "../api";
+import { api, type Assessment } from "../api";
+import { useDraft } from "../hooks/useDraft";
 import Thinking from "./Thinking";
 
 interface Props {
@@ -15,7 +16,8 @@ interface Props {
  */
 export default function AssessmentPanel({ curriculumId, onDone, onCancel }: Props) {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
-  const [draft, setDraft] = useState("");
+  // Kept until sent (D66); nothing until the assessment it belongs to has loaded.
+  const [draft, setDraft] = useDraft(assessment ? `assessment:${assessment.id}` : null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -66,10 +68,9 @@ export default function AssessmentPanel({ curriculumId, onDone, onCancel }: Prop
     });
     act(() =>
       api.replyAssessment(assessment.id, text).catch((err: unknown) => {
-        if (err instanceof ApiError && err.code === NOT_SENT) {
-          setDraft(text); // they chose not to send it (D62): back to their draft
-          setAssessment(before);
-        }
+        // Not sent (D62), or it may not have arrived (D66): back to their draft.
+        setDraft(text);
+        setAssessment(before);
         throw err;
       }),
     );

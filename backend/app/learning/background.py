@@ -5,8 +5,9 @@ All run outside the request (FastAPI background tasks until Stage 2's job queue,
 their own database sessions. None may leave a map stuck:
 - Generation always ends in "draft" or "failed", even on an unexpected error, and touches a
   heartbeat as concepts stream in. A map whose heartbeat goes quiet (the process died or
-  reloaded mid-generation) is marked failed by `fail_stale_generation`, on startup and
-  whenever someone looks at it.
+  reloaded mid-generation) shows as failed to anyone looking, and the next startup draws it
+  again from the start (`resume_interrupted_generation`, D66): a deploy shouldn't cost a
+  learner their new map.
 - Scoring claims the map in the database first, so it runs at most once at a time across
   any number of processes.
 - Reassessment is a refinement: if it fails, nothing changes and learning carries on.
@@ -17,7 +18,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import cast
 
-from sqlalchemy import CursorResult, or_, update
+from sqlalchemy import CursorResult, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -30,7 +31,7 @@ from app.learning.mapping import concept_row, concept_rows, graph_from_rows
 from app.learning.presenters import needs_scoring
 from app.learning.repository import ANY_OWNER, Repository
 from app.llm import LLMError, LLMRefusalError
-from app.models import CurriculumRow, LessonRow
+from app.models import ConceptRow, CurriculumRow, LessonRow
 from app.tutor import SessionEvidence, Tutor
 
 logger = logging.getLogger(__name__)
@@ -148,24 +149,32 @@ def generation_stalled(curriculum: CurriculumRow, now: datetime) -> bool:
     )
 
 
-def fail_stale_generation(session: Session, now: datetime) -> int:
-    """Mark maps whose generation went quiet as failed; returns how many."""
-    result = cast(
-        CursorResult,
+def resume_interrupted_generation(session: Session, started: datetime) -> list[uuid.UUID]:
+    """Maps left "generating" by a process that's gone, claimed to be drawn again from the
+    start: their partial concepts removed, their heartbeat set to now. Returns their ids.
+
+    There's one API process (TECH_SPEC D41), so a heartbeat from before this one `started`
+    belongs to a process that died, reloaded or was replaced in a deploy."""
+    stalled = or_(
+        CurriculumRow.generation_heartbeat_at.is_(None),
+        CurriculumRow.generation_heartbeat_at < started,
+    )
+    ids = list(
+        session.scalars(
+            select(CurriculumRow.id)
+            .where(CurriculumRow.status == CurriculumStatus.GENERATING, stalled)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    if ids:
+        session.execute(delete(ConceptRow).where(ConceptRow.curriculum_id.in_(ids)))
         session.execute(
             update(CurriculumRow)
-            .where(
-                CurriculumRow.status == CurriculumStatus.GENERATING,
-                or_(
-                    CurriculumRow.generation_heartbeat_at.is_(None),
-                    CurriculumRow.generation_heartbeat_at < now - STALE_AFTER,
-                ),
-            )
-            .values(status=CurriculumStatus.FAILED, error=INTERRUPTED.value)
-        ),
-    )
+            .where(CurriculumRow.id.in_(ids))
+            .values(generation_heartbeat_at=started, title=None)
+        )
     session.commit()
-    return result.rowcount
+    return ids
 
 
 class CurriculumScorer:

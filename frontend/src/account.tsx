@@ -24,6 +24,7 @@ import {
   type Me,
   setAccessTokenSource,
 } from "./api";
+import { clearDrafts } from "./lib/drafts";
 import { type PasswordChange, passwordChange } from "./lib/password";
 import { setThemeChoice, themeChoice } from "./theme";
 
@@ -138,6 +139,7 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
       }
       signOut={() => {
         setAccessTokenSource(() => undefined);
+        clearDrafts(); // a shared computer keeps nothing typed for the next person (D66)
         if (config.logout_url) {
           // Cognito names no end_session_endpoint for discovery to find (TECH_SPEC D41).
           const back = encodeURIComponent(window.location.origin);
