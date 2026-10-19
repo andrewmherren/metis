@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import type { Lesson } from "../api";
 import { safeHref } from "../lib/links";
+import { emphasis, paragraphs } from "../lib/richText";
 import "../styles/citations.css";
 
 type Source = Lesson["sources"][number];
@@ -14,7 +15,44 @@ const MARKER = /\[(\d+)\]/g;
  * is shown as plain text.
  */
 export function CitedText({ text, sources }: { text: string; sources: Source[] }) {
-  if (sources.length === 0) return <>{text}</>;
+  // Also *italics* and **bold**, the only formatting the model's text carries (lib/richText).
+  return (
+    <>
+      {emphasis(text).map((span, i) => {
+        const inner = cited(span.text, sources, i);
+        if (span.style === "strong") return <strong key={i}>{inner}</strong>;
+        if (span.style === "em") return <em key={i}>{inner}</em>;
+        return <Fragment key={i}>{inner}</Fragment>;
+      })}
+    </>
+  );
+}
+
+/** Model text in paragraphs (split on blank lines); a single line break stays one. */
+export function RichText({
+  text,
+  sources,
+  lead,
+}: {
+  text: string;
+  sources: Source[];
+  lead?: React.ReactNode; // before the first paragraph's text, e.g. "Example:"
+}) {
+  const parts = paragraphs(text);
+  return (
+    <>
+      {(parts.length ? parts : [""]).map((part, i) => (
+        <p key={i} className="rich-text">
+          {i === 0 && lead}
+          <CitedText text={part} sources={sources} />
+        </p>
+      ))}
+    </>
+  );
+}
+
+function cited(text: string, sources: Source[], key: number): React.ReactNode[] {
+  if (sources.length === 0) return [text];
   const byNumber = new Map(sources.map((s) => [s.number, s]));
   const parts: React.ReactNode[] = [];
   let last = 0;
@@ -24,7 +62,7 @@ export function CitedText({ text, sources }: { text: string; sources: Source[] }
     if (!source || !href) continue;
     parts.push(text.slice(last, match.index));
     parts.push(
-      <sup key={match.index} className="cite">
+      <sup key={`${key}-${match.index}`} className="cite">
         <a href={href} target="_blank" rel="noopener noreferrer" title={source.title}>
           {source.number}
         </a>
@@ -33,7 +71,7 @@ export function CitedText({ text, sources }: { text: string; sources: Source[] }
     last = match.index + match[0].length;
   }
   parts.push(text.slice(last));
-  return <>{parts}</>;
+  return parts;
 }
 
 /** The lesson's sources, numbered as they're cited; grows as replies cite new ones. */

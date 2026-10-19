@@ -1,5 +1,5 @@
 import type { Lesson } from "../../api";
-import { CitedText } from "../Citations";
+import { RichText } from "../Citations";
 
 /** The lesson's own text: what it bridges, the explanation, the example, new terms. */
 export default function LessonIntro({
@@ -29,13 +29,16 @@ export default function LessonIntro({
       )}
       {lesson.explanation && (
         <>
-          <p className="explanation">
-            <CitedText text={lesson.explanation} sources={lesson.sources} />
-          </p>
-          <p className="example">
-            <strong>Example: </strong>
-            <CitedText text={lesson.example ?? ""} sources={lesson.sources} />
-          </p>
+          <div className="explanation">
+            <RichText text={lesson.explanation} sources={lesson.sources} />
+          </div>
+          <div className="example">
+            <RichText
+              text={lesson.example ?? ""}
+              sources={lesson.sources}
+              lead={<strong>Example: </strong>}
+            />
+          </div>
           {lesson.new_terms.length > 0 && (
             <p className="muted small">New terms: {lesson.new_terms.join(", ")}</p>
           )}

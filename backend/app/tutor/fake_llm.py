@@ -219,7 +219,8 @@ def _lesson(prompt: str, parked_questions: list[str]) -> Lesson:
     title = match.group(1) if match else "this concept"
     explanation = (
         f"(Fake lesson) This is where a short, plain-language explanation of {title} goes, "
-        "built only on ideas you've already learned."
+        "built only on ideas you've already learned.\n\n"
+        "A second paragraph, with a *key term* in it, as real lessons have."
     )
     if parked_questions:
         explanation += " Earlier you asked: " + "; ".join(parked_questions)

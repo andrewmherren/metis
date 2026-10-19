@@ -33,9 +33,22 @@ class GeneratedCurriculum(BaseModel):
     )
 
 
+# How the app shows the model's text (frontend RichText): paragraphs split on blank lines,
+# and *italics* or **bold**. Anything else Markdown would mean is shown as typed.
+_FORMAT = (
+    "Plain text: separate paragraphs with a blank line; *italics* or **bold** for a key "
+    "term are fine, but no headings, lists, tables or links"
+)
+
+
 class Lesson(BaseModel):
-    explanation: str = Field(description="Short explanation, about 150 words, plain language")
-    example: str = Field(description="One concrete, everyday example")
+    explanation: str = Field(
+        description="Short explanation, about 150 words, plain language, in two or three "
+        f"short paragraphs. {_FORMAT}"
+    )
+    example: str = Field(
+        description=f"One concrete, everyday example: a short paragraph, or two. {_FORMAT}"
+    )
     check_question: str = Field(
         description="One question the learner must answer in their own words (not yes/no)"
     )
@@ -54,7 +67,8 @@ class CheckTurn(BaseModel):
     done: bool = Field(description="True when the check is finished")
     score: float = Field(description="0.0 to 1.0: understanding shown in the whole conversation")
     reply: str = Field(
-        description="If not done: a follow-up question about what's missing. If done: feedback"
+        description="If not done: a follow-up question about what's missing. If done: "
+        f"feedback. {_FORMAT}"
     )
     misconceptions: list[str] = Field(description="Specific misunderstandings shown, if any")
 
@@ -67,7 +81,9 @@ class QuestionRouting(BaseModel):
 class Discussion(BaseModel):
     """The tutor's reply to a question the learner asked during a lesson."""
 
-    answer: str = Field(description="A helpful, plain-language reply: a few sentences at most")
+    answer: str = Field(
+        description=f"A helpful, plain-language reply: a few sentences at most. {_FORMAT}"
+    )
     about_concept_id: str = Field(
         description="id of the curriculum concept the question is mainly about"
     )
@@ -81,7 +97,8 @@ class Advice(BaseModel):
     """The course advisor's answer to a question about the course as a whole (TECH_SPEC D59)."""
 
     answer: str = Field(
-        description="A helpful answer pitched at the learner's level: a short paragraph or two"
+        description="A helpful answer pitched at the learner's level: a short paragraph or "
+        f"two. {_FORMAT}"
     )
     concept_ids: list[str] = Field(
         description="ids of up to 3 concepts on the map whose lessons go deeper; empty if none"

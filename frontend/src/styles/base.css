@@ -200,8 +200,26 @@ textarea {
 
 .example {
   padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
   background: var(--bg);
   border-radius: 8px;
+}
+
+/* The model's text in paragraphs (RichText): a single line break it wrote stays one. */
+.rich-text {
+  white-space: pre-line;
+}
+
+.explanation .rich-text {
+  margin: 0 0 0.85rem;
+}
+
+.example .rich-text {
+  margin: 0 0 0.6rem;
+}
+
+.example .rich-text:last-child {
+  margin-bottom: 0;
 }
 
 button.icon {
