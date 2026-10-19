@@ -688,7 +688,7 @@ def test_a_retrieval_check_is_woven_in_after_a_few_lessons(client):
 
 def test_lesson_complexity_is_a_map_setting(client):
     cid = start(client)
-    assert curriculum(client, cid)["complexity"] == "easy"
+    assert curriculum(client, cid)["complexity"] == "medium"  # new maps start at medium (D53)
     response = client.put(f"/api/curricula/{cid}/settings", json={"complexity": "hard"})
     assert response.json()["complexity"] == "hard"
     assert (

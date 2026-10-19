@@ -124,3 +124,31 @@ def test_scoring_is_claimed_so_it_runs_once_at_a_time(session, tutor, clock, cur
     row = session.get(CurriculumRow, curriculum_id)
     assert all(c.importance is not None for c in row.concepts)
     assert row.scoring_claimed_at is None
+
+
+def test_a_lessons_questions_and_grading_see_what_it_taught(tutor, make, curriculum_id):
+    """D53: the grader and the next question get the lesson and the learner's own questions,
+    so they stay within what was taught and agree with the tutor's replies."""
+    lesson = make(Path).next(curriculum_id)
+    seen: dict = {}
+    continue_check, write_check_question = tutor.continue_check, tutor.write_check_question
+
+    def grading(*args, **kwargs):
+        seen["grading"] = args[5] if len(args) > 5 else kwargs.get("taught")
+        return continue_check(*args, **kwargs)
+
+    def asking(*args, **kwargs):
+        seen["question"] = args[4] if len(args) > 4 else kwargs.get("taught")
+        return write_check_question(*args, **kwargs)
+
+    tutor.continue_check = grading  # type: ignore[method-assign]
+    tutor.write_check_question = asking  # type: ignore[method-assign]
+    make(Lessons).reply(lesson.id, "Is this the same as a bond?", "ask")
+    make(Lessons).reply(lesson.id, GOOD)
+
+    taught = seen["grading"]
+    assert taught is not None and taught.explanation
+    assert [t.role for t in taught.discussion] == ["learner", "tutor"]
+    assert taught.discussion[0].text == "Is this the same as a bond?"
+    if "question" in seen:  # asked only while the lesson continues
+        assert seen["question"] == taught

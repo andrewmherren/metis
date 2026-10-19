@@ -25,7 +25,10 @@ from app.learning.views import NextResult, ReplyResult
 from app.llm.research import Source
 from app.models import LessonRow, ParkedQuestionRow, StudyEventRow
 from app.tutor import Turn, citations
+from app.tutor.conversation import Taught
 from app.tutor.resources import LessonResources
+
+TAUGHT_DISCUSSION_TURNS = 8  # of the learner's questions and the replies: bounded cost
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,15 @@ class _Read:
     complexity: Complexity  # how lessons on this map are pitched (D28)
     reading: LoadReading  # the gauge before this message, for validation (D26)
     sources: list[Source]  # what the lesson cites so far (D33)
+
+    @property
+    def taught(self) -> Taught | None:
+        """What the lesson has told the learner, so its questions and grading stay within it
+        and agree with it (D53). Quick checks have no lesson."""
+        if not self.explanation:
+            return None
+        asked = [Turn(m.role, m.text, m.mode) for m in self.messages if m.mode == "ask"]
+        return Taught(self.explanation, tuple(asked[-TAUGHT_DISCUSSION_TURNS:]))
 
 
 class Lessons(UseCase):
@@ -83,7 +95,9 @@ class Lessons(UseCase):
             return self._result(read.ctx, self._repo.lesson(lesson_id), round_done=False)
         graph, key, cleared = read.ctx.graph, read.key, read.ctx.learner.cleared()
         self._end_read()
-        question = self._tutor.write_check_question(graph, key, cleared, read.complexity)
+        question = self._tutor.write_check_question(
+            graph, key, cleared, read.complexity, read.taught
+        )
         lesson = self._lock(read)
         self._open_round(lesson, question)
         self._session.commit()
@@ -133,7 +147,9 @@ class Lessons(UseCase):
         learner_before = copy.deepcopy(read.ctx.learner)
         self._end_read()
 
-        turn = self._tutor.continue_check(graph, key, transcript, must_finish, read.complexity)
+        turn = self._tutor.continue_check(
+            graph, key, transcript, must_finish, read.complexity, read.taught
+        )
         if not turn.done:
             lesson = self._lock(read)
             self._append(lesson, Message("learner", answer), Message("tutor", turn.reply))
@@ -162,7 +178,7 @@ class Lessons(UseCase):
         next_question = None
         if policy.asks_again(read.reason, preview.standing(key)):
             next_question = self._tutor.write_check_question(
-                graph, key, preview.cleared(), read.complexity
+                graph, key, preview.cleared(), read.complexity, read.taught
             )
 
         lesson = self._lock(read)

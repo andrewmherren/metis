@@ -8,7 +8,7 @@ from app.domain import Complexity
 from app.engine import Concept
 from app.llm.research import Source
 from app.tutor import citations
-from app.tutor.conversation import SessionEvidence, Turn
+from app.tutor.conversation import SessionEvidence, Taught, Turn
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +53,7 @@ LEVELS: dict[Complexity, Level] = {
         words=350,
         example="one realistic, non-trivial example",
         question="one check question that asks the learner to analyze a case, compare "
-        "alternatives, or reason about a trade-off or edge case",
+        "alternatives, or reason about a trade-off or edge case, using what they were taught",
         expectation="precise, complete reasoning; a vague or partial answer is not enough",
     ),
 }
@@ -214,7 +214,9 @@ Rules:
 - Build only on what the learner already understands.
 - If you must use any other term, define it in plain words right there, and list it in \
 new_terms.
-- About {level.words} words, {level.example}, then {level.question}."""
+- About {level.words} words, {level.example}, then {level.question}.
+- The question must be answerable from what this lesson explains: harder levels ask for \
+deeper reasoning about it, never for facts it doesn't give."""
     missing = list(gaps)
     if missing:
         prompt += (
@@ -232,9 +234,42 @@ new_terms.
     return prompt + _sources_section(sources)
 
 
+def _taught_section(taught: Taught) -> str:
+    """The lesson and the questions answered in it. Model output shaped by what the learner
+    typed, so it's fenced like other untrusted text (review S5)."""
+    section = f"What the lesson taught the learner:\n{_untrusted(taught.explanation)}"
+    if taught.discussion:
+        lines = []
+        for turn in taught.discussion:
+            if turn.role == "learner":
+                lines.append(f"LEARNER (question): {_learner_input(turn.text)}")
+            else:
+                lines.append(f"TUTOR (reply): {_untrusted(turn.text)}")
+        section += (
+            "\n\nWhat the tutor told them when they asked questions (most recent last):\n"
+            + "\n\n".join(lines)
+        )
+    return section
+
+
 def check_question_prompt(
-    concept: Concept, known: Iterable[Concept], complexity: Complexity = Complexity.EASY
+    concept: Concept,
+    known: Iterable[Concept],
+    complexity: Complexity = Complexity.EASY,
+    taught: Taught | None = None,
 ) -> str:
+    if taught is not None:
+        return f"""\
+Write one more question to check the learner's understanding of this concept, which they \
+are learning now:
+- {concept.title}: {concept.summary}
+
+{_taught_section(taught)}
+
+Write {LEVELS[complexity].question}. Ask only about what the lesson and the tutor's replies \
+covered: a harder level asks for deeper reasoning about that material, never for facts, \
+terms or cases it didn't cover. Take a different angle from questions already asked. It \
+should be open and answerable in a few sentences."""
     return f"""\
 Write one question to check whether the learner already understands this concept, without \
 teaching it first:
@@ -247,7 +282,12 @@ Write {LEVELS[complexity].question}. It should be open, answerable in a few sent
 test understanding rather than memorized definitions."""
 
 
-def check_turn_prompt(concept: Concept, transcript: Sequence[Turn], must_finish: bool) -> str:
+def check_turn_prompt(
+    concept: Concept,
+    transcript: Sequence[Turn],
+    must_finish: bool,
+    taught: Taught | None = None,
+) -> str:
     lines = []
     for turn in transcript:
         text = _learner_input(turn.text) if turn.role == "learner" else turn.text
@@ -264,8 +304,17 @@ got right, then ask about the specific missing piece (without revealing it), to 
 whether they know it and just didn't mention it.
 - Wrong, or they don't know: done = true, with feedback that gently explains the key idea."""
     )
+    lesson = ""
+    if taught is not None:
+        lesson = f"""
+
+{_taught_section(taught)}
+
+Stay consistent with what the lesson and the tutor's replies told the learner: never \
+contradict them, and never mark the learner down for following them. Judge their answer \
+against what was taught."""
     return f"""\
-Concept being checked: {concept.title}: {concept.summary}
+Concept being checked: {concept.title}: {concept.summary}{lesson}
 
 Conversation so far:
 {conversation}

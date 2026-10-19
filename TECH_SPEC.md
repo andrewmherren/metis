@@ -653,6 +653,16 @@ The account menu had grown cluttered, and people need a place for their account 
   - With Keycloak, it links to Keycloak's account pages.
   - Not in the security log: the change happens at Cognito, and CloudTrail records it there.
 
+### D53. Questions and grading see what the lesson taught: **Decided** (2026-10-19)
+From feedback: at hard, questions asked about things the lesson never covered. Separately, the grader told Drew the opposite of what the tutor had just said in Ask mode.
+- **Why:** after a lesson's first question, the next ones were written from the idea's one-line summary alone, and the grader saw only the current round of answers. Neither saw the lesson or the learner's own questions. At hard ("analyze a case, compare alternatives"), the question writer filled the gap with material of its own.
+- **Now:** in a lesson, both get a `Taught` (`app/tutor/conversation.py`): the lesson's explanation and the last 8 turns of the Ask-mode exchange, fenced as untrusted text (review S5).
+  - Questions must be answerable from that. A harder level asks for deeper reasoning about it, never for facts it didn't give.
+  - The grader must stay consistent with it, and never mark the learner down for following it.
+  - The lesson's own first question has the same rule.
+- **Cost:** a few hundred more input tokens per graded answer (the lesson is 150 to 350 words). Quick checks (review, verification) have no lesson and are unchanged.
+- **New maps start at medium** instead of easy. Existing maps keep their level.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

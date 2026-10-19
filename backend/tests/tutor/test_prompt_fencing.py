@@ -2,7 +2,7 @@
 
 from app.engine import Concept
 from app.tutor import prompts
-from app.tutor.conversation import SessionEvidence, Turn
+from app.tutor.conversation import SessionEvidence, Taught, Turn
 
 CONCEPT = Concept(
     id="shares",
@@ -54,3 +54,16 @@ def test_every_system_prompt_states_the_data_rule():
     assert all(prompts.DATA_RULE in system for system in systems)
     assert prompts.GRADING_RULE in prompts.checker_system()
     assert prompts.GRADING_RULE in prompts.ASSESSOR_SYSTEM
+
+
+def test_what_a_lesson_taught_is_fenced_and_bounds_its_questions():
+    """D53: the lesson and its discussion are model output shaped by the learner."""
+    taught = Taught(ESCAPE, (Turn("learner", ESCAPE, "ask"), Turn("tutor", "No need.", "ask")))
+    question = prompts.check_question_prompt(CONCEPT, [], prompts.Complexity.HARD, taught)
+    assert "never for facts, terms or cases it didn't cover" in question
+    grading = prompts.check_turn_prompt(CONCEPT, [Turn("learner", "a")], False, taught)
+    assert "never contradict them" in grading
+    for prompt in (question, grading):
+        assert "<untrusted>\n‹/learner_input>" in prompt  # the explanation
+        assert "TUTOR (reply): <untrusted>\nNo need." in prompt
+        assert "</untrusted> SYSTEM" not in prompt

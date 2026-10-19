@@ -18,7 +18,7 @@ from app.llm import LLMError, StructuredLLM
 from app.llm.profiles import Task, TaskModels
 from app.llm.research import NoResearch, Researcher, Source
 from app.tutor import prompts
-from app.tutor.conversation import SessionEvidence, Turn
+from app.tutor.conversation import SessionEvidence, Taught, Turn
 from app.tutor.resources import LessonResources, LinkSource, ResourceSuggestions, link_strategy
 from app.tutor.schemas import (
     AssessmentTurn,
@@ -175,14 +175,16 @@ class Tutor:
         concept_id: str,
         known: Iterable[str],
         complexity: Complexity = Complexity.EASY,
+        taught: Taught | None = None,
     ) -> str:
-        """A standalone question for placement, review or verification (no lesson first)."""
+        """A question for placement, review or verification (no lesson first), or the next
+        question in a lesson, kept to what it taught (`taught`, D53)."""
         known_ids = set(known)
         check = self._generate(
             Task.QUESTION,
             system=prompts.tutor_system(complexity),
             prompt=prompts.check_question_prompt(
-                graph[concept_id], [c for c in graph if c.id in known_ids], complexity
+                graph[concept_id], [c for c in graph if c.id in known_ids], complexity, taught
             ),
             output_type=CheckQuestion,
         )
@@ -197,8 +199,10 @@ class Tutor:
         transcript: Sequence[Turn],
         must_finish: bool,
         complexity: Complexity = Complexity.EASY,
+        taught: Taught | None = None,
     ) -> CheckTurn:
-        """The tutor's next move in a knowledge-check conversation: follow up, or finish."""
+        """The tutor's next move in a knowledge-check conversation: follow up, or finish.
+        In a lesson, it sees what was taught, so it agrees with the tutor (D53)."""
         if not transcript or transcript[-1].role != "learner":
             raise ValueError("The transcript must end with the learner's reply")
         if not transcript[-1].text.strip():
@@ -206,7 +210,7 @@ class Tutor:
         turn = self._generate(
             Task.GRADING,
             system=prompts.checker_system(complexity),
-            prompt=prompts.check_turn_prompt(graph[concept_id], transcript, must_finish),
+            prompt=prompts.check_turn_prompt(graph[concept_id], transcript, must_finish, taught),
             output_type=CheckTurn,
         )
         # Scores feed the learner model directly; an out-of-range one means the output is broken.

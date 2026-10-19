@@ -13,6 +13,16 @@ class Turn:
 
 
 @dataclass(frozen=True, slots=True)
+class Taught:
+    """What a lesson has told the learner so far (TECH_SPEC D53): its explanation, and the
+    recent exchange when they asked questions. Check questions stay within it, and grading
+    agrees with it, so neither tests what wasn't taught or contradicts the tutor."""
+
+    explanation: str
+    discussion: tuple[Turn, ...] = ()  # "ask" turns, most recent last
+
+
+@dataclass(frozen=True, slots=True)
 class SessionEvidence:
     """What a recent session showed about the learner, for reassessment (TECH_SPEC D24)."""
 

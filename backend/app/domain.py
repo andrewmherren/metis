@@ -18,7 +18,7 @@ class CurriculumStatus(StrEnum):
 
 
 class Complexity(StrEnum):
-    """How demanding lessons are, per map (TECH_SPEC D28). Easy was the original level."""
+    """How demanding lessons are, per map (TECH_SPEC D28). New maps start at medium (D53)."""
 
     EASY = "easy"  # plain words for adult beginners, ~150-word lessons
     MEDIUM = "medium"  # the field's terms, denser lessons, questions that apply the idea
