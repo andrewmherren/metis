@@ -1,8 +1,11 @@
 # Caddy with this app's config (deploy/proxy/Caddyfile) and the Route 53 DNS module, so it
 # proves the origin's name to Let's Encrypt through DNS and no port 80 is needed (review S23).
 # Base images are pinned by digest; Dependabot bumps them (review S25).
-FROM caddy:2.11.7-builder@sha256:d842facfd63b960922e57444ff76fd8f0793a66dfdcf481af8026e1f4e6a39b4 AS build
-RUN xcaddy build --with github.com/caddy-dns/route53@v1.6.2
+# The build stage runs on the builder's own platform and cross-compiles for the server's: Go
+# compiled under arm64 emulation took over half an hour in CI.
+FROM --platform=$BUILDPLATFORM caddy:2.11.7-builder@sha256:d842facfd63b960922e57444ff76fd8f0793a66dfdcf481af8026e1f4e6a39b4 AS build
+ARG TARGETOS TARGETARCH
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build --with github.com/caddy-dns/route53@v1.6.2
 
 FROM caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
