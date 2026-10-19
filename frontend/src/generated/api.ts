@@ -625,6 +625,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{learner_id}/member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Member */
+        put: operations["set_member_api_admin_users__learner_id__member_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{learner_id}": {
         parameters: {
             query?: never;
@@ -1176,10 +1193,11 @@ export interface components {
             invited_at: string;
             /** Sent At */
             sent_at: string | null;
-            /** Accepted At */
-            accepted_at: string | null;
-            /** Expires At */
-            expires_at: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
             /**
              * Send Failed
              * @default false
@@ -1335,6 +1353,11 @@ export interface components {
             maps: number;
             /** Max Maps */
             max_maps: number;
+        };
+        /** MemberChange */
+        MemberChange: {
+            /** Member */
+            member: boolean;
         };
         /** Message */
         Message: {
@@ -1654,6 +1677,8 @@ export interface components {
             email_verified: boolean;
             /** Is Admin */
             is_admin: boolean;
+            /** Member */
+            member: boolean;
             /**
              * Created At
              * Format: date-time
@@ -2791,6 +2816,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_member_api_admin_users__learner_id__member_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberChange"];
             };
         };
         responses: {

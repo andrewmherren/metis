@@ -1,13 +1,15 @@
 """Invite-only mode: who may use the app (TECH_SPEC D38).
 
-While `invite_only` is on, the app is for admins and for accounts whose *proven* email is
-on the invite list. Inviting an email also sends it a note with the app's address; the
+While `invite_only` is on, the app is for admins, members, and accounts whose *proven* email
+has an open invite. Inviting an email also sends it a note with the app's address; the
 person signs up with that email and confirms it. Everyone else sees "invite only right
 now" and can still send feedback.
 
-An invite nobody takes up lapses after INVITE_DAYS (TECH_SPEC D50); inviting the email again,
-or sending it again, renews it. Once someone has used the app, their invite is what keeps
-letting them in, so it never lapses: revoking it is how an admin takes access away.
+- An invite nobody takes up lapses after INVITE_DAYS (TECH_SPEC D50). Inviting the email
+  again, or sending it again, renews it.
+- An invite is used once (D51): the first time its person uses the app, their account
+  becomes a member and the invite is deleted. Access then belongs to the account, so it
+  can't outlive it or be left behind under an old email. An admin can take it away.
 """
 
 import uuid
@@ -33,7 +35,7 @@ class NotInvited(AppError):
 
 
 def may_use(principal: Principal, invite_only: bool, invited: bool) -> bool:
-    if not invite_only or principal.is_admin:
+    if not invite_only or principal.is_admin or principal.member:
         return True
     return principal.kind is LearnerKind.ACCOUNT and principal.email_verified and invited
 
@@ -43,8 +45,7 @@ class Invite:
     email: str
     invited_at: datetime
     sent_at: datetime | None
-    accepted_at: datetime | None  # first used the app
-    expires_at: datetime | None  # None once accepted: then it lasts until revoked
+    expires_at: datetime
     send_failed: bool = False  # saved, but the email was refused (just now)
 
 
@@ -67,16 +68,36 @@ class Invites:
         return row is not None and not self._lapsed(row)
 
     def check(self, principal: Principal, invite_only: bool) -> None:
-        """Refuse a learner who may not use the app now; note an invite's first use."""
-        if not invite_only or principal.is_admin:
+        """Refuse a learner who may not use the app now. An invite's first use makes the
+        account a member, and the invite goes."""
+        if not invite_only or principal.is_admin or principal.member:
             return
         invited = self.is_invited(principal.email)
         if not may_use(principal, invite_only, invited):
             raise NotInvited(ErrorCode.INVITE_ONLY)
-        row = self._session.get(InviteRow, _key(principal.email or ""))
-        if row is not None and row.accepted_at is None:
-            row.accepted_at = self._clock()
-            self._session.commit()
+        learner = self._session.get(LearnerRow, principal.learner_id)
+        invite = self._session.get(InviteRow, _key(principal.email or ""))
+        assert learner is not None and invite is not None
+        learner.member = True
+        self._session.delete(invite)
+        record_security(
+            self._session,
+            SecurityKind.INVITE_ACCEPTED,
+            learner.id,
+            self._clock(),
+            email=invite.email,
+        )
+        self._session.commit()
+
+    def may_sign_up(self, email: str) -> bool:
+        """For the sign-up check: an open invite, or a member signing up again (for example
+        after the sign-in provider's accounts were rebuilt)."""
+        if self.is_invited(email):
+            return True
+        members = select(func.count()).where(
+            LearnerRow.member.is_(True), func.lower(LearnerRow.email) == _key(email)
+        )
+        return bool(self._session.scalar(members))
 
     def list(self) -> list[Invite]:
         rows = self._session.scalars(select(InviteRow).order_by(InviteRow.invited_at.desc()))
@@ -92,7 +113,7 @@ class Invites:
             row = InviteRow(email=key, invited_by=by, invited_at=now)
             self._session.add(row)
             record_security(self._session, SecurityKind.INVITED, by, now, email=key)
-        elif row.accepted_at is None:
+        else:
             row.invited_at = now  # inviting again renews it
         self._session.commit()
         failed = False
@@ -123,11 +144,10 @@ class Invites:
             self._session.commit()
 
     def _lapsed(self, row: InviteRow) -> bool:
-        return row.accepted_at is None and self._clock() >= _expiry(row)
+        return self._clock() >= _expiry(row)
 
     def _view(self, row: InviteRow) -> Invite:
-        expires = None if row.accepted_at is not None else _expiry(row)
-        return Invite(row.email, row.invited_at, row.sent_at, row.accepted_at, expires)
+        return Invite(row.email, row.invited_at, row.sent_at, _expiry(row))
 
     def accounts_with_email(self, email: str) -> int:
         query = select(func.count()).where(func.lower(LearnerRow.email) == _key(email))

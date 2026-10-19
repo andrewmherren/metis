@@ -167,6 +167,9 @@ export const api = {
     },
     setAdmin: (id: string, admin: boolean) =>
       request<AdminUser>("PUT", `/admin/users/${id}/admin`, { admin }),
+    // Let an account in while the app is invite only, or take that away (TECH_SPEC D51).
+    setMember: (id: string, member: boolean) =>
+      request<AdminUser>("PUT", `/admin/users/${id}/member`, { member }),
     deleteUser: (id: string) => request<void>("DELETE", `/admin/users/${id}`),
     secrets: () => request<ModelKey[]>("GET", "/admin/secrets"),
     setSecret: (name: string, value: string) =>

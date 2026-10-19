@@ -31,6 +31,7 @@ ROUTES = [
     ("get", "/api/admin/feedback"),
     ("get", "/api/admin/feedback/senders"),
     ("get", "/api/admin/feedback/export"),
+    ("put", f"/api/admin/users/{uuid.uuid4()}/member"),
     ("post", "/api/admin/feedback/resolved"),
     ("get", "/api/admin/secrets"),
     ("put", "/api/admin/secrets/anthropic_api_key"),
@@ -240,6 +241,30 @@ def test_sign_up_is_only_for_the_invited_while_invite_only(admin, client, monkey
     assert not allowed("stranger@example.test")
     assert allowed("Friend@Example.test")
     assert allowed("boss@example.test")  # ADMIN_EMAIL
+
+
+def test_admins_let_accounts_in_or_take_it_away(admin, accounts, session):
+    """D51: access belongs to the account once its invite is used."""
+    from app.models import LearnerRow
+
+    admin.put("/api/admin/settings", json={"changes": {"invite_only": True}})
+    admin.post("/api/admin/invites", json={"email": "friend@example.test", "send": False})
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    assert accounts.get("/api/curricula").status_code == 200  # uses the invite
+    friend_token = accounts.headers["Authorization"]
+    accounts.headers["Authorization"] = boss
+    assert admin.get("/api/admin/invites").json() == []
+    [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
+    assert friend["member"]
+
+    assert not admin.put(f"/api/admin/users/{friend['id']}/member", json={"member": False}).json()[
+        "member"
+    ]
+    accounts.headers["Authorization"] = friend_token
+    assert accounts.get("/api/curricula").status_code == 403
+    row = session.get(LearnerRow, uuid.UUID(friend["id"]))
+    assert row is not None and not row.member
 
 
 def test_cognito_accounts_are_signed_out_then_deleted():

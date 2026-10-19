@@ -263,8 +263,10 @@ def test_an_invited_email_gets_in_once_it_is_proven(accounts, session, clock, in
     accounts.headers["Authorization"] = f"Bearer {token(email_verified=True)}"
     assert accounts.get("/api/me").json()["may_use"] is True
     assert accounts.get("/api/curricula").status_code == 200
-    [row] = session.query(InviteRow).all()
-    assert row.accepted_at is not None
+    # D51: the invite is used up; the account is let in from now on.
+    assert session.query(InviteRow).count() == 0
+    assert accounts.get("/api/me").json()["may_use"] is True
+    assert accounts.get("/api/curricula").status_code == 200
 
 
 def test_invites_are_emailed_and_can_be_revoked(session, clock):
@@ -278,22 +280,36 @@ def test_invites_are_emailed_and_can_be_revoked(session, clock):
 
 
 def test_unused_invites_lapse_and_inviting_again_renews_them(session, clock):
-    """TECH_SPEC D50: two weeks to take one up; once used, it lasts until revoked."""
+    """TECH_SPEC D50: two weeks to take one up."""
     invites = Invites(session, clock, RecordingEmailSender(), "http://app", "T")
     invites.add("late@example.test", None)
-    invites.add("early@example.test", None)
-    session.get(InviteRow, "early@example.test").accepted_at = clock()
-    [late] = [i for i in invites.list() if i.email == "late@example.test"]
-    assert late.expires_at is not None
+    [late] = invites.list()
+    assert late.expires_at > clock.now
 
     clock.advance(days=15)
     assert not invites.is_invited("late@example.test")
-    assert invites.is_invited("early@example.test")
-    [early] = [i for i in invites.list() if i.email == "early@example.test"]
-    assert early.expires_at is None
-
     invites.add("late@example.test", None, send=False)
     assert invites.is_invited("late@example.test")
+
+
+def test_members_may_sign_up_again_and_nobody_else_without_an_invite(session, clock):
+    """D51: after a rebuilt sign-in pool, members create their sign-in again."""
+    invites = Invites(session, clock, RecordingEmailSender(), "http://app", "T")
+    now = clock()
+    for email, member in (("in@example.test", True), ("out@example.test", False)):
+        session.add(
+            LearnerRow(
+                kind="account",
+                email=email,
+                member=member,
+                settings={},
+                created_at=now,
+                last_seen_at=now,
+            )
+        )
+    session.commit()
+    assert invites.may_sign_up("IN@example.test")
+    assert not invites.may_sign_up("out@example.test")
 
 
 def test_feedback_needs_an_account_when_accounts_exist(accounts):

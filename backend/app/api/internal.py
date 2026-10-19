@@ -50,6 +50,6 @@ def sign_up_check(
     allowed = (
         not settings.invite_only
         or (bool(settings.admin_email) and email == settings.admin_email.strip().lower())
-        or invites.is_invited(email)
+        or invites.may_sign_up(email)
     )
     return SignUpAnswer(allowed=allowed)

@@ -54,6 +54,7 @@ class Principal:
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
     email_verified: bool = False
     is_admin: bool = False
+    member: bool = False  # let in while invite only (D51)
     # Admin powers need a session that signed in after two-step was set up here (D48).
     signed_in_at: datetime | None = None  # this session's sign-in (the token's auth_time)
     two_step_since: datetime | None = None  # when two-step was last set up through the app
@@ -299,6 +300,7 @@ def _principal(row: LearnerRow) -> Principal:
         model_profile=row.model_profile,
         email_verified=row.email_verified,
         is_admin=row.is_admin,
+        member=row.member,
         two_step_since=row.two_step_enrolled_at,
     )
 

@@ -628,8 +628,17 @@ The pentest's S38: D47's export put learners' and the model's text in a file tha
 ### D50. Invites lapse; the list shows open ones: **Decided** (2026-10-19)
 From feedback: invites already taken up cluttered the list, and unused ones lasted forever.
 - **Unused invites lapse after 14 days** (`INVITE_DAYS`, `app/accounts/invites.py`). Inviting the email again, or "Send again", renews it.
-- **Accepted invites never lapse.** While the app is invite-only, the invite is what keeps letting that person in, and revoking it is how an admin ends their access.
-- **The list:** open invites (with "open until" or "expired"); those who joined appear only when asked for.
+- ~~Accepted invites never lapse; those who joined appear in the list on request.~~ Superseded by D51 the same day.
+- **The list:** open invites, with "open until" or "expired".
+
+### D51. An invite is used once; access belongs to the account: **Decided** (2026-10-19)
+Drew's point: a used invite left in the list makes no sense, and it shouldn't outlive the account.
+- **The first time an invited person uses the app,** their account becomes a member (`learners.member`) and the invite is deleted.
+- **While the app is invite only,** it lets in admins, members, and proven emails with an open invite.
+- **Why on the account:** deleting a user removed the invite under their *current* email, so one invited as `a@x` who changed to `b@x` left `a@x` usable. Now nothing is left.
+- **Admin > Users:** a member checkbox lets an account in or takes it away, without deleting it.
+- **The sign-up check** also lets members create their sign-in again, for example after the user pool is rebuilt.
+- **Migration:** accounts with an accepted invite became members, and those invites were deleted.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

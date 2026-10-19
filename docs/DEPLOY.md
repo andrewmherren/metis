@@ -149,7 +149,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
     - **Model keys:** paste your Anthropic (or OpenAI) API key.
     - **Settings:** the provider, models, limits, teaching and retention. Everything the running app does is set here, not in deployment settings.
     - **Invites:** add your friends. The app starts invite only, and only invited emails can sign up.
-    - **Users:** find accounts, make other admins (they'll need two-step sign-in too), and delete accounts, which also removes them from Cognito.
+    - **Users:** find accounts, let them in or take that away (member), make other admins (they'll need two-step sign-in too), and delete accounts, which also removes them from Cognito. An invite is used once: it becomes the account's membership.
 13. **Alerts and spend:**
     - AWS emails `ALERT_EMAIL` once, asking you to confirm the alerts subscription. Until you click it, no alarm reaches you.
     - In the model provider's console, set a monthly spend limit and an email alert. AWS Budgets already emails you at 80% of `monthly_budget_usd` (default $25).

@@ -64,6 +64,9 @@ class LearnerRow(Base):
     # Accounts only: the email is proven, by the sign-in provider or by our own link (D38).
     email_verified: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # Let in while the app is invite only: set when their invite is first used, which then
+    # goes; an admin can take it away (D51).
+    member: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # When two-step sign-in was last set up through the app; admin sessions must sign in
     # after it (D48).
     two_step_enrolled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -89,7 +92,8 @@ class EmailVerificationRow(Base):
 
 
 class InviteRow(Base):
-    """An email allowed to use the app while it's invite only (D38). Stored lower-case."""
+    """An open invite: an email that may sign up while the app is invite only (D38, D51).
+    Stored lower-case. Once used, it's replaced by the account's membership."""
 
     __tablename__ = "invites"
 
@@ -97,7 +101,6 @@ class InviteRow(Base):
     invited_by: Mapped[uuid.UUID | None]  # the admin; no foreign key: the list outlives them
     invited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AppSettingRow(Base):

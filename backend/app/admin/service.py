@@ -75,6 +75,7 @@ class UserView:
     email: str | None
     email_verified: bool
     is_admin: bool
+    member: bool  # let in while invite only (D51)
     created_at: datetime
     last_seen_at: datetime
     maps: int
@@ -352,6 +353,23 @@ class Admin:
             self._session.commit()
         return self._user(row.id)
 
+    def set_member(self, learner_id: uuid.UUID, member: bool) -> UserView:
+        """Let an account in while the app is invite only, or take that away (D51). Admins
+        get in regardless; deleting the account is the way to remove them entirely."""
+        row = self._account(learner_id)
+        if row.member != member:
+            row.member = member
+            record_security(
+                self._session,
+                SecurityKind.MEMBERSHIP_CHANGED,
+                row.id,
+                self._clock(),
+                member=member,
+                by=str(self._principal.learner_id),
+            )
+            self._session.commit()
+        return self._user(row.id)
+
     def delete_user(self, learner_id: uuid.UUID) -> None:
         """Delete a learner and everything that's theirs; for an account, also its sign-in
         account and its invite, so it can't simply sign back in."""
@@ -525,6 +543,7 @@ def _user(row: LearnerRow, maps: int) -> UserView:
         row.email,
         row.email_verified,
         row.is_admin,
+        row.member,
         row.created_at,
         row.last_seen_at,
         maps,

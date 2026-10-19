@@ -90,7 +90,7 @@ export default function UsersPanel() {
                 <th>Joined</th>
                 <th>Last seen</th>
                 <th>Maps</th>
-                <th>Admin</th>
+                <th>Access</th>
                 <th />
               </tr>
             </thead>
@@ -105,6 +105,14 @@ export default function UsersPanel() {
                       admin
                         ? `${user.email} is an admin. They'll need two-step sign-in to use it.`
                         : `${user.email} is no longer an admin.`,
+                    )
+                  }
+                  onMember={(member) =>
+                    act(
+                      () => api.admin.setMember(user.id, member),
+                      member
+                        ? `${user.email} may use the app while it's invite only.`
+                        : `${user.email} can't use the app while it's invite only.`,
                     )
                   }
                   onDelete={() =>
@@ -150,10 +158,12 @@ export default function UsersPanel() {
 function UserRow({
   user,
   onAdmin,
+  onMember,
   onDelete,
 }: {
   user: AdminUser;
   onAdmin: (admin: boolean) => void;
+  onMember: (member: boolean) => void;
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -173,6 +183,16 @@ function UserRow({
       <td>{ago(user.last_seen_at)}</td>
       <td>{user.maps}</td>
       <td>
+        {account && (
+          <label title="May use the app while it's invite only; set when their invite was used">
+            <input
+              type="checkbox"
+              checked={user.member}
+              onChange={(e) => onMember(e.target.checked)}
+            />{" "}
+            member
+          </label>
+        )}{" "}
         {account && (
           <label title={user.email_verified ? undefined : "Their email must be proven first"}>
             <input

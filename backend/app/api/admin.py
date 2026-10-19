@@ -161,6 +161,7 @@ class UserOut(Out):
     email: str | None
     email_verified: bool
     is_admin: bool
+    member: bool  # let in while invite only (D51)
     created_at: datetime
     last_seen_at: datetime
     maps: int
@@ -204,6 +205,15 @@ def users(
 @router.put("/users/{learner_id}/admin")
 def set_admin(learner_id: uuid.UUID, body: AdminChange, admin: AdminDep) -> UserOut:
     return UserOut.of(admin.set_admin(learner_id, body.admin))
+
+
+class MemberChange(BaseModel):
+    member: bool
+
+
+@router.put("/users/{learner_id}/member")
+def set_member(learner_id: uuid.UUID, body: MemberChange, admin: AdminDep) -> UserOut:
+    return UserOut.of(admin.set_member(learner_id, body.member))
 
 
 @router.delete("/users/{learner_id}", status_code=204)
@@ -253,8 +263,7 @@ class InviteOut(Out):
     email: str
     invited_at: datetime
     sent_at: datetime | None
-    accepted_at: datetime | None
-    expires_at: datetime | None  # unused invites lapse (D50); None once accepted
+    expires_at: datetime  # unused invites lapse (D50); used ones are deleted (D51)
     send_failed: bool = False  # saved, but the mail server refused the email just now
 
     @classmethod
