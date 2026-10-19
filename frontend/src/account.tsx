@@ -12,7 +12,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { WebStorageStateStore } from "oidc-client-ts";
+import { OidcClient, type UserManagerSettings, WebStorageStateStore } from "oidc-client-ts";
 import { AuthProvider, useAuth } from "react-oidc-context";
 import { useNavigate } from "react-router";
 
@@ -53,6 +53,13 @@ function oauthEndpoints(base: string) {
     userinfo_endpoint: `${base}/oauth2/userInfo`,
     revocation_endpoint: `${base}/oauth2/revoke`,
   };
+}
+
+/** Cognito's sign-up page takes the same request as its sign-in page, at /signup. The
+ * request is made and remembered like any sign-in, so the callback completes it. */
+async function cognitoSignUp(settings: UserManagerSettings) {
+  const request = await new OidcClient(settings).createSigninRequest({ request_type: "si:r" });
+  window.location.assign(request.url.replace("/oauth2/authorize", "/signup"));
 }
 
 /** Loads the client config, then provides the account with or without sign-in. */
@@ -109,9 +116,12 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
     <Learner
       canSignIn
       signIn={() => void auth.signinRedirect()}
-      // Keycloak opens on its sign-up form; Cognito's sign-in page links to its own.
+      // Straight to the sign-up form, not the sign-in page (feedback note): Keycloak's with
+      // prompt=create, Cognito's at its own address.
       signUp={() =>
-        void auth.signinRedirect(config.provider === "keycloak" ? { prompt: "create" } : {})
+        void (config.provider === "keycloak"
+          ? auth.signinRedirect({ prompt: "create" })
+          : cognitoSignUp(auth.settings).catch(() => auth.signinRedirect()))
       }
       signOut={() => {
         setAccessTokenSource(() => undefined);

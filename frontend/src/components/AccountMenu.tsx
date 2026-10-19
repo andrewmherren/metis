@@ -80,7 +80,8 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
 
   return (
     <div className="flyout card account-panel" role="dialog" aria-label="Account settings">
-      <Link className="menu-link" to="/courses" onClick={onClose}>
+      {/* The way to your maps: a button like the menu's others, first (feedback note). */}
+      <Link className="button-link menu-courses" to="/courses" onClick={onClose}>
         📚 My courses
       </Link>
       {!me.email_verified && <ConfirmEmail />}
@@ -100,28 +101,36 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
         ))}
       </div>
 
-      <h2>Activity log</h2>
-      <p className="muted small">
-        What we may record to troubleshoot problems you run into. Applies to all your maps.
-      </p>
-      <div className="mode-picker" role="radiogroup" aria-label="Activity log">
-        {AUDIT_LEVELS.map((option) => (
-          <label
-            key={option.value}
-            className={`mode ${audit === option.value ? "selected" : ""}`}
-            title={option.detail}
-          >
-            <input
-              type="radio"
-              name="audit-level"
-              checked={audit === option.value}
-              onChange={() => account.saveSettings({ audit_level: option.value })}
-            />
-            <strong>{option.title}</strong>
-            <span className="muted small">{option.detail}</span>
-          </label>
-        ))}
-      </div>
+      {/* Rarely changed, so folded away with the current choice showing (feedback note). */}
+      <details className="menu-section">
+        <summary>
+          <h2>Activity log</h2>
+          <span className="muted small">
+            {AUDIT_LEVELS.find((option) => option.value === audit)?.title}
+          </span>
+        </summary>
+        <p className="muted small">
+          What we may record to troubleshoot problems you run into. Applies to all your maps.
+        </p>
+        <div className="mode-picker" role="radiogroup" aria-label="Activity log">
+          {AUDIT_LEVELS.map((option) => (
+            <label
+              key={option.value}
+              className={`mode ${audit === option.value ? "selected" : ""}`}
+              title={option.detail}
+            >
+              <input
+                type="radio"
+                name="audit-level"
+                checked={audit === option.value}
+                onChange={() => account.saveSettings({ audit_level: option.value })}
+              />
+              <strong>{option.title}</strong>
+              <span className="muted small">{option.detail}</span>
+            </label>
+          ))}
+        </div>
+      </details>
       {account.twoStep && <TwoStepSetup />}
       <p className="muted small">
         {me.maps} of {me.max_maps} maps used

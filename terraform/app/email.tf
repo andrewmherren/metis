@@ -57,9 +57,12 @@ resource "aws_iam_user_policy" "smtp" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["ses:SendRawEmail"]
-      Resource = aws_sesv2_email_identity.site.arn
+      Effect = "Allow"
+      Action = ["ses:SendRawEmail"]
+      # Every identity in the account, not just the domain: in SES's sandbox, sending is also
+      # checked against the recipient's verified identity, so invites to verified addresses
+      # failed. The sender is still only no-reply@ this domain.
+      Resource = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/*"
       Condition = {
         StringEquals = { "ses:FromAddress" = "no-reply@${var.domain}" }
         IpAddress    = { "aws:SourceIp" = "${aws_eip.server.public_ip}/32" }

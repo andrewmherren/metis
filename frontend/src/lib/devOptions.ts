@@ -12,7 +12,7 @@ export interface DevOptions {
 }
 
 const KEY = "devOptions";
-const DEFAULTS: DevOptions = { mapView: "fit" };
+const DEFAULTS: DevOptions = { mapView: "focus" }; // "Follow my place" (feedback note)
 
 function load(): DevOptions {
   try {

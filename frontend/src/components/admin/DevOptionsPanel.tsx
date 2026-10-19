@@ -17,7 +17,7 @@ export default function DevOptionsPanel() {
             onChange={() => update({ mapView: "fit" })}
           />{" "}
           <strong>Whole map</strong>
-          <span className="muted small"> Fit everything in the panel (the default).</span>
+          <span className="muted small"> Fit everything in the panel.</span>
         </label>
         <label className="admin-knob">
           <input
@@ -30,7 +30,7 @@ export default function DevOptionsPanel() {
           <span className="muted small">
             {" "}
             Center on the current idea, zoomed in to read the labels; the rest of the map can
-            fall outside the panel.
+            fall outside the panel. The default.
           </span>
         </label>
       </fieldset>

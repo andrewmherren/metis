@@ -254,6 +254,7 @@ class InviteOut(Out):
     invited_at: datetime
     sent_at: datetime | None
     accepted_at: datetime | None
+    expires_at: datetime | None  # unused invites lapse (D50); None once accepted
     send_failed: bool = False  # saved, but the mail server refused the email just now
 
     @classmethod

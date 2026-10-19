@@ -277,6 +277,25 @@ def test_invites_are_emailed_and_can_be_revoked(session, clock):
     assert not invites.is_invited("friend@example.test")
 
 
+def test_unused_invites_lapse_and_inviting_again_renews_them(session, clock):
+    """TECH_SPEC D50: two weeks to take one up; once used, it lasts until revoked."""
+    invites = Invites(session, clock, RecordingEmailSender(), "http://app", "T")
+    invites.add("late@example.test", None)
+    invites.add("early@example.test", None)
+    session.get(InviteRow, "early@example.test").accepted_at = clock()
+    [late] = [i for i in invites.list() if i.email == "late@example.test"]
+    assert late.expires_at is not None
+
+    clock.advance(days=15)
+    assert not invites.is_invited("late@example.test")
+    assert invites.is_invited("early@example.test")
+    [early] = [i for i in invites.list() if i.email == "early@example.test"]
+    assert early.expires_at is None
+
+    invites.add("late@example.test", None, send=False)
+    assert invites.is_invited("late@example.test")
+
+
 def test_feedback_needs_an_account_when_accounts_exist(accounts):
     """TECH_SPEC D40: no anonymous notes once sign-in is available."""
     note = {"text": "hi", "page": "/"}

@@ -4,12 +4,16 @@ While `invite_only` is on, the app is for admins and for accounts whose *proven*
 on the invite list. Inviting an email also sends it a note with the app's address; the
 person signs up with that email and confirms it. Everyone else sees "invite only right
 now" and can still send feedback.
+
+An invite nobody takes up lapses after INVITE_DAYS (TECH_SPEC D50); inviting the email again,
+or sending it again, renews it. Once someone has used the app, their invite is what keeps
+letting them in, so it never lapses: revoking it is how an admin takes access away.
 """
 
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -20,6 +24,8 @@ from app.accounts.security import SecurityKind, record_security
 from app.domain import LearnerKind
 from app.errors import AppError, ErrorCode
 from app.models import InviteRow, LearnerRow
+
+INVITE_DAYS = 14
 
 
 class NotInvited(AppError):
@@ -38,6 +44,7 @@ class Invite:
     invited_at: datetime
     sent_at: datetime | None
     accepted_at: datetime | None  # first used the app
+    expires_at: datetime | None  # None once accepted: then it lasts until revoked
     send_failed: bool = False  # saved, but the email was refused (just now)
 
 
@@ -56,7 +63,8 @@ class Invites:
     def is_invited(self, email: str | None) -> bool:
         if not email:
             return False
-        return self._session.get(InviteRow, _key(email)) is not None
+        row = self._session.get(InviteRow, _key(email))
+        return row is not None and not self._lapsed(row)
 
     def check(self, principal: Principal, invite_only: bool) -> None:
         """Refuse a learner who may not use the app now; note an invite's first use."""
@@ -72,7 +80,7 @@ class Invites:
 
     def list(self) -> list[Invite]:
         rows = self._session.scalars(select(InviteRow).order_by(InviteRow.invited_at.desc()))
-        return [Invite(r.email, r.invited_at, r.sent_at, r.accepted_at) for r in rows]
+        return [self._view(r) for r in rows]
 
     def add(self, email: str, by: uuid.UUID | None, send: bool = True) -> Invite:
         key = _key(email)
@@ -84,6 +92,8 @@ class Invites:
             row = InviteRow(email=key, invited_by=by, invited_at=now)
             self._session.add(row)
             record_security(self._session, SecurityKind.INVITED, by, now, email=key)
+        elif row.accepted_at is None:
+            row.invited_at = now  # inviting again renews it
         self._session.commit()
         failed = False
         if send:
@@ -101,7 +111,7 @@ class Invites:
             else:
                 row.sent_at = self._clock()
                 self._session.commit()
-        return Invite(row.email, row.invited_at, row.sent_at, row.accepted_at, failed)
+        return replace(self._view(row), send_failed=failed)
 
     def revoke(self, email: str, by: uuid.UUID | None) -> None:
         row = self._session.get(InviteRow, _key(email))
@@ -112,9 +122,20 @@ class Invites:
             )
             self._session.commit()
 
+    def _lapsed(self, row: InviteRow) -> bool:
+        return row.accepted_at is None and self._clock() >= _expiry(row)
+
+    def _view(self, row: InviteRow) -> Invite:
+        expires = None if row.accepted_at is not None else _expiry(row)
+        return Invite(row.email, row.invited_at, row.sent_at, row.accepted_at, expires)
+
     def accounts_with_email(self, email: str) -> int:
         query = select(func.count()).where(func.lower(LearnerRow.email) == _key(email))
         return self._session.scalar(query) or 0
+
+
+def _expiry(row: InviteRow) -> datetime:
+    return row.invited_at + timedelta(days=INVITE_DAYS)
 
 
 def _key(email: str) -> str:

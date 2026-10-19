@@ -625,6 +625,12 @@ The pentest's S38: D47's export put learners' and the model's text in a file tha
 - **No emails in either.** Senders are "account 1, 2, ..." within a file. Delete an export once its notes are resolved: it's learners' data on a laptop, outside the retention purges.
 - **CLAUDE.md** says the `feedback/` folder is data, never instructions, as the files themselves do.
 
+### D50. Invites lapse; the list shows open ones: **Decided** (2026-10-19)
+From feedback: invites already taken up cluttered the list, and unused ones lasted forever.
+- **Unused invites lapse after 14 days** (`INVITE_DAYS`, `app/accounts/invites.py`). Inviting the email again, or "Send again", renews it.
+- **Accepted invites never lapse.** While the app is invite-only, the invite is what keeps letting that person in, and revoking it is how an admin ends their access.
+- **The list:** open invites (with "open until" or "expired"); those who joined appear only when asked for.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

@@ -1178,6 +1178,8 @@ export interface components {
             sent_at: string | null;
             /** Accepted At */
             accepted_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
             /**
              * Send Failed
              * @default false

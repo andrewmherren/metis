@@ -2,9 +2,12 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import { api, type Invite } from "../../api";
 
-/** Who may use the app while it's invite only. Inviting also emails them. */
+/** Who may use the app while it's invite only. Inviting also emails them. Unused invites
+ * lapse after two weeks, and sending again renews them (TECH_SPEC D50). Those who joined are
+ * hidden unless asked for: they're in Users, but revoking their invite is how access ends. */
 export default function InvitesPanel() {
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [showJoined, setShowJoined] = useState(false);
   const [email, setEmail] = useState("");
   const [send, setSend] = useState(true);
   const [status, setStatus] = useState<string | null>(null);
@@ -20,7 +23,7 @@ export default function InvitesPanel() {
     setEmail("");
   }
 
-  // Sending again is the same call: the invite already exists, and it's only emailed.
+  // Sending again is the same call: the invite already exists, so it's renewed and emailed.
   async function sendInvite(address: string, withEmail: boolean) {
     try {
       const saved = await api.admin.invite(address, withEmail);
@@ -38,6 +41,9 @@ export default function InvitesPanel() {
       setStatus((err as Error).message);
     }
   }
+
+  const joined = invites.filter((invite) => invite.accepted_at).length;
+  const shown = showJoined ? invites : invites.filter((invite) => !invite.accepted_at);
 
   return (
     <section className="card">
@@ -57,18 +63,26 @@ export default function InvitesPanel() {
         <button type="submit">Invite</button>
       </form>
       {status && <p className="muted small">{status}</p>}
+      <label className="small">
+        <input
+          type="checkbox"
+          checked={showJoined}
+          onChange={(e) => setShowJoined(e.target.checked)}
+        />{" "}
+        show those who joined ({joined})
+      </label>
       <table className="admin-table">
         <thead>
           <tr>
             <th>Email</th>
             <th>Invited</th>
             <th>Emailed</th>
-            <th>Joined</th>
+            <th>Status</th>
             <th />
           </tr>
         </thead>
         <tbody>
-          {invites.map((invite) => (
+          {shown.map((invite) => (
             <tr key={invite.email}>
               <td>{invite.email}</td>
               <td>{day(invite.invited_at)}</td>
@@ -87,7 +101,24 @@ export default function InvitesPanel() {
                   </button>
                 )}
               </td>
-              <td>{invite.accepted_at ? day(invite.accepted_at) : "not yet"}</td>
+              <td>
+                {invite.accepted_at ? (
+                  `joined ${day(invite.accepted_at)}`
+                ) : expired(invite) ? (
+                  <>
+                    expired{" "}
+                    <button
+                      type="button"
+                      className="link small"
+                      onClick={() => void sendInvite(invite.email, true)}
+                    >
+                      Send again
+                    </button>
+                  </>
+                ) : (
+                  `open until ${day(invite.expires_at ?? invite.invited_at)}`
+                )}
+              </td>
               <td>
                 <button
                   type="button"
@@ -101,11 +132,17 @@ export default function InvitesPanel() {
           ))}
         </tbody>
       </table>
-      {invites.length === 0 && <p className="muted small">No invites yet.</p>}
+      {shown.length === 0 && (
+        <p className="muted small">{invites.length ? "No open invites." : "No invites yet."}</p>
+      )}
     </section>
   );
 }
 
 function day(when: string): string {
   return new Date(when).toLocaleDateString();
+}
+
+function expired(invite: Invite): boolean {
+  return invite.expires_at !== null && new Date(invite.expires_at) <= new Date();
 }

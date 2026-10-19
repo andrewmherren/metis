@@ -41,11 +41,26 @@
   font-weight: 600;
 }
 
-.account-panel .menu-link {
-  font-weight: 600;
-  text-decoration: none;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--border);
+.account-panel .menu-courses {
+  align-self: stretch;
+  text-align: center;
+}
+
+/* A folded section: its heading and current choice, opened to change it. */
+.menu-section summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.menu-section summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+.menu-section[open] summary {
+  margin-bottom: 0.4rem;
 }
 
 .two-step ol {
