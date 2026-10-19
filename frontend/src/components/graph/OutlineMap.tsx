@@ -5,10 +5,13 @@ import Legend from "./Legend";
 import { byArea, directPrerequisites } from "./structure";
 import type { MapViewProps } from "./types";
 
+// What counts as learned in a branch's count, as on My courses.
+const LEARNED = new Set(["passed", "skipped"]);
+
 /**
- * The map as an outline (TECH_SPEC D58): each branch a section, its ideas in teaching order,
- * each with what it builds on. No zooming or panning, readable on a phone, and the order is
- * the structure.
+ * The map as an outline (TECH_SPEC D58): each branch a card, its ideas in teaching order,
+ * each with its status and what it builds on. No zooming or panning, readable on a phone, and
+ * the order is the structure.
  */
 export default function OutlineMap({
   concepts,
@@ -38,40 +41,53 @@ export default function OutlineMap({
         ref={scrollRef}
         style={height ? { height } : undefined}
       >
-        {byArea(concepts).map(([area, list]) => (
-          <section key={area} className={highlightArea && highlightArea !== area ? "dim" : ""}>
-            <h3>{area}</h3>
-            <ol>
-              {list.map((concept) => {
-                const before = (needs.get(concept.key) ?? []).map((k) => titles.get(k) ?? k);
-                return (
-                  <li key={concept.key} data-key={concept.key}>
-                    <button
-                      type="button"
-                      className={[
-                        "outline-idea",
-                        concept.key === currentKey ? "current" : "",
-                        concept.key === nextKey ? "next" : "",
-                      ].join(" ")}
-                      onClick={() => onSelect?.(concept)}
-                    >
-                      <span
-                        className="swatch"
-                        style={{ background: statusColor(concept.status) }}
-                        aria-hidden
-                      />
-                      <span className="outline-title">{concept.title}</span>
-                      <span className="muted small">{STATUS_LABELS[concept.status]}</span>
-                    </button>
-                    {before.length > 0 && (
-                      <p className="muted small outline-needs">After: {before.join(", ")}</p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        ))}
+        {byArea(concepts).map(([area, list]) => {
+          const learned = list.filter((c) => LEARNED.has(c.status)).length;
+          return (
+            <section
+              key={area}
+              className={`outline-branch ${highlightArea && highlightArea !== area ? "dim" : ""}`}
+            >
+              <header>
+                <h3>{area}</h3>
+                <span className="muted small">
+                  {learned} of {list.length} learned
+                </span>
+              </header>
+              <ol>
+                {list.map((concept) => {
+                  const before = (needs.get(concept.key) ?? []).map((k) => titles.get(k) ?? k);
+                  const here = concept.key === currentKey;
+                  const next = !here && concept.key === nextKey;
+                  return (
+                    <li key={concept.key} data-key={concept.key}>
+                      <button
+                        type="button"
+                        className={`outline-idea ${here ? "current" : ""}`}
+                        style={{ borderLeftColor: statusColor(concept.status) }}
+                        onClick={() => onSelect?.(concept)}
+                      >
+                        <span className="outline-text">
+                          <span className="outline-title">
+                            {concept.title}
+                            {here && <span className="outline-tag">Now</span>}
+                            {next && <span className="outline-tag next">Up next</span>}
+                          </span>
+                          {before.length > 0 && (
+                            <span className="outline-needs">Builds on {before.join(", ")}</span>
+                          )}
+                        </span>
+                        <span className={`outline-status status-${concept.status}`}>
+                          {STATUS_LABELS[concept.status]}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          );
+        })}
       </div>
       <Legend />
     </div>

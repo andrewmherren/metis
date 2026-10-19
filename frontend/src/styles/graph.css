@@ -132,32 +132,50 @@
 
 .outline-map {
   overflow: auto;
-  padding: 0.25rem 0.75rem;
+  padding: 0.75rem;
 }
 
-.outline-map h3 {
-  margin: 0.75rem 0 0.25rem;
+.outline-branch {
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.outline-branch header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.outline-branch h3 {
+  margin: 0;
   font-size: 0.95rem;
 }
 
-.outline-map ol {
+.outline-branch ol {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.outline-map li {
-  padding: 0.15rem 0;
+.outline-branch li + li {
+  border-top: 1px solid var(--border);
 }
 
 .outline-idea {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  padding: 0.6rem 0.9rem 0.6rem 0.75rem;
+  border: none;
+  border-left: 4px solid transparent;
+  border-radius: 0;
   background: none;
   color: var(--text);
   text-align: left;
@@ -166,24 +184,69 @@
 }
 
 .outline-idea:hover {
-  background: var(--surface);
+  background: var(--bg);
 }
 
 .outline-idea.current {
-  border-color: var(--accent);
-  font-weight: 600;
+  background: var(--accent-soft);
 }
 
-.outline-idea.next {
-  border-style: dashed;
-  border-color: var(--accent);
+.outline-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }
 
 .outline-title {
-  flex: 1;
+  font-weight: 500;
 }
 
 .outline-needs {
-  margin: 0 0 0.2rem 1.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
+.outline-tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: 0.1rem;
+}
+
+.outline-tag.next {
+  background: none;
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+}
+
+.outline-status {
+  flex: none;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.outline-status.status-passed,
+.outline-status.status-skipped {
+  color: var(--text);
+  border-color: var(--node-passed);
+}
+
+.outline-status.status-learning {
+  color: var(--text);
+  border-color: var(--node-learning);
+}
+
+.outline-status.status-unproven {
+  border-color: var(--node-unproven);
+}
