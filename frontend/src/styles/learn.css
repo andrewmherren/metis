@@ -181,11 +181,18 @@
   max-height: none;
 }
 
+/* Sources and Resources wrap below the title when there's no room beside it (a phone, or
+   the map made bigger), instead of running off the edge. */
 .lesson-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
+}
+
+.lesson-header .actions {
+  flex-wrap: wrap;
 }
 
 .tags {
@@ -278,15 +285,6 @@
 
   .learn-main > .lesson .chat-log {
     max-height: 70vh;
-  }
-
-  /* The title gets the full width; Sources and Resources go below it. */
-  .lesson-header {
-    flex-wrap: wrap;
-  }
-
-  .lesson-header .actions {
-    flex-wrap: wrap;
   }
 
   /* Room below the conversation, so the corner buttons don't sit on top of Send. */

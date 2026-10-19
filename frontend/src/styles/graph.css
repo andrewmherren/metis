@@ -66,7 +66,14 @@
 /* --- the layered view (TECH_SPEC D58) --- */
 
 .layered-map {
-  overflow: auto;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none; /* the map handles dragging and pinching itself */
+  user-select: none;
+}
+
+.layered-map:active {
+  cursor: grabbing;
 }
 
 .layered-map svg {

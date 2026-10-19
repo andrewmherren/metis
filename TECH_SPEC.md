@@ -718,7 +718,7 @@ He likes its likeness to the start page's brain.
 - **One interface, several views** (`frontend/src/components/graph/`). Every view takes `MapViewProps`, and `ConceptMap` picks one by name: a small factory. The choice is a Dev setting (D57), so views can be compared before one becomes the default.
 - **The views:**
   - **web**, whole or following your place: the existing force-directed graph;
-  - **levels**: a layered layout by `@dagrejs/dagre` (3.1.1, MIT), foundations at the top. Labels are at reading size; the panel scrolls and has zoom steps, and the current idea scrolls into view;
+  - **levels**: a layered layout by `@dagrejs/dagre` (3.1.1, MIT), foundations at the top. Steered like the web: the wheel or a pinch zooms around the pointer, dragging pans, and buttons zoom or fit the whole map. It opens at reading size on the current idea;
   - **outline**: each branch as a list in teaching order, with what each idea builds on. No panning, and it works on a phone.
 - **Fewer lines everywhere:** every view draws only direct prerequisites, the transitive reduction (`structure.ts`). If B needs A and C needs B, a line from A to C adds nothing. What each idea needs is unchanged.
 - **Levels top-down, though the web grows bottom-up:** a top-down list matches reading order and the order lessons come in. Comparing the views is what Dev settings are for.

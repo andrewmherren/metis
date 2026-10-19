@@ -1,5 +1,5 @@
 import dagre from "@dagrejs/dagre";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Concept } from "../../api";
 import { STATUS_LABELS, statusColor } from "../statusStyle";
@@ -10,7 +10,9 @@ import type { MapViewProps } from "./types";
 const NODE_WIDTH = 168;
 const NODE_HEIGHT = 44;
 const LINE_CHARS = 24; // a label wraps onto two lines at about this many characters
-const ZOOMS = [0.5, 0.65, 0.8, 1, 1.25];
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 2.5;
+const DRAG_SLOP = 4; // pixels a press moves before it's a drag, not a click
 
 interface Placed {
   concept: Concept;
@@ -19,11 +21,18 @@ interface Placed {
   lines: string[];
 }
 
+interface View {
+  scale: number;
+  x: number; // where the map's origin sits in the panel, in pixels
+  y: number;
+}
+
 /**
  * The map in levels (TECH_SPEC D58): foundations at the top, each idea one level below the
- * last thing it builds on, laid out by dagre to keep lines from crossing. Labels are drawn at
- * reading size and the panel scrolls, so a large slice of the map is readable at once; the
- * zoom buttons trade reading size for overview. Only direct prerequisites are drawn.
+ * last thing it builds on, laid out by dagre to keep lines from crossing. Steered like the
+ * web view: the wheel or a pinch zooms around the pointer, dragging pans, and the buttons
+ * zoom or fit the whole map. It opens at reading size on the current idea. Only direct
+ * prerequisites are drawn.
  */
 export default function LayeredMap({
   concepts,
@@ -33,8 +42,8 @@ export default function LayeredMap({
   onSelect,
   height,
 }: MapViewProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(1);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
 
   const layout = useMemo(() => {
     const graph = new dagre.graphlib.Graph();
@@ -61,18 +70,101 @@ export default function LayeredMap({
     return { placed, edges, width: size.width ?? 0, height: size.height ?? 0 };
   }, [concepts]);
 
-  // The idea being learned (or pointed out) scrolls into the middle of the panel.
+  /** Zoom by `factor` keeping the map point under (px, py) in the panel where it is. */
+  const zoomAt = useCallback((factor: number, px: number, py: number) => {
+    setView((v) => {
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor));
+      const k = scale / v.scale;
+      return { scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k };
+    });
+  }, []);
+
+  const center = useCallback((x: number, y: number, scale: number) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    setView({ scale, x: panel.clientWidth / 2 - x * scale, y: panel.clientHeight / 2 - y * scale });
+  }, []);
+
+  function fit() {
+    const panel = panelRef.current;
+    if (!panel || !layout.width) return;
+    const scale = Math.max(
+      MIN_SCALE,
+      Math.min(1, panel.clientWidth / layout.width, panel.clientHeight / layout.height),
+    );
+    center(layout.width / 2, layout.height / 2, scale);
+  }
+
+  function zoomBy(factor: number) {
+    const panel = panelRef.current;
+    if (panel) zoomAt(factor, panel.clientWidth / 2, panel.clientHeight / 2);
+  }
+
+  // The idea being learned (or pointed out) comes to the middle, at reading size or closer.
   const focusKey = highlightKey ?? currentKey;
   useEffect(() => {
-    const panel = scrollRef.current;
     const target = layout.placed.find((p) => p.concept.key === focusKey);
-    if (!panel || !target) return;
-    panel.scrollTo({
-      left: target.x * zoom - panel.clientWidth / 2,
-      top: target.y * zoom - panel.clientHeight / 2,
-      behavior: "smooth",
-    });
-  }, [focusKey, layout, zoom]);
+    if (target) center(target.x, target.y, 1);
+    else center(layout.width / 2, NODE_HEIGHT * 2, 1);
+  }, [focusKey, layout, center]);
+
+  // The wheel zooms around the pointer. Not a React handler: it must cancel the page scroll.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    function wheel(event: WheelEvent) {
+      event.preventDefault();
+      const box = panel!.getBoundingClientRect();
+      zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - box.left, event.clientY - box.top);
+    }
+    panel.addEventListener("wheel", wheel, { passive: false });
+    return () => panel.removeEventListener("wheel", wheel);
+  }, [zoomAt]);
+
+  // Dragging pans; two fingers pinch to zoom. A press that barely moves is a click.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const dragged = useRef(false);
+  const pinch = useRef<number | null>(null);
+
+  function down(event: PointerEvent<HTMLDivElement>) {
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    dragged.current = false;
+    pinch.current = null;
+  }
+
+  function move(event: PointerEvent<HTMLDivElement>) {
+    const last = pointers.current.get(event.pointerId);
+    if (!last) return;
+    const now = { x: event.clientX, y: event.clientY };
+    if (pointers.current.size === 2) {
+      pointers.current.set(event.pointerId, now);
+      const [a, b] = [...pointers.current.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.current) {
+        const box = panelRef.current!.getBoundingClientRect();
+        zoomAt(distance / pinch.current, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top);
+      }
+      pinch.current = distance;
+      dragged.current = true;
+      return;
+    }
+    const dx = now.x - last.x;
+    const dy = now.y - last.y;
+    if (!dragged.current && Math.hypot(dx, dy) < DRAG_SLOP) return;
+    if (!dragged.current) event.currentTarget.setPointerCapture(event.pointerId);
+    dragged.current = true;
+    pointers.current.set(event.pointerId, now);
+    setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+  }
+
+  function up(event: PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(event.pointerId);
+    pinch.current = null;
+  }
+
+  function select(concept: Concept) {
+    if (!dragged.current) onSelect?.(concept);
+  }
 
   // A hovered branch option: its branch stays bright, the rest dims.
   const branch = useMemo(() => {
@@ -82,93 +174,79 @@ export default function LayeredMap({
   }, [concepts, highlightKey]);
   const dim = (key: string) => branch !== null && !branch.has(key);
 
-  function step(by: number) {
-    const at = ZOOMS.indexOf(zoom);
-    setZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, at + by))]);
-  }
-
   return (
     <div className={`graph ${height === undefined ? "fill" : ""}`}>
       <div
         className="graph-canvas layered-map"
-        ref={scrollRef}
+        ref={panelRef}
         style={height ? { height } : undefined}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
       >
-        <svg
-          width={layout.width * zoom}
-          height={layout.height * zoom}
-          viewBox={`0 0 ${layout.width} ${layout.height}`}
-          role="group"
-          aria-label="The course map, in levels"
-        >
-          {layout.edges.map((edge) => (
-            <path
-              key={edge.id}
-              className={`layered-edge ${dim(edge.from) || dim(edge.to) ? "dim" : ""}`}
-              d={path(edge.points)}
-            />
-          ))}
-          {layout.placed.map(({ concept, x, y, lines }) => (
-            <g
-              key={concept.key}
-              className={[
-                "layered-node",
-                concept.key === currentKey ? "current" : "",
-                concept.key === nextKey ? "next" : "",
-                dim(concept.key) ? "dim" : "",
-              ].join(" ")}
-              transform={`translate(${x - NODE_WIDTH / 2}, ${y - NODE_HEIGHT / 2})`}
-              role="button"
-              tabIndex={0}
-              aria-label={`${concept.title}: ${STATUS_LABELS[concept.status]}`}
-              onClick={() => onSelect?.(concept)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") onSelect?.(concept);
-              }}
-            >
-              <title>{`${concept.title}: ${STATUS_LABELS[concept.status]}`}</title>
-              <rect
-                className="layered-box"
-                width={NODE_WIDTH}
-                height={NODE_HEIGHT}
-                rx={8}
-                style={{ stroke: statusColor(concept.status) }}
+        <svg width="100%" height="100%" role="group" aria-label="The course map, in levels">
+          <g transform={`translate(${view.x}, ${view.y}) scale(${view.scale})`}>
+            {layout.edges.map((edge) => (
+              <path
+                key={edge.id}
+                className={`layered-edge ${dim(edge.from) || dim(edge.to) ? "dim" : ""}`}
+                d={path(edge.points)}
               />
-              <rect
-                width={6}
-                height={NODE_HEIGHT}
-                rx={3}
-                style={{ fill: statusColor(concept.status) }}
-              />
-              {lines.map((line, i) => (
-                <text key={i} x={14} y={NODE_HEIGHT / 2 + (i - (lines.length - 1) / 2) * 14 + 4}>
-                  {line}
-                </text>
-              ))}
-            </g>
-          ))}
+            ))}
+            {layout.placed.map(({ concept, x, y, lines }) => (
+              <g
+                key={concept.key}
+                className={[
+                  "layered-node",
+                  concept.key === currentKey ? "current" : "",
+                  concept.key === nextKey ? "next" : "",
+                  dim(concept.key) ? "dim" : "",
+                ].join(" ")}
+                transform={`translate(${x - NODE_WIDTH / 2}, ${y - NODE_HEIGHT / 2})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${concept.title}: ${STATUS_LABELS[concept.status]}`}
+                onClick={() => select(concept)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") onSelect?.(concept);
+                }}
+              >
+                <title>{`${concept.title}: ${STATUS_LABELS[concept.status]}`}</title>
+                <rect
+                  className="layered-box"
+                  width={NODE_WIDTH}
+                  height={NODE_HEIGHT}
+                  rx={8}
+                  style={{ stroke: statusColor(concept.status) }}
+                />
+                <rect
+                  width={6}
+                  height={NODE_HEIGHT}
+                  rx={3}
+                  style={{ fill: statusColor(concept.status) }}
+                />
+                {lines.map((line, i) => (
+                  <text key={i} x={14} y={NODE_HEIGHT / 2 + (i - (lines.length - 1) / 2) * 14 + 4}>
+                    {line}
+                  </text>
+                ))}
+              </g>
+            ))}
+          </g>
         </svg>
       </div>
       <Legend>
         <li className="layered-zoom">
-          <button
-            type="button"
-            className="link"
-            disabled={zoom === ZOOMS[0]}
-            onClick={() => step(-1)}
-            aria-label="Zoom out"
-          >
+          <button type="button" className="link" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out">
             −
           </button>
-          {Math.round(zoom * 100)}%
-          <button
-            type="button"
-            className="link"
-            disabled={zoom === ZOOMS[ZOOMS.length - 1]}
-            onClick={() => step(1)}
-            aria-label="Zoom in"
-          >
+          {Math.round(view.scale * 100)}%
+          <button type="button" className="link" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
             +
+          </button>
+          <button type="button" className="link small" onClick={fit}>
+            Fit
           </button>
         </li>
       </Legend>
