@@ -102,7 +102,8 @@ resource "aws_cognito_managed_login_branding" "web" {
   }
 
   dynamic "asset" {
-    for_each = { LIGHT = "#2f6f5e", DARK = "#5fb39a" } # --accent, light and dark
+    # --accent, light and dark. Cognito wants logos between 1:1 and 4:1 wide (280x72).
+    for_each = { LIGHT = "#2f6f5e", DARK = "#5fb39a" }
     content {
       category   = "FORM_LOGO"
       color_mode = asset.key
