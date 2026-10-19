@@ -188,7 +188,7 @@ _FIELDS = frozenset(
         *("level", "note"),
         # feedback context: the browser's and the map's
         *("client", "curriculumId", "lessonId", "phase", "lastAction", "viewport"),
-        *("snapshot", "open_session", "lesson_id", "messages", "role", "text"),
+        *("snapshot", "open_session", "lesson_id", "messages", "role", "text", "mode"),
         # standings, which are keys in `standings`
         *("new", "learning", "passed", "unproven"),
     }
@@ -197,7 +197,7 @@ _FIELDS = frozenset(
 _APP_VALUES = frozenset(
     {
         *("status", "error", "code", "task", "provider", "model", "effort", "reason"),
-        *("branch_mode", "load_zone", "standing", "before", "after", "role"),
+        *("branch_mode", "load_zone", "standing", "before", "after", "role", "mode"),
         "standing_changes",  # "learning → passed"
     }
 )

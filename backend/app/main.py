@@ -208,7 +208,12 @@ def _audit_error(request: Request, exc: Exception, code: int) -> None:
         audit.record(
             audit.Kind.ERROR,
             f"{type(exc).__name__} on {request.method} {request.url.path} → {code}",
-            data={"error": type(exc).__name__, "status": code},
+            data={
+                "error": type(exc).__name__,
+                "status": code,
+                "method": request.method,
+                "path": request.url.path,
+            },
             sensitive={"message": str(exc), "traceback": traceback.format_exc()},
         )
 

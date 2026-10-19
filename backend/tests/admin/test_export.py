@@ -85,3 +85,15 @@ def test_the_full_level_quotes_everything_inside_its_tag():
     assert md.count("</untrusted_feedback id=") == 1  # only the export's own, with its id
     assert '"summary": "check round on fraction_basics"' in md
     assert "learner@example.test" not in md
+
+
+def test_api_paths_become_the_apps_own_route_templates():
+    """Against the real app: FastAPI nests included routers, which a plain route list misses."""
+    from app.api.admin import route_finder
+    from app.main import app
+
+    route_of = route_finder(app)
+    assert route_of(f"/api/admin/users/{LESSON}") == "/api/admin/users/{learner_id}"
+    assert route_of("/api/session") == "/api/session"
+    assert route_of(f"/api/lessons/{LESSON}/reply") == "/api/lessons/{lesson_id}/reply"
+    assert route_of("/api/run-this-now") is None

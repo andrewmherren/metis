@@ -1,14 +1,15 @@
 """The admin dashboard's API (TECH_SPEC D38). Every route is for admins only (app.admin)."""
 
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from starlette.routing import compile_path
 
 from app.accounts.directory import AccountDirectory
 from app.accounts.invites import Invite, Invites
@@ -369,19 +370,21 @@ def export_feedback(
             ]
         )
     markdown = feedback_markdown(
-        get_settings().app_name, level, notes, filters, now, _route_of(request)
+        get_settings().app_name, level, notes, filters, now, route_finder(request.app)
     )
     return FeedbackExportOut(
         filename=f"feedback-{level.value}-{now:%Y%m%d-%H%M}.md", markdown=markdown
     )
 
 
-def _route_of(request: Request):
-    """An API path's route template (`/api/lessons/{lesson_id}/reply`), if it's one of ours."""
-    routes = [r for r in request.app.routes if isinstance(r, APIRoute)]
+def route_finder(app: FastAPI) -> Callable[[str], str | None]:
+    """An API path's route template (`/api/lessons/{lesson_id}/reply`), if it's one of ours.
+    From the OpenAPI document: FastAPI's own route list nests included routers in private
+    wrappers."""
+    patterns = [(compile_path(path)[0], path) for path in app.openapi()["paths"]]
 
     def route_of(path: str) -> str | None:
-        return next((r.path for r in routes if r.path_regex.match(path)), None)
+        return next((template for regex, template in patterns if regex.match(path)), None)
 
     return route_of
 
