@@ -17,6 +17,7 @@
     "@types/d3-force": "3.0.10",
     "d3-force": "3.0.0",
     "oidc-client-ts": "3.5.0",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-force-graph-2d": "1.29.2",

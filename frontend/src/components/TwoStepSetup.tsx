@@ -1,3 +1,4 @@
+import { QRCodeSVG } from "qrcode.react";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { useAccount } from "../account";
@@ -72,8 +73,19 @@ export default function TwoStepSetup() {
         <form onSubmit={confirm}>
           <ol className="small">
             <li>
-              In your authenticator app, add an account with this key, or{" "}
-              <a href={setup.uri}>open it on this phone</a>:
+              Scan this with your authenticator app:
+              {/* Drawn here, from the setup link: the secret goes to no other site. Dark on
+                  light in either theme, which is what scanners read best. */}
+              <QRCodeSVG
+                className="two-step-qr"
+                value={setup.uri}
+                size={176}
+                marginSize={2}
+                bgColor="#ffffff"
+                fgColor="#000000"
+                title="Two-step sign-in setup code"
+              />
+              Or <a href={setup.uri}>open it on this phone</a>, or enter this key:
               <code className="two-step-secret">{setup.secret}</code>
             </li>
             <li>Enter the 6-digit code it shows:</li>

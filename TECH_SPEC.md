@@ -609,6 +609,7 @@ The pentest (docs/reviews/2026-10-18-pentest.md, S36) found that D44's check, "C
   - The session must have signed in after enrolment. Since the user's MFA is then on, that sign-in used a code. Otherwise the error is `admin_sign_in_again`.
 - **Alerts:** an EventBridge rule on Cognito's `AssociateSoftwareToken` and `SetUserMFAPreference`. The app's own setup also logs `two_step_enabled`, so that rule firing on its own means a change made outside the app.
 - **Alternative considered:** Cognito's `amr` claim, which only ID tokens carry, and the API sees access tokens.
+- **Setup shows a QR code** of the `otpauth://` link, since most people scan rather than type. It's drawn in the browser with `qrcode.react` 4.2.0 (ISC, no dependencies of its own) as SVG elements: the secret goes to no other site, and the CSP is unchanged.
 
 ### D49. Feedback exports in two levels: **Decided** (2026-10-19)
 The pentest's S38: D47's export put learners' and the model's text in a file that Claude Code reads with a shell in reach. That's indirect prompt injection, and once sign-ups open anyone could write a note. S40: it also carried emails.
