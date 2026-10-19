@@ -190,6 +190,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
 
   Practice this once before you need it.
 - **Replace the server** (a newer ECS image, a bigger size): `docker compose run --rm terraform apply -replace=aws_instance.server`. The data disk moves to the new server. Updates to the server's OS arrive this way, not by patching in place.
+- **Rebuilding the user pool** (a setting Cognito can only set at creation): every sign-in account is lost, but the app's accounts stay. Each user signs up again and signs in once, then an admin moves their history to the new user from the api container (SSM shell on the server, then `docker exec` into the api container): `python -m app.accounts.relink <email>` shows what it would do, and `--apply` does it. Deletion protection must be off first (Cognito console > the pool > Settings).
 - **Rotate the SES SMTP key yearly:** `docker compose run --rm terraform apply -replace=aws_iam_access_key.smtp`, like replacing the server. The API restarts with the new password. The key only works from the server's address, as `no-reply@`.
 - **Rotate a secret:** taint its `random_password` and apply. The services restart with the new value.
   - `SECRETS_KEY` makes keys saved in the dashboard unreadable, so enter them again afterwards.

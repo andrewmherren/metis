@@ -35,6 +35,7 @@ class SecurityKind(StrEnum):
     ADMIN_SECRET_CHANGED = "admin_secret_changed"  # a model key set or removed (D42)
     INVITED = "invited"  # an email added to the invite list
     INVITE_REVOKED = "invite_revoked"
+    ACCOUNT_RELINKED = "account_relinked"  # moved to a new sign-in user (app.accounts.relink)
 
 
 def record_security(

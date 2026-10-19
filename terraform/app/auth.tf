@@ -4,9 +4,14 @@
 # trust them. Free up to 10,000 monthly users.
 
 resource "aws_cognito_user_pool" "main" {
-  name                     = var.name
-  user_pool_tier           = "ESSENTIALS" # managed login and refresh rotation; free to 10,000 users
-  username_attributes      = ["email"]
+  name                = var.name
+  user_pool_tier      = "ESSENTIALS" # managed login and refresh rotation; free to 10,000 users
+  username_attributes = ["email"]
+  # Drew@x and drew@x are one user (pentest S35). Changing this replaces the pool, and with it
+  # every sign-in account: app/accounts/relink.py moves an account's history to its new user.
+  username_configuration {
+    case_sensitive = false
+  }
   auto_verified_attributes = ["email"]
   deletion_protection      = "ACTIVE" # the accounts: delete by hand, deliberately
   # Optional: whoever sets up an authenticator is asked for a code at every sign-in. Admin
