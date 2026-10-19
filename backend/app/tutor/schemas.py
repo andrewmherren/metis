@@ -49,8 +49,14 @@ class Lesson(BaseModel):
     example: str = Field(
         description=f"One concrete, everyday example: a short paragraph, or two. {_FORMAT}"
     )
+    key_points: list[str] = Field(
+        description="The 1 to 3 distinct things the learner must understand from this "
+        "lesson, each a short sentence, in the order taught. One for a small idea; more only "
+        "for genuinely separate parts. Never the same point reworded"
+    )
     check_question: str = Field(
-        description="One question the learner must answer in their own words (not yes/no)"
+        description="One question on the first key point, which the learner must answer in "
+        "their own words (not yes/no)"
     )
     new_terms: list[str] = Field(description="Every term this lesson introduces and defines")
 

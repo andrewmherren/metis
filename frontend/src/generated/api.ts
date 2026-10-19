@@ -1783,6 +1783,10 @@ export interface components {
             question_open: boolean;
             /** Confidence */
             confidence: number;
+            /** Question Number */
+            question_number: number | null;
+            /** Questions */
+            questions: number | null;
             /** Is Quick Check */
             is_quick_check: boolean;
             /** Can Advance */

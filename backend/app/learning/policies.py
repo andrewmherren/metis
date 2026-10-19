@@ -4,13 +4,23 @@ from dataclasses import dataclass, field
 
 from app.accounts import PlanLimits, UsagePolicy
 from app.config import Settings
-from app.engine import LoadGauge, PathPolicies, SessionPolicy, load_gauge, path_policies
+from app.engine import (
+    CheckPolicy,
+    KeyPointChecks,
+    LoadGauge,
+    PathPolicies,
+    SessionPolicy,
+    check_policy,
+    load_gauge,
+    path_policies,
+)
 
 
 @dataclass(frozen=True)
 class LearningPolicies:
     path: PathPolicies = field(default_factory=PathPolicies)  # what to teach next
     session: SessionPolicy = field(default_factory=SessionPolicy)  # how a session runs
+    checks: CheckPolicy = field(default_factory=KeyPointChecks)  # a lesson's questions (D65)
     gauge: LoadGauge = field(default_factory=load_gauge)  # the learning gauge (D26)
     usage: UsagePolicy = field(default_factory=PlanLimits)  # limits by learner/plan (D27)
     continuous_placement: bool = True  # reassess after each lesson learned (D24)
@@ -24,6 +34,7 @@ def build_policies(settings: Settings) -> LearningPolicies:
             retrieve_every_n_lessons=settings.retrieve_every_n_lessons,
         ),
         session=SessionPolicy(max_follow_ups=settings.max_check_follow_ups),
+        checks=check_policy(settings.lesson_checks),
         gauge=load_gauge(settings.load_gauge, settings.daily_study_minutes),
         usage=PlanLimits(
             settings.anonymous_max_curricula,

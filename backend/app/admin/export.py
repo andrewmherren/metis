@@ -186,7 +186,7 @@ _FIELDS = frozenset(
         *("gaps", "why", "branch_mode", "focus", "focus_area", "last_concept", "probe_results"),
         *("lessons_since_verification", "lessons_since_retrieval", "load_zone", "standings"),
         *("judged_known", "skipped", "nudges", "sessions", "taught", "standing", "before"),
-        *("after", "about", "parked", "concepts_discarded"),
+        *("after", "about", "parked", "concepts_discarded", "key_point", "key_points"),
         # what `sensitive` holds (a length marker below "full"; text at "full")
         *("system", "prompt", "output", "message", "traceback", "topic", "question", "answer"),
         *("short_answer", "follow_up", "round", "feedback", "misconceptions", "conversation"),

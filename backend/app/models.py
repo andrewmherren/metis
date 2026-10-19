@@ -373,6 +373,10 @@ class LessonRow(Base):
     version: Mapped[int] = mapped_column(default=1, server_default="1")
     # The map's level when the lesson was written; a rewrite brings it up to date (D54).
     level: Mapped[str | None] = mapped_column(String(8))
+    # Its check so far (TECH_SPEC D65; app/learning/checks.py): {"points": [key points],
+    # "rounds": [{"point", "score"}], "questions": [every question it asked]}. Empty for
+    # quick checks and for lessons from before key points.
+    check_progress: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     # The message the latest rewrite came before: the chat marks it there (D54).
     rewritten_at: Mapped[int | None]
 

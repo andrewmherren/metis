@@ -104,15 +104,25 @@ class LearnerModel:
         """Load previously persisted state as-is (no rescheduling)."""
         self._states[concept_id] = state
 
-    def record_lesson_answer(self, concept_id: str, score: float, now: datetime) -> ConceptState:
-        """Fold a lesson's graded answer into the moving average; PASSED once it's high enough."""
+    def average_after(self, concept_id: str, score: float) -> float:
+        """The moving average of lesson scores if this one were added."""
+        previous = self.state(concept_id).mastery
+        return previous + self.policy.learning_rate * (score - previous)
+
+    def record_lesson_answer(
+        self, concept_id: str, score: float, now: datetime, passes: bool | None = None
+    ) -> ConceptState:
+        """Fold a lesson's graded answer into the moving average. PASSED once it's high
+        enough, or as `passes` says when the lesson's check policy decides (D65); passing
+        that way raises the average to the threshold, for the reviews that follow."""
         _check_unit_interval("score", score)
         previous = self.state(concept_id)
-        mastery = previous.mastery + self.policy.learning_rate * (score - previous.mastery)
+        mastery = self.average_after(concept_id, score)
         state = replace(previous, mastery=mastery, attempts=previous.attempts + 1, last_seen=now)
         if previous.standing is Standing.PASSED:
             return self._set(concept_id, self._check_result(state, previous, score, now))
-        if mastery >= self.policy.mastery_threshold:
+        if passes if passes is not None else mastery >= self.policy.mastery_threshold:
+            state = replace(state, mastery=max(mastery, self.policy.mastery_threshold))
             return self._set(concept_id, self._pass(state, previous, now))
         # Still working on it. An UNPROVEN concept stays cleared while it's being re-taught.
         standing = (

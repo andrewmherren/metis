@@ -3,7 +3,8 @@
 Each reply reads what it needs, closes the transaction, lets the tutor grade or answer, then
 writes in a short transaction that locks the lesson and checks its version, so a double-click
 or a retry can't lose a message (TECH_SPEC D31). The rules (follow-up limits, practice,
-when a session ends) come from the engine's SessionPolicy (TECH_SPEC D31).
+when a session ends) come from the engine's SessionPolicy (TECH_SPEC D31); what each of a
+lesson's questions is about and when it's passed, from its CheckPolicy (D65).
 """
 
 import copy
@@ -13,9 +14,19 @@ from dataclasses import dataclass, replace
 from app import audit
 from app.audit.context import set_ids
 from app.domain import ChatMode, Complexity, Message
-from app.engine import ConceptGraph, LearnerModel, LoadReading, Reason, Standing, is_quick_check
+from app.engine import (
+    ConceptGraph,
+    GradedRound,
+    LearnerModel,
+    LessonCheck,
+    LoadReading,
+    Reason,
+    Standing,
+    is_quick_check,
+)
 from app.errors import ErrorCode
 from app.learning.base import MapContext, UseCase
+from app.learning.checks import lesson_check, questions_asked, record_question, record_round
 from app.learning.curricula import MAX_TEXT_LENGTH, clean
 from app.learning.errors import Conflict, InvalidInput
 from app.learning.path import Path, set_focus
@@ -50,6 +61,11 @@ class _Read:
     complexity: Complexity  # how lessons on this map are pitched (D28)
     reading: LoadReading  # the gauge before this message, for validation (D26)
     sources: list[Source]  # what the lesson cites so far (D33)
+    check: LessonCheck  # its key points and graded rounds (D65)
+    asked: list[str]  # every check question it has asked
+
+    def point_text(self, point: int | None) -> str | None:
+        return self.check.points[point] if point is not None else None
 
     @property
     def taught(self) -> Taught | None:
@@ -94,9 +110,10 @@ class Lessons(UseCase):
         if read.question_open:
             return self._result(read.ctx, self._repo.lesson(lesson_id), round_done=False)
         graph, key, cleared = read.ctx.graph, read.key, read.ctx.learner.cleared()
+        point = read.point_text(self._policies.checks.next_point(read.check))
         self._end_read()
         question = self._tutor.write_check_question(
-            graph, key, cleared, read.complexity, read.taught
+            graph, key, cleared, read.complexity, read.taught, point, read.asked
         )
         lesson = self._lock(read)
         self._open_round(lesson, question)
@@ -132,10 +149,14 @@ class Lessons(UseCase):
         if ask_again:
             asked = [Turn(m.role, m.text, m.mode) for m in read.messages if m.mode == "ask"]
             taught = Taught(explanation, tuple(asked[-TAUGHT_DISCUSSION_TURNS:]))
+            # The key points stay: they're what the rounds so far were graded on.
+            point = read.point_text(self._policies.checks.next_point(read.check))
             question = (
                 content.check_question
                 if read.round_start == 0
-                else self._tutor.write_check_question(graph, key, cleared, read.complexity, taught)
+                else self._tutor.write_check_question(
+                    graph, key, cleared, read.complexity, taught, point, read.asked
+                )
             )
 
         lesson = self._lock(read)
@@ -195,10 +216,20 @@ class Lessons(UseCase):
         transcript.append(Turn("learner", answer))
         must_finish = policy.must_finish_round(read.reason, read.follow_ups)
         learner_before = copy.deepcopy(read.ctx.learner)
+        checks = self._policies.checks
+        # The round open now was aimed at this point when it was asked: the rounds haven't
+        # changed since, so the policy names the same one.
+        point = checks.next_point(read.check)
         self._end_read()
 
         turn = self._tutor.continue_check(
-            graph, key, transcript, must_finish, read.complexity, read.taught
+            graph,
+            key,
+            transcript,
+            must_finish,
+            read.complexity,
+            read.taught,
+            read.point_text(point),
         )
         if not turn.done:
             lesson = self._lock(read)
@@ -223,18 +254,30 @@ class Lessons(UseCase):
         # Grade on a copy first: a lesson continues with a new question, which the tutor
         # writes for what the learner knows *after* this round, before anything is saved.
         now = self._clock()
+        graded = GradedRound(point, turn.score)
+        check = read.check.after(graded)
+        by_average = (
+            learner_before.average_after(key, turn.score) >= learner_before.policy.mastery_threshold
+        )
+        passes = None if is_quick_check(read.reason) else checks.passes(check, by_average)
         preview = copy.deepcopy(learner_before)
-        policy.grade_round(graph, preview, key, read.reason, turn.score, now)
+        policy.grade_round(graph, preview, key, read.reason, turn.score, now, passes)
         next_question = None
         if policy.asks_again(read.reason, preview.standing(key)):
             next_question = self._tutor.write_check_question(
-                graph, key, preview.cleared(), read.complexity, read.taught
+                graph,
+                key,
+                preview.cleared(),
+                read.complexity,
+                read.taught,
+                read.point_text(checks.next_point(check)),
+                read.asked,
             )
 
         lesson = self._lock(read)
         read.ctx.forget_learner()  # re-read the learner in this transaction, then grade it
         learner = read.ctx.learner
-        outcome = policy.grade_round(graph, learner, key, read.reason, turn.score, now)
+        outcome = policy.grade_round(graph, learner, key, read.reason, turn.score, now, passes)
         curriculum = read.ctx.curriculum
         if outcome.probe_known is not None:
             curriculum.probe_results = {**curriculum.probe_results, key: outcome.probe_known}
@@ -242,6 +285,8 @@ class Lessons(UseCase):
         if curriculum.focus_concept == key and learner.standing(key) is Standing.PASSED:
             set_focus(curriculum, None)
 
+        if outcome.counted and not is_quick_check(read.reason):
+            record_round(lesson, graded)  # practice after passing doesn't count (D34)
         lesson.score = turn.score
         lesson.misconceptions = turn.misconceptions
         lesson.passed = learner.standing(key) is Standing.PASSED
@@ -276,6 +321,8 @@ class Lessons(UseCase):
                 "score": turn.score,
                 "practice": not outcome.counted,
                 "confidence": policy.confidence(learner, key),
+                "key_point": point,
+                "key_points": len(read.check.points),
                 "standing_changes": changed,
                 "focus_after": curriculum.focus_concept,
             },
@@ -377,6 +424,8 @@ class Lessons(UseCase):
             complexity=Complexity(ctx.curriculum.complexity),
             reading=self._gauge.reading(),
             sources=[Source.from_json(s) for s in lesson.sources],
+            check=lesson_check(lesson),
+            asked=questions_asked(lesson),
         )
 
     def _lock(self, read: _Read) -> LessonRow:
@@ -396,6 +445,7 @@ class Lessons(UseCase):
     @classmethod
     def _open_round(cls, lesson: LessonRow, question: str) -> None:
         cls._append(lesson, Message("tutor", question))
+        record_question(lesson, question)
         lesson.round_start = len(lesson.messages) - 1
         lesson.follow_ups = 0
         lesson.question_open = True

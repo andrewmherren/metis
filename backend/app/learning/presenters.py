@@ -4,6 +4,7 @@ from datetime import datetime
 
 from app.domain import Complexity, ConceptStatus, CurriculumStatus
 from app.engine import (
+    CheckPolicy,
     ConceptGraph,
     LearnerModel,
     Reason,
@@ -14,6 +15,7 @@ from app.engine import (
     priorities,
     recommended_lessons_to_goal,
 )
+from app.learning.checks import lesson_check
 from app.learning.repository import messages
 from app.learning.views import (
     AssessmentView,
@@ -137,10 +139,16 @@ def session_view(
     graph: ConceptGraph,
     learner: LearnerModel,
     policy: SessionPolicy,
+    checks: CheckPolicy,
     up_next: UpNext | None = None,
 ) -> SessionView:
     reason = Reason(lesson.reason)
     standing = learner.standing(lesson.concept_key)
+    check = lesson_check(lesson)
+    passed = standing is Standing.PASSED
+    progress = (
+        None if is_quick_check(reason) or passed or lesson.finished_at else checks.progress(check)
+    )
     return SessionView(
         id=lesson.id,
         concept_key=lesson.concept_key,
@@ -159,7 +167,12 @@ def session_view(
         messages=messages(lesson.messages),
         finished=lesson.finished_at is not None,
         question_open=lesson.finished_at is None and lesson.question_open,
-        confidence=policy.confidence(learner, lesson.concept_key),
+        # The meter: as the check policy sees it (D65), full once the idea is passed.
+        confidence=1.0
+        if passed
+        else checks.understanding(check, policy.confidence(learner, lesson.concept_key)),
+        question_number=progress.question if progress else None,
+        questions=progress.of if progress else None,
         is_quick_check=is_quick_check(reason),
         can_advance=policy.can_advance(reason, standing),
         can_move_on=lesson.finished_at is None and policy.can_move_on(reason, standing),

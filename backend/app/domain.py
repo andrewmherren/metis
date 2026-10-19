@@ -44,6 +44,7 @@ ChatMode = Literal["answer", "ask"]  # answering the tutor's check, or asking th
 Role = Literal["tutor", "learner"]
 LinkSource = Literal["search", "model"]  # how "Resources" finds links
 GaugeName = Literal["signals"]  # LoadGauge implementations
+LessonChecksName = Literal["key_points", "moving_average"]  # CheckPolicy (TECH_SPEC D65)
 LLMProvider = Literal["anthropic", "openai", "ollama", "fake"]  # "fake": canned, no model
 
 

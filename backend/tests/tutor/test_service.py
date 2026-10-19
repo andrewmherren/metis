@@ -46,6 +46,7 @@ CYCLIC = GeneratedCurriculum(
 LESSON = Lesson(
     explanation="A share is a small piece of a company.",
     example="Owning 1 of 100 pizza slices.",
+    key_points=["A share is part ownership of a company."],
     check_question="In your own words, what do you own when you buy a share?",
     new_terms=["share"],
 )
@@ -355,7 +356,9 @@ def test_lessons_and_checks_are_pitched_at_the_maps_complexity(graph):
 
     llm = FakeLLM(
         [
-            Lesson(explanation="E", example="X", new_terms=[], check_question="Q?"),
+            Lesson(
+                explanation="E", example="X", new_terms=[], key_points=["P"], check_question="Q?"
+            ),
             CheckTurn(done=True, score=0.9, reply="Good.", misconceptions=[]),
         ]
     )

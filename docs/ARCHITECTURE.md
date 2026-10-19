@@ -41,7 +41,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `migrate.py` | Runs migrations under a Postgres advisory lock; the production image runs it on start (D41). |
 | `api/` | Routes, request and response schemas, learner-facing wording for codes, dependency wiring, load limits. `internal.py` answers the app's own infrastructure (Cognito's sign-up check, D45). |
 
-**Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, the learning gauge, priority, sign-in provider, usage policy, payments, the job queue, the two personal-info scanners (D62).
+**Swappable by design** (each a Protocol with a factory, built from settings): LLM providers, the researcher, model profiles and their assignment, branch/verification/retrieval policies, session rules, a lesson's check policy (D65), the learning gauge, priority, sign-in provider, usage policy, payments, the job queue, the two personal-info scanners (D62).
 
 ## One request, end to end: answering a check question
 

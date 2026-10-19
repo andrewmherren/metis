@@ -177,15 +177,23 @@ class Tutor:
         known: Iterable[str],
         complexity: Complexity = Complexity.EASY,
         taught: Taught | None = None,
+        point: str | None = None,
+        asked: Sequence[str] = (),
     ) -> str:
         """A question for placement, review or verification (no lesson first), or the next
-        question in a lesson, kept to what it taught (`taught`, D53)."""
+        question in a lesson, kept to what it taught (`taught`, D53): about `point` when
+        its check policy names one, and unlike the questions already `asked` (D65)."""
         known_ids = set(known)
         check = self._generate(
             Task.QUESTION,
             system=prompts.tutor_system(complexity),
             prompt=prompts.check_question_prompt(
-                graph[concept_id], [c for c in graph if c.id in known_ids], complexity, taught
+                graph[concept_id],
+                [c for c in graph if c.id in known_ids],
+                complexity,
+                taught,
+                point,
+                asked,
             ),
             output_type=CheckQuestion,
         )
@@ -201,6 +209,7 @@ class Tutor:
         must_finish: bool,
         complexity: Complexity = Complexity.EASY,
         taught: Taught | None = None,
+        point: str | None = None,
     ) -> CheckTurn:
         """The tutor's next move in a knowledge-check conversation: follow up, or finish.
         In a lesson, it sees what was taught, so it agrees with the tutor (D53)."""
@@ -211,7 +220,9 @@ class Tutor:
         turn = self._generate(
             Task.GRADING,
             system=prompts.checker_system(complexity),
-            prompt=prompts.check_turn_prompt(graph[concept_id], transcript, must_finish, taught),
+            prompt=prompts.check_turn_prompt(
+                graph[concept_id], transcript, must_finish, taught, point
+            ),
             output_type=CheckTurn,
         )
         # Scores feed the learner model directly; an out-of-range one means the output is broken.

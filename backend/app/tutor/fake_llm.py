@@ -229,6 +229,8 @@ def _lesson(prompt: str, parked_questions: list[str]) -> Lesson:
     return Lesson(
         explanation=explanation,
         example=f"(Fake example) An everyday example of {title}.",
+        # Two, so a lesson takes two strong answers, as it did before key points (D65).
+        key_points=[f"(Fake) What {title} means.", f"(Fake) Why {title} matters."],
         check_question=f"In your own words, what is {title}?",
         new_terms=[],
     )

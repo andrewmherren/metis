@@ -131,6 +131,8 @@ class SessionView:
     finished: bool
     question_open: bool  # a check question waits; False: "More questions" or "Next lesson"
     confidence: float  # 0..1: the tutor's confidence that the learner has this concept
+    question_number: int | None  # "Question 2 of 3" while a lesson's check counts (D65)
+    questions: int | None
     is_quick_check: bool  # a single round (review, verify, probe, retrieval)
     can_advance: bool  # "Next lesson"
     can_move_on: bool  # "Move on anyway"

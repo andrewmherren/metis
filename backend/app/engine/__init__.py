@@ -4,6 +4,16 @@ Pure, deterministic domain logic with no I/O, LLM calls or clock reads (callers 
 The LLM generates the concept graph and grades answers; this package owns everything else.
 """
 
+from app.engine.checks import (
+    MAX_KEY_POINTS,
+    CheckPolicy,
+    GradedRound,
+    KeyPointChecks,
+    LessonCheck,
+    MovingAverageChecks,
+    Progress,
+    check_policy,
+)
 from app.engine.graph import Concept, ConceptGraph, GraphError
 from app.engine.learner import (
     CLEARED,
@@ -63,6 +73,14 @@ from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, 
 from app.engine.session import QUICK_CHECKS, RoundOutcome, SessionPolicy, is_quick_check
 
 __all__ = [
+    "MAX_KEY_POINTS",
+    "CheckPolicy",
+    "GradedRound",
+    "KeyPointChecks",
+    "LessonCheck",
+    "MovingAverageChecks",
+    "Progress",
+    "check_policy",
     "CLEARED",
     "MAX_PRIORITY_ADJUSTMENT",
     "MIN_PRIORITY_ADJUSTMENT",

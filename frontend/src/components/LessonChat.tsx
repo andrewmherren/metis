@@ -285,6 +285,13 @@ function LessonBar({
       <div className="confidence-row">
         <span className="small">
           Your understanding: <strong>{percent}%</strong>
+          {/* One question per key point of the lesson (TECH_SPEC D65). */}
+          {lesson.question_number !== null && lesson.questions !== null && (
+            <span className="muted question-count">
+              {" "}
+              · Question {lesson.question_number} of {lesson.questions}
+            </span>
+          )}
         </span>
         <span className="meter wide" aria-label={`Your understanding: ${percent}%`}>
           <span style={{ width: `${percent}%` }} />

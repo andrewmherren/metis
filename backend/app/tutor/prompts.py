@@ -215,8 +215,11 @@ Rules:
 - If you must use any other term, define it in plain words right there, and list it in \
 new_terms.
 - About {level.words} words, {level.example}, then {level.question}.
-- The question must be answerable from what this lesson explains: harder levels ask for \
-deeper reasoning about it, never for facts it doesn't give."""
+- List the lesson's key points: 1 to 3 distinct things to understand, as many as the \
+material really has. Each will get its own check question, so never list the same idea \
+twice in different words.
+- The question is about the first key point, and must be answerable from what this lesson \
+explains: harder levels ask for deeper reasoning about it, never for facts it doesn't give."""
     missing = list(gaps)
     if missing:
         prompt += (
@@ -257,8 +260,24 @@ def check_question_prompt(
     known: Iterable[Concept],
     complexity: Complexity = Complexity.EASY,
     taught: Taught | None = None,
+    point: str | None = None,
+    asked: Sequence[str] = (),
 ) -> str:
     if taught is not None:
+        aim = (
+            f"Ask about this key point of the lesson:\n- {point}"
+            if point
+            else "Ask about any part of it, from an angle no earlier question took."
+        )
+        earlier = ""
+        if asked:
+            # Model-written, but in a conversation the learner steered: fenced (review S5).
+            listed = "\n".join(f"- {_untrusted(q)}" for q in asked)
+            earlier = (
+                "\n\nQuestions already asked in this lesson. Don't repeat or reword any of "
+                "them; if the point is the same, come at it from a genuinely different side:\n"
+                + listed
+            )
         return f"""\
 Write one more question to check the learner's understanding of this concept, which they \
 are learning now:
@@ -266,10 +285,11 @@ are learning now:
 
 {_taught_section(taught)}
 
+{aim}{earlier}
+
 Write {LEVELS[complexity].question}. Ask only about what the lesson and the tutor's replies \
 covered: a harder level asks for deeper reasoning about that material, never for facts, \
-terms or cases it didn't cover. Take a different angle from questions already asked. It \
-should be open and answerable in a few sentences."""
+terms or cases it didn't cover. It should be open and answerable in a few sentences."""
     return f"""\
 Write one question to check whether the learner already understands this concept, without \
 teaching it first:
@@ -287,6 +307,7 @@ def check_turn_prompt(
     transcript: Sequence[Turn],
     must_finish: bool,
     taught: Taught | None = None,
+    point: str | None = None,
 ) -> str:
     lines = []
     for turn in transcript:
@@ -313,6 +334,8 @@ whether they know it and just didn't mention it.
 Stay consistent with what the lesson and the tutor's replies told the learner: never \
 contradict them, and never mark the learner down for following them. Judge their answer \
 against what was taught."""
+    if point:
+        lesson += f"\n\nThis question checks one key point of the lesson: {point}"
     return f"""\
 Concept being checked: {concept.title}: {concept.summary}{lesson}
 

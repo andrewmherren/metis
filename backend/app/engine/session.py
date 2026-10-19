@@ -58,8 +58,10 @@ class SessionPolicy:
         reason: Reason,
         score: float,
         now: datetime,
+        lesson_passes: bool | None = None,
     ) -> RoundOutcome:
-        """Apply a graded round to the learner model (mutates `learner`)."""
+        """Apply a graded round to the learner model (mutates `learner`). For a lesson,
+        `lesson_passes` is its check policy's verdict (D65); None leaves it to the average."""
         if not is_quick_check(reason) and learner.standing(concept_id) is Standing.PASSED:
             return RoundOutcome(counted=False, finishes_session=False)  # practice
         probe_known = None
@@ -71,7 +73,7 @@ class SessionPolicy:
             case Reason.REVIEW | Reason.VERIFY:
                 learner.record_check(concept_id, score, now)
             case _:
-                learner.record_lesson_answer(concept_id, score, now)
+                learner.record_lesson_answer(concept_id, score, now, lesson_passes)
         confirmed: tuple[str, ...] = ()
         if not is_quick_check(reason) and learner.standing(concept_id) is Standing.PASSED:
             # Passing a whole lesson shows the skipped ideas it builds on are known: no

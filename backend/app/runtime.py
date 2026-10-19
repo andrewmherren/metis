@@ -189,6 +189,15 @@ KNOBS: tuple[Knob, ...] = (
     ),
     Knob("max_check_follow_ups", "Teaching", "Follow-up questions", "Per check round.", "int"),
     Knob(
+        "lesson_checks",
+        "Teaching",
+        "Lesson questions",
+        "key_points: one question per key point the lesson lists (1-3), passed when each is "
+        "understood. moving_average: rounds until the average score is high enough (D65).",
+        "choice",
+        ("key_points", "moving_average"),
+    ),
+    Knob(
         "max_probes",
         "Teaching",
         "Prerequisite questions",

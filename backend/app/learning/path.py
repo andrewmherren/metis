@@ -29,6 +29,7 @@ from app.engine import (
 from app.engine import gaps as uncovered_prerequisites
 from app.errors import ErrorCode
 from app.learning.base import MapContext, UseCase
+from app.learning.checks import new_progress
 from app.learning.curricula import Curricula
 from app.learning.errors import NotFound
 from app.learning.mapping import concept_from_row
@@ -63,6 +64,7 @@ class _Prepared:
     released: tuple[uuid.UUID, ...] = ()  # parked questions this lesson answers
     sources: tuple[Source, ...] = ()  # what the lesson cites (TECH_SPEC D33)
     level: Complexity = Complexity.MEDIUM  # the map's level it was written at (D54)
+    key_points: tuple[str, ...] = ()  # what its check asks about, one question each (D65)
 
 
 class Path(UseCase):
@@ -213,6 +215,7 @@ class Path(UseCase):
             ctx.graph,
             ctx.learner,
             self._policies.session,
+            self._policies.checks,
             self.up_next(ctx, lesson.concept_key) if teaching else None,
         )
 
@@ -265,6 +268,7 @@ class Path(UseCase):
             released,
             tuple(cited),
             level,
+            tuple(content.key_points),
         )
 
     def _open(self, ctx: MapContext, prepared: _Prepared) -> LessonRow:
@@ -283,6 +287,7 @@ class Path(UseCase):
             sources=[source.to_json() for source in prepared.sources],
             messages=[Message("tutor", prepared.question).to_json()],
             level=prepared.level.value,
+            check_progress=new_progress(list(prepared.key_points), prepared.question),
             created_at=now,
             follow_ups=0,
             round_start=0,

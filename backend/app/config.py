@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings
 from app.domain import (
     AuthProviderName,
     GaugeName,
+    LessonChecksName,
     LLMProvider,
     PaymentsName,
     PersonalInfoCheckName,
@@ -71,6 +72,7 @@ class Settings(BaseSettings):
     # --- teaching (TECH_SPEC D17, D24, D26) ---
     verify_every_n_lessons: int = 3  # VerificationCadence
     max_check_follow_ups: int = 2  # follow-up questions in a knowledge-check conversation
+    lesson_checks: LessonChecksName = "key_points"  # how many questions, when it passes (D65)
     max_probes: int = 4  # prerequisite questions before teaching a learner-chosen concept
     continuous_placement: bool = True  # revise placement after each lesson learned
     load_gauge: GaugeName = "signals"  # LoadGauge implementation

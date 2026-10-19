@@ -284,6 +284,8 @@ class LessonOut(Out):
     finished: bool
     question_open: bool  # a check question waits; if not, "More questions" or "Next lesson"
     confidence: float  # the tutor's confidence (0..1) that the learner has this concept
+    question_number: int | None  # "Question 2 of 3" while a lesson's check counts (D65)
+    questions: int | None
     is_quick_check: bool  # one round; no Answer/Ask switch or lesson controls
     can_advance: bool  # "Next lesson" is open
     can_move_on: bool  # "Move on anyway" is open
@@ -309,6 +311,8 @@ class LessonOut(Out):
             level=view.level,
             rewritten_at=view.rewritten_at,
             confidence=view.confidence,
+            question_number=view.question_number,
+            questions=view.questions,
             is_quick_check=view.is_quick_check,
             can_advance=view.can_advance,
             can_move_on=view.can_move_on,

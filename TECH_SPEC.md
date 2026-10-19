@@ -787,6 +787,22 @@ Drew found the stacked phone layout (map, then lesson, then chat, scrolling as o
 - **The corner buttons** (theme, feedback) would cover Send, so they're hidden in the phone's learn view: the theme is in the account menu, and Feedback is in the drawer (`FeedbackLink`). On wider screens the learn view now leaves room for them.
 - Wide screens are unchanged: the two columns, side by side.
 
+### D65. A lesson asks one question per key point: **Decided** (2026-10-19)
+Drew noticed lessons always asked two questions, the second a rewording of the first. Two causes:
+- **Two was arithmetic, not a rule:** lesson mastery is a moving average (each answer weighted 0.6, from 0) that passes at 0.75, so even a perfect first answer reaches only 0.6.
+- **The second question couldn't avoid the first:** the prompt said "take a different angle from questions already asked", but never showed it those questions.
+
+The change:
+- **The lesson writer lists 1 to 3 key points** (`Lesson.key_points`), as many as the material really has. The first check question is on the first.
+- **Code decides the rest, behind `CheckPolicy`** (`app/engine/checks.py`, pure). It turns a lesson's graded rounds into the point the next question is about (`next_point`), whether the lesson is passed (`passes`), the meter (`understanding`), and "Question 2 of 3" (`progress`). Two implementations, chosen by `LESSON_CHECKS` (also an admin dashboard knob):
+  - `key_points` (default): one question per point, in order. A round graded at least 0.7 after its follow-ups covers its point. A weaker one asks about the same point again, with a fresh question. Every point covered passes the lesson, so a small idea takes one question.
+  - `moving_average`: the rule before, kept for comparison.
+- **The question writer sees the point to ask about, and every question the lesson already asked**, with an instruction not to repeat or reword them. That also helps practice questions after passing. The grader is told which point the round checks.
+- **The learner model takes the verdict:** `record_lesson_answer(..., passes=)`. Passing this way raises the moving average to the threshold, so reviews and the learning gauge carry on as before. Practice rounds after passing don't count, as before (D34).
+- **Stored on the lesson** (`lessons.check_progress`): its points, its graded rounds (point, score) and the questions it asked. Lessons opened before this have none, and both policies finish them by the moving average.
+- **The learner sees** "Question 2 of 3" beside the meter, which fills by points covered.
+- Quick checks (review, verify, probe, refresher) are still a single question.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
