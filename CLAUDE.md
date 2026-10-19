@@ -53,6 +53,7 @@ When Drew reports odd behavior or asks you to "check the notes" (the Feedback bu
 - `... review note <id>` shows a note with its context; full-context notes also show the timeline leading up to them (add `--full` for complete prompts and output).
 - `... review recent --minutes 30` shows what just happened when there's no note.
 - The trail only holds what each learner allows (account settings > Activity log, D27; off by default). For debugging, Drew sets his own account to Full.
+- **Production's notes** can't be read from here: Drew downloads them from Admin > Feedback > **Export for Claude** into `feedback/` (git-ignored; TECH_SPEC D47). Read the newest file there; each note has its context and timeline, like `review note`. Drew marks them resolved in the dashboard; never commit or quote that folder's contents elsewhere.
 - Explain what happened and why, propose a fix if one is needed, and mark notes resolved (`... review resolve <id>`) once they've been dealt with.
 
 ## Git: local only

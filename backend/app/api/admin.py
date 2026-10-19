@@ -24,6 +24,7 @@ from app.admin import (
     UserPage,
     UserView,
 )
+from app.admin.export import feedback_markdown
 from app.api.deps import (
     PrincipalDep,
     RuntimeDep,
@@ -331,6 +332,34 @@ def feedback(
 ) -> list[FeedbackNoteOut]:
     notes = admin.feedback(include_resolved, learner_id, anonymous_only)
     return [FeedbackNoteOut.of(n) for n in notes]
+
+
+class FeedbackExportOut(Out):
+    filename: str
+    markdown: str
+
+
+@router.get("/feedback/export")
+def export_feedback(
+    admin: AdminDep,
+    clock: Annotated[Clock, Depends(get_clock)],
+    include_resolved: bool = False,
+    learner_id: uuid.UUID | None = None,
+    anonymous_only: bool = False,
+) -> FeedbackExportOut:
+    """The listed notes with their timelines as one Markdown file, to work through outside
+    the dashboard (D47). The browser saves it; nothing changes here."""
+    now = clock()
+    filters = ", ".join(
+        [
+            "open and resolved" if include_resolved else "open only",
+            *([f"from learner {learner_id}"] if learner_id else []),
+            *(["notes without an account"] if anonymous_only else []),
+        ]
+    )
+    notes = admin.export_feedback(include_resolved, learner_id, anonymous_only)
+    markdown = feedback_markdown(get_settings().app_name, notes, filters, now)
+    return FeedbackExportOut(filename=f"feedback-{now:%Y%m%d-%H%M}.md", markdown=markdown)
 
 
 @router.get("/feedback/senders")

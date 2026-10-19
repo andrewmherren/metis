@@ -47,3 +47,6 @@ e2e/playwright-report/
 
 # Terraform build output (the Lambda zip)
 terraform/app/.build/
+
+# Feedback exported from production for Claude to read (TECH_SPEC D47): learners' words
+feedback/

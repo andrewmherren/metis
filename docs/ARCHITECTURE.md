@@ -34,7 +34,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
 | `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites, email sending, plan limits, metering and spend caps, the security log. |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
-| `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, feedback review (D38). |
+| `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, users (D45), feedback review (D38) and its Markdown export (D47). |
 | `runtime.py` | Settings an admin can change while the app runs, over `.env`, including model keys; what's built from them is rebuilt when they change. |
 | `vault.py` | Encrypts the secrets entered in the dashboard, under `SECRETS_KEY` (D42). |
 | `migrate.py` | Runs migrations under a Postgres advisory lock; the production image runs it on start (D41). |

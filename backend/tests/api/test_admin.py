@@ -302,3 +302,29 @@ def test_a_refused_confirmation_email_is_a_clear_error(accounts):
     signed_in(accounts)
     refused = accounts.post("/api/me/verify-email")
     assert refused.status_code == 400 and refused.json()["code"] == "email_not_sent"
+
+
+def test_feedback_exports_as_one_markdown_file_with_timelines(admin, client):
+    cid = start(admin)
+    note = {
+        "text": "The map\nlooked odd",
+        "page": "/",
+        "context_level": "full",
+        "curriculum_id": cid,
+    }
+    admin.post("/api/feedback", json=note)
+    admin.post("/api/feedback", json={**note, "text": "fine", "context_level": "none"})
+
+    export = admin.get("/api/admin/feedback/export").json()
+    assert export["filename"].startswith("feedback-") and export["filename"].endswith(".md")
+    md = export["markdown"]
+    assert md.startswith("# ") and "2 notes" in md and "open only" in md
+    assert "> The map\n> looked odd" in md  # the note's own words, line by line
+    assert "### Before it" in md and md.count("## Note ") == 2
+    assert "boss@example.test" in md  # full context names its sender (D29)
+
+
+def test_only_admins_export_feedback(accounts):
+    signed_in(accounts)
+    refused = accounts.get("/api/admin/feedback/export")
+    assert refused.status_code == 403

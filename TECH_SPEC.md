@@ -591,6 +591,14 @@ Drew wanted Cognito's pages to match the app, ideally as a card over the brain g
   - Cognito's settings document has no published schema and ignores keys it doesn't know, so `settings.json` overrides keys from the defaults Cognito generated (read back with `describe-managed-login-branding-by-client`) rather than guessed ones.
   - Fonts aren't among Cognito's settings, so the pages keep its own.
 
+### D47. Exporting feedback for Claude: **Decided** (2026-10-19)
+Production's database can't be reached from a development machine, and the review CLI (D29) only reads the local one.
+- **Admin > Feedback > Export for Claude:** the notes the current filters list, each with its context and the 15-minute timeline before it, as one Markdown file (`GET /api/admin/feedback/export`, `app/admin/export.py`). The browser saves it.
+- **Where it goes:** Drew saves it in the repository's `feedback/` folder, which git ignores because it holds learners' words, and Claude reads it as it would `review note`. Resolving stays in the dashboard.
+- **What it contains:** only what each sender chose to share (D29) and what their activity-log setting recorded (D27). Long values are cut at 4,000 characters.
+- **Protection:** admin-only, behind two-step sign-in (D44).
+- **Alternatives considered:** shell access to the server (ECS Exec or SSM, then the CLI), which opens more than it needs; and reading the dashboard through the browser extension, which is clumsy for many notes.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

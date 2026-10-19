@@ -176,7 +176,7 @@ From here on it's GitHub: Actions > choose the workflow > Run workflow (branch `
   docker compose run --rm aws logs tail /teacher/api --since 1h --follow
   ```
 - **A shell on the server:** `docker compose run --rm aws ssm start-session --target <server_id>`. You'll need the Session Manager plugin, so the AWS console's EC2 > Connect > Session Manager is easier.
-- **Feedback and the audit trail:** in the admin dashboard (Feedback).
+- **Feedback and the audit trail:** in the admin dashboard (Feedback). To have Claude work through notes, use **Export for Claude** and save the file in the repository's `feedback/` folder (git-ignored).
 - **Restore the database from a snapshot:**
   1. EC2 > Snapshots: create a volume from the snapshot, in the server's availability zone.
   2. Stop the `db` service (desired count 0).

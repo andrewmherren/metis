@@ -42,6 +42,19 @@ export type Invite = Schemas["InviteOut"];
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
+
+interface FeedbackFilter {
+  includeResolved: boolean;
+  learnerId?: string;
+  anonymousOnly?: boolean;
+}
+
+function feedbackQuery(filter: FeedbackFilter): URLSearchParams {
+  const query = new URLSearchParams({ include_resolved: String(filter.includeResolved) });
+  if (filter.learnerId) query.set("learner_id", filter.learnerId);
+  if (filter.anonymousOnly) query.set("anonymous_only", "true");
+  return query;
+}
 type SettingsRequest = Schemas["SettingsRequest"];
 
 // The API guarantees a lesson exactly when kind is "lesson"; this narrowing says so.
@@ -166,12 +179,14 @@ export const api = {
       request<Invite>("POST", "/admin/invites", { email, send }),
     revokeInvite: (email: string) =>
       request<void>("DELETE", `/admin/invites/${encodeURIComponent(email)}`),
-    feedback: (filter: { includeResolved: boolean; learnerId?: string; anonymousOnly?: boolean }) => {
-      const query = new URLSearchParams({ include_resolved: String(filter.includeResolved) });
-      if (filter.learnerId) query.set("learner_id", filter.learnerId);
-      if (filter.anonymousOnly) query.set("anonymous_only", "true");
-      return request<FeedbackNote[]>("GET", `/admin/feedback?${query}`);
-    },
+    feedback: (filter: FeedbackFilter) =>
+      request<FeedbackNote[]>("GET", `/admin/feedback?${feedbackQuery(filter)}`),
+    // The listed notes and their timelines as one Markdown file (TECH_SPEC D47).
+    exportFeedback: (filter: FeedbackFilter) =>
+      request<Schemas["FeedbackExportOut"]>(
+        "GET",
+        `/admin/feedback/export?${feedbackQuery(filter)}`,
+      ),
     feedbackSenders: () => request<FeedbackSender[]>("GET", "/admin/feedback/senders"),
     timeline: (noteId: number) =>
       request<TimelineEvent[]>("GET", `/admin/feedback/${noteId}/timeline`),

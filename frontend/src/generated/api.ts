@@ -707,6 +707,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/feedback/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Feedback
+         * @description The listed notes with their timelines as one Markdown file, to work through outside
+         *     the dashboard (D47). The browser saves it; nothing changes here.
+         */
+        get: operations["export_feedback_api_admin_feedback_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/feedback/senders": {
         parameters: {
             query?: never;
@@ -1044,6 +1065,13 @@ export interface components {
          * @enum {string}
          */
         FeedbackContext: "none" | "anonymous" | "full";
+        /** FeedbackExportOut */
+        FeedbackExportOut: {
+            /** Filename */
+            filename: string;
+            /** Markdown */
+            markdown: string;
+        };
         /** FeedbackNoteOut */
         FeedbackNoteOut: {
             /** Id */
@@ -2896,6 +2924,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeedbackNoteOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_feedback_api_admin_feedback_export_get: {
+        parameters: {
+            query?: {
+                include_resolved?: boolean;
+                learner_id?: string | null;
+                anonymous_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackExportOut"];
                 };
             };
             /** @description Validation Error */

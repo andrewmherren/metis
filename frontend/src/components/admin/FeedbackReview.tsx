@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type FeedbackNote, type FeedbackSender, type TimelineEvent } from "../../api";
 
@@ -13,15 +13,31 @@ export default function FeedbackReview() {
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchNotes = useCallback(
-    () =>
-      api.admin.feedback({
-        includeResolved,
-        learnerId: sender && sender !== NAMELESS ? sender : undefined,
-        anonymousOnly: sender === NAMELESS,
-      }),
+  const filter = useMemo(
+    () => ({
+      includeResolved,
+      learnerId: sender && sender !== NAMELESS ? sender : undefined,
+      anonymousOnly: sender === NAMELESS,
+    }),
     [includeResolved, sender],
   );
+  const fetchNotes = useCallback(() => api.admin.feedback(filter), [filter]);
+
+  // The notes listed, with their timelines, as one file to hand to Claude (TECH_SPEC D47):
+  // save it in the repository's feedback/ folder (git-ignored) and say "check the notes".
+  async function exportNotes() {
+    try {
+      const { filename, markdown } = await api.admin.exportFeedback(filter);
+      const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   const show = useCallback((loaded: FeedbackNote[]) => {
     setNotes(loaded);
@@ -76,6 +92,15 @@ export default function FeedbackReview() {
         <span className="muted small">
           {notes ? (notes.length ? `${index + 1} of ${notes.length}` : "No notes") : "Loading…"}
         </span>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!notes?.length}
+          onClick={() => void exportNotes()}
+          title="Download these notes and their timelines as one Markdown file, for Claude"
+        >
+          Export for Claude
+        </button>
       </div>
       {error && <p className="error">{error}</p>}
 

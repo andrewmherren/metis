@@ -418,6 +418,16 @@ class Admin:
         emails = self._emails({r.learner_id for r in rows if r.learner_id})
         return [_note(r, emails.get(r.learner_id) if r.learner_id else None) for r in rows]
 
+    def export_feedback(
+        self,
+        include_resolved: bool = False,
+        learner_id: uuid.UUID | None = None,
+        anonymous_only: bool = False,
+    ) -> list[tuple[FeedbackNote, list[TimelineEvent]]]:
+        """The notes the dashboard would list, each with its timeline (D47)."""
+        notes = self.feedback(include_resolved, learner_id, anonymous_only)
+        return [(note, self.timeline(note.id)) for note in notes]
+
     def feedback_senders(self) -> list[FeedbackSender]:
         rows = self._session.execute(
             select(FeedbackRow.learner_id, func.count())
