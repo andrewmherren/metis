@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { Concept, Curriculum } from "../../api";
 import { lessons, mapName } from "../../lib/wording";
 import ConceptMap from "../graph/ConceptMap";
-import type { MapViewName } from "../graph/types";
+import type { GraphView } from "../graph/types";
+import { type MapTab, useMapTab } from "../../hooks/useMapTab";
 import LoadGauge from "../LoadGauge";
 import SettingsFlyout from "../SettingsFlyout";
 import AdvisorPanel from "./AdvisorPanel";
@@ -22,8 +23,13 @@ interface Props {
   onPointAt: (key: string | null) => void;
   onSelect: (concept: Concept) => void;
   gaugeRefreshKey: number;
-  mapView?: MapViewName; // the learner's Dev settings choice (TECH_SPEC D58)
+  graphView: GraphView; // how the Graph tab draws it: the learner's Dev settings (D58, D63)
 }
+
+const TABS: [MapTab, string][] = [
+  ["outline", "Outline"],
+  ["graph", "Graph"],
+];
 
 /** The map side of the learn view: the graph, what's next, the learning gauge. */
 export default function MapPanel({
@@ -40,10 +46,12 @@ export default function MapPanel({
   onPointAt,
   onSelect,
   gaugeRefreshKey,
-  mapView,
+  graphView,
 }: Props) {
   // The course advisor takes the map's place while it's open (TECH_SPEC D59).
   const [advising, setAdvising] = useState(false);
+  // Outline or graph, as this course was left (D63).
+  const [tab, setTab] = useMapTab(curriculum.id);
   return (
     <section className="card map-panel">
       <div className="map-header">
@@ -86,14 +94,30 @@ export default function MapPanel({
           }}
         />
       ) : (
-        <ConceptMap
-          concepts={curriculum.concepts}
-          currentKey={currentKey}
-          onSelect={onSelect}
-          highlightKey={highlightKey}
-          nextKey={nextKey}
-          view={mapView ?? "focus"}
-        />
+        <>
+          <div className="mode-switch map-tabs" role="tablist" aria-label="Show the map as">
+            {TABS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={tab === value}
+                className={tab === value ? "active" : ""}
+                onClick={() => setTab(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <ConceptMap
+            concepts={curriculum.concepts}
+            currentKey={currentKey}
+            onSelect={onSelect}
+            highlightKey={highlightKey}
+            nextKey={nextKey}
+            view={tab === "outline" ? "outline" : graphView}
+          />
+        </>
       )}
       {/* Separate labeled rows, so they don't run together (Drew's ToDo, TECH_SPEC D37). */}
       <div className="map-facts small">

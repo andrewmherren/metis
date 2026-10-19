@@ -11,14 +11,16 @@ read it where it applies.
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
-# How the map is drawn (frontend/src/components/graph, D58): the web, whole or framed on the
-# learner's place; in levels; or as an outline.
-MAP_VIEWS = ("fit", "focus", "layers", "outline")
+# How the map's graph is drawn (frontend/src/components/graph, D58): the web, whole or framed
+# on the learner's place, or in levels. Used wherever a graph is shown: while a map is drawn,
+# in its review, and in the course's Graph tab (its Outline tab is the same for everyone).
+# A saved choice no longer listed ("outline", before D63) falls back to the default.
+MAP_VIEWS = ("fit", "focus", "layers")
 
 
 @dataclass(frozen=True, slots=True)
 class DevOptions:
-    map_view: str = "focus"  # "Follow my place" (feedback)
+    map_view: str = "layers"  # Levels (D63)
     advisor_search: bool = False  # the course advisor may search the web (D59)
 
     def to_json(self) -> dict[str, Any]:

@@ -598,7 +598,7 @@ def test_people_with_the_invites_feature_invite_from_their_account(
 
 def test_dev_settings_are_saved_on_the_account_for_those_with_the_flag(admin, accounts):
     options = admin.get("/api/me").json()["dev_options"]
-    assert options["map_view"] == "focus" and options["model_profile"] is None
+    assert options["map_view"] == "layers" and options["model_profile"] is None
     assert set(options["profiles"]) == {"mixed", "smart", "fast"}
 
     changed = admin.put(
@@ -610,6 +610,8 @@ def test_dev_settings_are_saved_on_the_account_for_those_with_the_flag(admin, ac
     reset = admin.put("/api/me/dev-options", json={"model_profile": "default"}).json()
     assert reset["model_profile"] is None
     assert admin.put("/api/me/dev-options", json={"map_view": "3d"}).status_code == 422
+    # The outline is a tab of every course now (D63), not a graph style.
+    assert admin.put("/api/me/dev-options", json={"map_view": "outline"}).status_code == 422
 
     _account(accounts, "friend", "friend@example.test")
     assert accounts.get("/api/me").json()["dev_options"] is None  # no flag
@@ -643,3 +645,9 @@ def test_an_admin_may_step_down_but_admin_email_stays(admin, accounts):
     stepped = accounts.put(f"/api/admin/users/{second['id']}/admin", json={"admin": False})
     assert stepped.status_code == 200 and not stepped.json()["is_admin"]
     assert accounts.get("/api/admin/users").status_code == 403  # no longer an admin
+
+
+def test_a_saved_choice_no_longer_offered_falls_back_to_the_default():
+    from app.accounts.dev_options import DevOptions
+
+    assert DevOptions.from_json({"map_view": "outline"}).map_view == "layers"  # before D63

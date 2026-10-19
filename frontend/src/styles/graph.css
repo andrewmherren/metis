@@ -250,3 +250,13 @@
 .outline-status.status-unproven {
   border-color: var(--node-unproven);
 }
+
+/* A course's map tabs, Outline and Graph (TECH_SPEC D63). */
+.map-tabs {
+  margin: 0.6rem 0 0.5rem;
+}
+
+.map-tabs button {
+  padding: 0.25rem 0.8rem;
+  font-size: 0.85rem;
+}

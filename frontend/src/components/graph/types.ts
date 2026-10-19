@@ -14,5 +14,9 @@ export interface MapViewProps {
   height?: number; // fixed height; omit to fill the parent's
 }
 
-/** The views, by the name Dev settings stores (backend app/accounts/dev_options.py). */
-export type MapViewName = "fit" | "focus" | "layers" | "outline";
+/** How a graph is drawn, by the name Dev settings stores (backend app/accounts/dev_options.py):
+ * used wherever the map is a graph (TECH_SPEC D63). */
+export type GraphView = "fit" | "focus" | "layers";
+
+/** Every view: the graph styles, and the outline (a course's other tab). */
+export type MapViewName = GraphView | "outline";

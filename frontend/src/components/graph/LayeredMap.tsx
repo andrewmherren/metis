@@ -44,6 +44,8 @@ export default function LayeredMap({
 }: MapViewProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
+  const moved = useRef(false); // the learner has zoomed or panned since the last focus
+  const lastFocus = useRef<string | null | undefined>(undefined);
 
   const layout = useMemo(() => {
     const graph = new dagre.graphlib.Graph();
@@ -72,6 +74,7 @@ export default function LayeredMap({
 
   /** Zoom by `factor` keeping the map point under (px, py) in the panel where it is. */
   const zoomAt = useCallback((factor: number, px: number, py: number) => {
+    moved.current = true;
     setView((v) => {
       const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor));
       const k = scale / v.scale;
@@ -93,6 +96,7 @@ export default function LayeredMap({
       Math.min(1, panel.clientWidth / layout.width, panel.clientHeight / layout.height),
     );
     center(layout.width / 2, layout.height / 2, scale);
+    moved.current = true;
   }
 
   function zoomBy(factor: number) {
@@ -100,9 +104,15 @@ export default function LayeredMap({
     if (panel) zoomAt(factor, panel.clientWidth / 2, panel.clientHeight / 2);
   }
 
-  // The idea being learned (or pointed out) comes to the middle, at reading size or closer.
+  // The idea being learned (or pointed out) comes to the middle, at reading size. While a
+  // map is still being drawn it grows with each idea; once the learner has zoomed or panned,
+  // only a new idea to point at moves the view, so it doesn't snap back under them.
   const focusKey = highlightKey ?? currentKey;
   useEffect(() => {
+    const newFocus = focusKey !== lastFocus.current;
+    lastFocus.current = focusKey;
+    if (moved.current && !newFocus) return;
+    if (newFocus) moved.current = false;
     const target = layout.placed.find((p) => p.concept.key === focusKey);
     if (target) center(target.x, target.y, 1);
     else center(layout.width / 2, NODE_HEIGHT * 2, 1);
@@ -153,6 +163,7 @@ export default function LayeredMap({
     if (!dragged.current && Math.hypot(dx, dy) < DRAG_SLOP) return;
     if (!dragged.current) event.currentTarget.setPointerCapture(event.pointerId);
     dragged.current = true;
+    moved.current = true;
     pointers.current.set(event.pointerId, now);
     setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
   }

@@ -72,7 +72,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
         onPointAt={flow.setPointAt}
         onSelect={flow.selectConcept}
         gaugeRefreshKey={flow.activity}
-        mapView={devOptions.mapView}
+        graphView={devOptions.graphView}
       />
 
       <div className="learn-main">

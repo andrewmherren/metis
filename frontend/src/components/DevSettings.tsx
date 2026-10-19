@@ -13,11 +13,7 @@ const MAP_VIEW_NAMES: Record<string, { title: string; detail: string }> = {
   },
   layers: {
     title: "Levels",
-    detail: "Foundations at the top, each idea below what it builds on; scrolls, labels readable.",
-  },
-  outline: {
-    title: "Outline",
-    detail: "Each branch as a list, in teaching order, with what each idea builds on.",
+    detail: "Foundations at the top, each idea below what it builds on; labels readable.",
   },
 };
 
@@ -50,7 +46,10 @@ export default function DevSettings({ options }: { options: Options }) {
       </p>
 
       <fieldset className="admin-group">
-        <legend>Map view</legend>
+        <legend>Map graph</legend>
+        <p className="muted small">
+          How the map is drawn while it's made, when you review it, and on a course's Graph tab.
+        </p>
         {options.map_views.map((view) => (
           <label key={view} className="admin-knob">
             <input

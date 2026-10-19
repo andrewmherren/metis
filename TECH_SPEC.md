@@ -708,7 +708,7 @@ Dev settings were admin-only and kept in each browser. Trying model profiles rel
   It's kept in `learners.model_profile`, as before, and applies whether or not they still have the flag.
 - **`MODEL_PROFILE_TRIAL` is gone.** To try a profile on more people, turn Dev settings on for a group. `MODEL_PROFILE` stays the default, set in the dashboard.
 
-### D58. Map views behind one interface: **Decided** (2026-10-19)
+### D58. Map views behind one interface: **Decided** (2026-10-19; *where each view is used changed by D63*)
 Drew's feedback on the force-directed map:
 - labels are only readable zoomed in, so you can't see much of the map at once;
 - the automatic zoom is fiddly;
@@ -772,6 +772,12 @@ From Drew's ToDo and the GDPR gap assessment (G7). Learners type freely, and wha
 - **Names the course explains:** a name detector would flag Newton in a lesson on Newton's laws. Names and addresses that appear in the learner's own course (its topic, idea titles, the open lesson and the tutor's messages) are dropped, as is any name in a topic.
 - **The question:** the API answers `409 personal_info_found` with the kinds found, the field, and the text with each item replaced (`[email]`, `[phone number]`). The browser's `request()` asks, once, for every route: **Cancel**, **Send without it** (the redacted text), or **Send anyway**. The answer comes back on the resent request (`personal_info: {choice, kinds}`); a cancel goes to `POST /api/personal-info/not-sent`. Each is recorded in the learner's security log, with the kinds and where, never the text. A determined client can skip the question: it protects learners from accidents, not from themselves.
 - **Not covered:** health and other special-category information, which no scanner here detects reliably. The line under the topic box asks learners not to include it.
+
+### D63. Every course has an Outline and a Graph tab; Levels draws the graph: **Decided** (2026-10-19)
+After comparing the D58 views, Drew chose how each is used.
+- **The course page's map** has two tabs, **Outline** (the default) and **Graph**. Each course remembers the tab it was left on, in the browser (`hooks/useMapTab.ts`, localStorage). It's a convenience, so it doesn't need to follow the learner to another device, and it falls back to Outline when storage is unavailable.
+- **The graph's style** is still a Dev settings choice (`map_view`: whole web, following web, or Levels), now used wherever the map is a graph: while it's drawn, in its review, and on the Graph tab. **Levels is the default.** The outline left Dev settings: it's a tab for everyone now. A saved `outline` falls back to the default, since `DevOptions.from_json` drops values it no longer knows.
+- **Levels while a map grows** follows the new ideas until the learner zooms or pans, then stays where they put it.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import { api } from "../api";
-import ConceptGraph from "../components/ConceptGraph";
+import ConceptMap from "../components/graph/ConceptMap";
 import LearnView from "../components/LearnView";
 import MapReview from "../components/MapReview";
 import { useCurriculum } from "../hooks/useCurriculum";
+import { useDevOptions } from "../lib/devOptions";
 import { mapName } from "../lib/wording";
 
 export default function CurriculumPage() {
@@ -13,6 +14,7 @@ export default function CurriculumPage() {
   const navigate = useNavigate();
   const { curriculum, setCurriculum, error, refresh } = useCurriculum(id!);
   const [assessFirst, setAssessFirst] = useState(false);
+  const { graphView } = useDevOptions(); // how the map is drawn while it's made (D63)
 
   if (error) return <p className="error">{error}</p>;
   if (!curriculum) return <p className="muted">Loading…</p>;
@@ -40,7 +42,7 @@ export default function CurriculumPage() {
             </button>
           </>
         )}
-        <ConceptGraph concepts={curriculum.concepts} height={460} />
+        <ConceptMap concepts={curriculum.concepts} height={460} view={graphView} />
       </div>
     );
   }

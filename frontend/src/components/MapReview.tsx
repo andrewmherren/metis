@@ -3,7 +3,8 @@ import { useNavigate } from "react-router";
 
 import { api, type BranchMode, type Curriculum } from "../api";
 import BranchModePicker from "./BranchModePicker";
-import ConceptGraph from "./ConceptGraph";
+import ConceptMap from "./graph/ConceptMap";
+import { useDevOptions } from "../lib/devOptions";
 import { mapName } from "../lib/wording";
 
 interface Props {
@@ -17,6 +18,7 @@ export default function MapReview({ curriculum, onApproved }: Props) {
   const [mode, setMode] = useState<BranchMode>("branch");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { graphView } = useDevOptions();
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -36,7 +38,11 @@ export default function MapReview({ curriculum, onApproved }: Props) {
         The foundations are at the bottom; ideas build upward into branches. Hover over any idea
         to see what it's about. Once you start, you can click any idea to begin there.
       </p>
-      <ConceptGraph concepts={curriculum.concepts} height={460} />
+      <ConceptMap
+        concepts={curriculum.concepts}
+        height={460}
+        view={graphView} // the learner's graph style (D63)
+      />
 
       <h2>How should we choose your path?</h2>
       <BranchModePicker value={mode} onChange={setMode} />

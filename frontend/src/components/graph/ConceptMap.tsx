@@ -14,8 +14,9 @@ function FollowingWeb(props: MapViewProps) {
 }
 
 /**
- * The map views, by name (TECH_SPEC D58): the factory the learn view draws the map through.
- * To add a view: a component taking MapViewProps, an entry here, and its name in Dev settings
+ * The map views, by name (TECH_SPEC D58, D63): the factory every map is drawn through. The
+ * graph styles are a Dev settings choice; the outline is a course's other tab. To add a graph
+ * style: a component taking MapViewProps, an entry here, and its name in Dev settings
  * (backend app/accounts/dev_options.py MAP_VIEWS; frontend components/DevSettings.tsx).
  */
 const VIEWS: Record<MapViewName, ComponentType<MapViewProps>> = {
@@ -26,6 +27,6 @@ const VIEWS: Record<MapViewName, ComponentType<MapViewProps>> = {
 };
 
 export default function ConceptMap({ view, ...props }: MapViewProps & { view: MapViewName }) {
-  const View = VIEWS[view] ?? VIEWS.focus;
+  const View = VIEWS[view] ?? VIEWS.layers;
   return <View {...props} />;
 }

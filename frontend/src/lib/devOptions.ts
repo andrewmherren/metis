@@ -1,17 +1,17 @@
 import { useAccount } from "../account";
-import type { MapViewName } from "../components/graph/types";
+import type { GraphView } from "../components/graph/types";
 
 /**
  * Dev settings in force (TECH_SPEC D57): saved on the account, for those the dev_settings
- * feature flag is on for; everyone else gets the defaults. Changed on the Account page.
+ * feature flag is on for; everyone else gets the defaults. Changed on the Dev settings page.
  */
 export interface DevOptions {
-  mapView: MapViewName;
+  graphView: GraphView; // how the map's graph is drawn, wherever it's shown (D63)
 }
 
-const DEFAULTS: DevOptions = { mapView: "focus" }; // "Follow my place" (feedback note)
+const DEFAULTS: DevOptions = { graphView: "layers" };
 
 export function useDevOptions(): DevOptions {
   const saved = useAccount().me?.dev_options;
-  return saved ? { mapView: saved.map_view as MapViewName } : DEFAULTS;
+  return saved ? { graphView: saved.map_view as GraphView } : DEFAULTS;
 }
