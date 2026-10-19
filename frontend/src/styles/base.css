@@ -101,7 +101,8 @@ button.secondary {
   border: 1px solid var(--border);
 }
 
-input,
+/* Text boxes; checkboxes and radios keep their own size, beside their labels. */
+input:not([type="checkbox"], [type="radio"]),
 textarea {
   font: inherit;
   width: 100%;
@@ -321,5 +322,12 @@ button.link {
     max-height: calc(100dvh - 5.5rem);
     overflow-y: auto;
   }
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  margin: 0 0.3rem 0 0;
+  vertical-align: -0.1rem;
+  accent-color: var(--accent);
 }
 

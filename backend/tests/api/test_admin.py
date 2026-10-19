@@ -208,7 +208,7 @@ def test_admins_are_made_and_unmade_but_not_yourself(admin, accounts, session):
     unmade = admin.put(f"/api/admin/users/{friend['id']}/admin", json={"admin": False}).json()
     assert not unmade["is_admin"]
     yourself = admin.put(f"/api/admin/users/{me['id']}/admin", json={"admin": False})
-    assert yourself.status_code == 422
+    assert yourself.status_code == 422  # the ADMIN_EMAIL account always stays an admin
     assert {"admin_granted", "admin_revoked"} <= {
         e.kind for e in session.query(SecurityEventRow).all()
     }
@@ -629,3 +629,17 @@ def test_admins_set_someones_model_profile(admin, accounts):
     assert cleared.json()["model_profile"] is None
     bad = admin.put(f"/api/admin/users/{friend['id']}/profile", json={"profile": "turbo"})
     assert bad.status_code == 422
+
+
+def test_an_admin_may_step_down_but_admin_email_stays(admin, accounts):
+    """Other admins may remove themselves; the dashboard asks first."""
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "second", "second@example.test")
+    accounts.headers["Authorization"] = boss
+    [second] = admin.get("/api/admin/users?query=second").json()["users"]
+    admin.put(f"/api/admin/users/{second['id']}/admin", json={"admin": True})
+
+    _account(accounts, "second", "second@example.test")
+    stepped = accounts.put(f"/api/admin/users/{second['id']}/admin", json={"admin": False})
+    assert stepped.status_code == 200 and not stepped.json()["is_admin"]
+    assert accounts.get("/api/admin/users").status_code == 403  # no longer an admin

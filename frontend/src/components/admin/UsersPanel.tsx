@@ -1,7 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
+import { useAccount } from "../../account";
 import { api, type AdminUser, type Group, type UserPage } from "../../api";
-import GroupPicker from "./GroupPicker";
+import MultiSelect from "./MultiSelect";
 import { ago } from "../../lib/wording";
 
 type Kind = "account" | "anonymous" | "all";
@@ -9,6 +10,7 @@ type Kind = "account" | "anonymous" | "all";
 /** Users (TECH_SPEC D45): search among many, make or unmake admins, delete accounts. New
  * admins still need two-step sign-in before the admin tools open for them (review S18). */
 export default function UsersPanel() {
+  const account = useAccount();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Kind>("account");
@@ -36,13 +38,15 @@ export default function UsersPanel() {
     setSearch(query.trim());
   }
 
-  async function act(run: () => Promise<unknown>, done: string) {
+  async function act(run: () => Promise<unknown>, done: string): Promise<boolean> {
     try {
       await run();
       setStatus(done);
       load();
+      return true;
     } catch (err) {
       setStatus((err as Error).message);
+      return false;
     }
   }
 
@@ -96,8 +100,8 @@ export default function UsersPanel() {
                 <th>Joined</th>
                 <th>Last seen</th>
                 <th>Maps</th>
-                <th>Access</th>
                 <th>Groups</th>
+                <th>AI models</th>
                 <th />
               </tr>
             </thead>
@@ -107,19 +111,15 @@ export default function UsersPanel() {
                   key={user.id}
                   user={user}
                   groups={groups}
-                  onGroups={(ids) =>
+                  me={user.email !== null && user.email === account.me?.email}
+                  onGroups={(ids, steppingDown) =>
                     act(
                       () => api.admin.setUserGroups(user.id, ids),
                       `Updated ${user.email ?? "the learner"}'s groups.`,
-                    )
-                  }
-                  onAdmin={(admin) =>
-                    act(
-                      () => api.admin.setAdmin(user.id, admin),
-                      admin
-                        ? `${user.email} is an admin. They'll need two-step sign-in to use it.`
-                        : `${user.email} is no longer an admin.`,
-                    )
+                    ).then((ok) => {
+                      // Not an admin any more: the dashboard is closed to them now.
+                      if (ok && steppingDown) window.location.assign("/");
+                    })
                   }
                   onProfile={(profile) =>
                     act(
@@ -178,22 +178,39 @@ export default function UsersPanel() {
 function UserRow({
   user,
   groups,
+  me,
   onGroups,
-  onAdmin,
   onProfile,
   onLock,
   onDelete,
 }: {
   user: AdminUser;
   groups: Group[];
-  onGroups: (ids: string[]) => void;
-  onAdmin: (admin: boolean) => void;
+  me: boolean; // the admin looking at this
+  onGroups: (ids: string[], steppingDown: boolean) => void;
   onLock: (locked: boolean) => void;
   onProfile: (profile: string | null) => void;
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const account = user.kind === "account";
+  const adminGroup = groups.find((g) => g.builtin)?.id;
+
+  // The Admin group is one of the groups. Leaving it yourself closes the dashboard to you,
+  // so it asks first; the ADMIN_EMAIL account can't leave it at all (the API says so).
+  function changeGroups(ids: string[]) {
+    const steppingDown = me && user.is_admin && !!adminGroup && !ids.includes(adminGroup);
+    if (
+      steppingDown &&
+      !window.confirm(
+        "Remove yourself from Admin? You'll lose the admin dashboard, including assigning " +
+          "groups, so you won't be able to undo this yourself.",
+      )
+    ) {
+      return;
+    }
+    onGroups(ids, steppingDown);
+  }
   const name = user.email ?? (account ? "an account" : "without an account");
 
   return (
@@ -211,15 +228,13 @@ function UserRow({
       <td>{user.maps}</td>
       <td>
         {account && (
-          <label title={user.email_verified ? undefined : "Their email must be proven first"}>
-            <input
-              type="checkbox"
-              checked={user.is_admin}
-              disabled={!user.email_verified && !user.is_admin}
-              onChange={(e) => onAdmin(e.target.checked)}
-            />{" "}
-            admin
-          </label>
+          <MultiSelect
+            label="Groups"
+            options={groups.map((g) => ({ id: g.id, label: g.name }))}
+            chosen={user.groups}
+            onChange={changeGroups}
+            empty="No groups"
+          />
         )}
       </td>
       <td>
@@ -230,19 +245,11 @@ function UserRow({
             value={user.model_profile ?? ""}
             onChange={(e) => onProfile(e.target.value || null)}
           >
-            <option value="">default models</option>
+            <option value="">default</option>
             <option value="mixed">mixed</option>
             <option value="smart">smart</option>
             <option value="fast">fast</option>
           </select>
-        )}{" "}
-        {account && (
-          <GroupPicker
-            groups={groups}
-            // The Admin group isn't in the picker: keep it as the admin box says.
-            chosen={user.groups}
-            onChange={onGroups}
-          />
         )}
       </td>
       <td>

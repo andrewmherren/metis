@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { api, type FeatureFlag, type Group } from "../../api";
+import MultiSelect from "./MultiSelect";
 
 const MODES = [
   { value: "off", title: "Off" },
@@ -49,28 +50,15 @@ export default function FeaturesPanel() {
               </label>
             ))}
           </div>
-          {flag.mode === "groups" && (
-            <div className="admin-toolbar">
-              {groups.map((group) => (
-                <label key={group.id} className="small">
-                  <input
-                    type="checkbox"
-                    checked={flag.groups.includes(group.id)}
-                    onChange={(e) =>
-                      void save(
-                        flag,
-                        "groups",
-                        e.target.checked
-                          ? [...flag.groups, group.id]
-                          : flag.groups.filter((g) => g !== group.id),
-                      )
-                    }
-                  />{" "}
-                  {group.name}
-                </label>
-              ))}
-            </div>
-          )}
+          <MultiSelect
+            label={`${flag.label}: groups`}
+            options={groups.map((g) => ({ id: g.id, label: g.name }))}
+            chosen={flag.groups}
+            onChange={(ids) => void save(flag, "groups", ids)}
+            // Only "Some groups" uses them; they're kept for switching back.
+            disabled={flag.mode !== "groups"}
+            empty="No groups"
+          />
         </fieldset>
       ))}
     </section>

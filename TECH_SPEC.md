@@ -680,7 +680,8 @@ Drew asked for a way to see the current lesson and its waiting question at a new
 ### D55. User groups; admins are the Admin group: **Decided** (2026-10-19)
 Groups let features be turned on for some people (D56). Being an admin became membership of a built-in group, so there's one source of truth.
 - **Tables:** `groups`, `group_members` and `invite_groups`. The Admin group has a fixed id (`app.models.ADMIN_GROUP`); the migration moved `learners.is_admin` into it and dropped the column.
-- **Admin rules apply however the Admin group changes:** a proven email, never yourself, and `ADMIN_EMAIL` always stays. It can't be renamed or deleted.
+- **Admin rules apply however the Admin group changes:** a proven email, and `ADMIN_EMAIL` always stays. It can't be renamed or deleted. An admin may step down, after the dashboard asks for confirmation, since nobody else may be there to undo it (revised 2026-10-19; before, nobody could change their own rights).
+- **One control for groups:** a multi-select dropdown, the Admin group included, in Users. The same dropdown is in Invites (without Admin) and in Features, where it's enabled only for "Some groups".
 - **Admins make, rename and delete other groups** (Admin > Groups), and put people in any number of them from Users.
 - **Invites can name groups,** which the account joins when the invite is used (D51). Not the Admin group: admins are made once someone has joined and proven their email.
 - **Groups decide what someone sees, never whether they may use the app.** That's membership (D51), so leaving someone in a group never lets them back in.

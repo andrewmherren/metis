@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { api, type Group, type Invite } from "../../api";
-import GroupPicker from "./GroupPicker";
+import MultiSelect from "./MultiSelect";
 
 /** Open invites: who may sign up while the app is invite only. Inviting also emails them.
  * Unused invites lapse after two weeks, and sending again renews them (TECH_SPEC D50). A used
@@ -119,10 +119,13 @@ export default function InvitesPanel() {
                 )}
               </td>
               <td>
-                <GroupPicker
-                  groups={groups}
+                <MultiSelect
+                  label="Groups"
+                  // Not Admin: admins are made once someone has joined (D55).
+                  options={groups.filter((g) => !g.builtin).map((g) => ({ id: g.id, label: g.name }))}
                   chosen={invite.groups}
                   onChange={(ids) => void setInviteGroups(invite.email, ids)}
+                  empty="No groups"
                 />
               </td>
               <td>

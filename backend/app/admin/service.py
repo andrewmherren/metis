@@ -497,12 +497,9 @@ class Admin:
 
     def set_admin(self, learner_id: uuid.UUID, admin: bool) -> UserView:
         """Make an account an admin, or not. An admin still needs two-step sign-in before
-        the admin tools open for them (review S18). Never yourself, so there's always one."""
+        the admin tools open for them (review S18). An admin may step down (the dashboard asks
+        first), but the ADMIN_EMAIL account always stays one, so someone can undo it."""
         row = self._account(learner_id)
-        if row.id == self._principal.learner_id:
-            raise InvalidInput(
-                ErrorCode.BAD_SETTING, reason="you can't change your own admin rights"
-            )
         if admin and not row.email_verified:
             raise InvalidInput(ErrorCode.BAD_SETTING, reason="their email isn't proven yet")
         if not admin and self._is_first_admin(row):
