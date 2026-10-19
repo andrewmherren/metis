@@ -77,6 +77,21 @@ class Discussion(BaseModel):
     )
 
 
+class Advice(BaseModel):
+    """The course advisor's answer to a question about the course as a whole (TECH_SPEC D59)."""
+
+    answer: str = Field(
+        description="A helpful answer pitched at the learner's level: a short paragraph or two"
+    )
+    concept_ids: list[str] = Field(
+        description="ids of up to 3 concepts on the map whose lessons go deeper; empty if none"
+    )
+    search_query: str = Field(
+        description="A short web search query if a good answer needs facts you're unsure of "
+        "and searching is allowed; otherwise empty"
+    )
+
+
 class PriorityNudge(BaseModel):
     concept_id: str
     factor: float = Field(

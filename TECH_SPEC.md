@@ -722,6 +722,21 @@ He likes its likeness to the start page's brain.
 - **Fewer lines everywhere:** every view draws only direct prerequisites, the transitive reduction (`structure.ts`). If B needs A and C needs B, a line from A to C adds nothing. What each idea needs is unchanged.
 - **Levels top-down, though the web grows bottom-up:** a top-down list matches reading order and the order lessons come in. Comparing the views is what Dev settings are for.
 
+### D59. The course advisor: **Decided** (2026-10-19)
+Drew asked for someone to talk a whole course over with: how its ideas fit together, what to learn next, anything about the subject at your level.
+- **Where:** "Ask about this course" on the map panel, which takes the map's place while open. Its conversation is kept with the course (`advisor_messages`), can be started over, and is part of the data download (D52).
+- **What it sees:**
+  - the map, with your standing on each idea;
+  - your placement conversation, which often says why you're learning this;
+  - its own recent conversation (12 turns).
+  - **Never your lesson messages.**
+- **What it does:**
+  - It answers at the course's level, even about ideas well beyond where you are (`advisor_system`).
+  - It points to up to 3 ideas whose lessons go deeper; clicking one goes there on the map.
+  - It changes nothing.
+- **Web research** only with your Dev setting (D57). It works the way Ask mode does (D33): the first answer may ask for a search, then it answers again from what was found, with citations.
+- **Model:** the fast tier at medium effort (`Task.ADVISOR`), like Ask mode. What you typed and what the model wrote are fenced (review S5).
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

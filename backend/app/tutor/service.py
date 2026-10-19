@@ -21,6 +21,7 @@ from app.tutor import prompts
 from app.tutor.conversation import SessionEvidence, Taught, Turn
 from app.tutor.resources import LessonResources, LinkSource, ResourceSuggestions, link_strategy
 from app.tutor.schemas import (
+    Advice,
     AssessmentTurn,
     CheckQuestion,
     CheckTurn,
@@ -261,6 +262,44 @@ class Tutor:
         if not (may_search and self.cites):
             reply = reply.model_copy(update={"search_query": ""})
         return reply
+
+    def advise(
+        self,
+        graph: ConceptGraph,
+        topic: str,
+        standings: Mapping[str, str],
+        placement: Sequence[Turn],
+        history: Sequence[Turn],
+        question: str,
+        complexity: Complexity,
+        sources: Sequence[Source] = (),
+        may_search: bool = False,
+    ) -> Advice:
+        """The course advisor's answer (D59). `standings` is each concept's status for the
+        learner. Unknown concept ids are dropped."""
+        advice = self._generate(
+            Task.ADVISOR,
+            system=prompts.advisor_system(complexity),
+            prompt=prompts.advisor_prompt(
+                topic,
+                [(c, standings.get(c.id, "locked")) for c in graph],
+                placement,
+                history,
+                question,
+                sources,
+                may_search and self.cites,
+            ),
+            output_type=Advice,
+        )
+        if not advice.answer.strip():
+            raise LLMError("Advisor returned an empty answer")
+        known = [cid for cid in dict.fromkeys(advice.concept_ids) if cid in graph][:3]
+        query = advice.search_query if may_search and self.cites else ""
+        return advice.model_copy(update={"concept_ids": known, "search_query": query})
+
+    def find_advisor_sources(self, topic: str, question: str, query: str) -> list[Source]:
+        """Search the web for facts a question about the course needs (D59)."""
+        return self._research(prompts.advisor_research_prompt(topic, question, query))
 
     def assess(
         self, graph: ConceptGraph, topic: str, transcript: Sequence[Turn], turns_left: int

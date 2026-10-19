@@ -42,6 +42,7 @@ export type Invite = Schemas["InviteOut"];
 export type Group = Schemas["GroupOut"]; // a user group (D55)
 export type FeatureFlag = Schemas["FeatureOut"]; // a feature flag (D56)
 export type MyInvite = Schemas["MyInviteOut"];
+export type AdvisorMessage = Schemas["AdvisorMessageOut"]; // the course advisor (D59)
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
@@ -143,6 +144,11 @@ export const api = {
     }),
   load: () => request<LoadReading>("GET", "/load"),
   more: (lessonId: string) => request<ReplyResult>("POST", `/lessons/${lessonId}/more`),
+  // The course advisor (TECH_SPEC D59).
+  advisor: (id: string) => request<AdvisorMessage[]>("GET", `/curricula/${id}/advisor`),
+  askAdvisor: (id: string, question: string) =>
+    request<AdvisorMessage[]>("POST", `/curricula/${id}/advisor`, { question }),
+  clearAdvisor: (id: string) => request<void>("DELETE", `/curricula/${id}/advisor`),
   // After the map's level changed: the lesson and a waiting question, at the new level (D54).
   rewriteLesson: (lessonId: string) =>
     request<ReplyResult>("POST", `/lessons/${lessonId}/rewrite`),

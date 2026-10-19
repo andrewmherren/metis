@@ -23,6 +23,7 @@ from app.llm.research import Source
 from app.llm.streaming import consume_json_stream
 from app.tutor.resources import ResourceSuggestions, SuggestedLink
 from app.tutor.schemas import (
+    Advice,
     AssessmentTurn,
     CheckQuestion,
     CheckTurn,
@@ -45,6 +46,7 @@ _CONCEPT_CHECKED = re.compile(
 )
 _CURRENT_LESSON = re.compile(r"in a lesson on this concept \(id: ([a-z0-9_]+)\)")
 _CATALOG_ID = re.compile(r"^- ([a-z0-9_]+): ", re.MULTILINE)
+_ADVISOR_IDS = re.compile(r"^- (\S+): .* \[\w+\] \(", re.MULTILINE)  # the advisor's map
 
 # (id, title, area, prerequisites, importance, goal relevance)
 _CURRICULUM = [
@@ -134,6 +136,19 @@ class FakeTutorLLM:
             return Discussion(
                 answer=answer,
                 about_concept_id=about,
+                search_query="fake search" if wants_search else "",
+            )
+        if output_type is Advice:
+            # "look it up" asks for a search; once sources are given, the answer cites the last.
+            question = inputs[-1] if inputs else ""
+            wants_search = "look it up" in question and "query in search_query" in prompt
+            cited = _SOURCE_NUMBER.findall(prompt)
+            answer = "(Fake advice) Here's how that fits the course."
+            if cited and "look it up" in question:
+                answer += f" A sourced fact [{cited[-1]}]."
+            return Advice(
+                answer=answer,
+                concept_ids=_ADVISOR_IDS.findall(prompt)[:1],
                 search_query="fake search" if wants_search else "",
             )
         if output_type is QuestionRouting:

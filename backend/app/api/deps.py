@@ -40,6 +40,7 @@ from app.learning import (
     Tangents,
     build_policies,
 )
+from app.learning.advisor import Advisor
 from app.learning.base import UseCase
 from app.learning.errors import LimitReached
 from app.learning.jobs import AfterResponse, JobQueue, JobRunner
@@ -276,6 +277,7 @@ PathDep = Annotated[Path, Depends(_use_case(Path))]
 LessonsDep = Annotated[Lessons, Depends(_use_case(Lessons))]
 AssessmentsDep = Annotated[Assessments, Depends(_use_case(Assessments))]
 TangentsDep = Annotated[Tangents, Depends(_use_case(Tangents))]
+AdvisorDep = Annotated[Advisor, Depends(_use_case(Advisor))]
 GaugeDep = Annotated[LearningGauge, Depends(_use_case(LearningGauge))]
 FeedbackDep = Annotated[Feedback, Depends(_use_case(Feedback, get_principal))]  # open to all
 Jobs = Annotated[JobQueue, Depends(get_jobs)]

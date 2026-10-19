@@ -1,9 +1,12 @@
+import { useState } from "react";
+
 import type { Concept, Curriculum } from "../../api";
 import { lessons, mapName } from "../../lib/wording";
 import ConceptMap from "../graph/ConceptMap";
 import type { MapViewName } from "../graph/types";
 import LoadGauge from "../LoadGauge";
 import SettingsFlyout from "../SettingsFlyout";
+import AdvisorPanel from "./AdvisorPanel";
 
 interface Props {
   curriculum: Curriculum;
@@ -39,6 +42,8 @@ export default function MapPanel({
   gaugeRefreshKey,
   mapView,
 }: Props) {
+  // The course advisor takes the map's place while it's open (TECH_SPEC D59).
+  const [advising, setAdvising] = useState(false);
   return (
     <section className="card map-panel">
       <div className="map-header">
@@ -60,17 +65,36 @@ export default function MapPanel({
           >
             📋 Brief assessment
           </button>
+          <button
+            className={advising ? "" : "secondary"}
+            onClick={() => setAdvising(!advising)}
+            aria-pressed={advising}
+            title="Ask about the course as a whole"
+          >
+            {advising ? "🗺 Back to the map" : "💬 Ask about this course"}
+          </button>
           <SettingsFlyout curriculum={curriculum} onChanged={onSettingsChanged} />
         </div>
       </div>
-      <ConceptMap
-        concepts={curriculum.concepts}
-        currentKey={currentKey}
-        onSelect={onSelect}
-        highlightKey={highlightKey}
-        nextKey={nextKey}
-        view={mapView ?? "focus"}
-      />
+      {advising ? (
+        <AdvisorPanel
+          curriculumId={curriculum.id}
+          concepts={curriculum.concepts}
+          onSelect={(concept) => {
+            setAdvising(false);
+            onSelect(concept);
+          }}
+        />
+      ) : (
+        <ConceptMap
+          concepts={curriculum.concepts}
+          currentKey={currentKey}
+          onSelect={onSelect}
+          highlightKey={highlightKey}
+          nextKey={nextKey}
+          view={mapView ?? "focus"}
+        />
+      )}
       {/* Separate labeled rows, so they don't run together (Drew's ToDo, TECH_SPEC D37). */}
       <div className="map-facts small">
         {nextHint && (

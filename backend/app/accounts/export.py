@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    AdvisorMessageRow,
     AssessmentRow,
     AuditEventRow,
     Base,
@@ -41,6 +42,7 @@ _MAP_TABLES: dict[str, Any] = {
     "parked_questions": ParkedQuestionRow,
     "assessments": AssessmentRow,
     "study_events": StudyEventRow,
+    "advisor": AdvisorMessageRow,  # the course advisor conversation (D59)
 }
 
 

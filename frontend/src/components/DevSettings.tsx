@@ -81,6 +81,21 @@ export default function DevSettings({ options }: { options: Options }) {
           </label>
         ))}
       </fieldset>
+      <fieldset className="admin-group">
+        <legend>Course advisor</legend>
+        <label className="admin-knob">
+          <input
+            type="checkbox"
+            checked={options.advisor_search}
+            onChange={(e) => void change({ advisor_search: e.target.checked })}
+          />{" "}
+          <strong>May search the web</strong>
+          <span className="muted small">
+            {" "}
+            When it's unsure of a fact, it looks it up and cites the pages. Slower and dearer.
+          </span>
+        </label>
+      </fieldset>
       {status && <p className="muted small">{status}</p>}
     </section>
   );

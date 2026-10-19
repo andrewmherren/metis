@@ -323,6 +323,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/curricula/{curriculum_id}/advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Advisor History */
+        get: operations["advisor_history_api_curricula__curriculum_id__advisor_get"];
+        put?: never;
+        /**
+         * Ask Advisor
+         * @description A question about the course as a whole; returns the question and the answer.
+         */
+        post: operations["ask_advisor_api_curricula__curriculum_id__advisor_post"];
+        /** Clear Advisor */
+        delete: operations["clear_advisor_api_curricula__curriculum_id__advisor_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/curricula/{curriculum_id}/assessment": {
         parameters: {
             query?: never;
@@ -1118,6 +1140,27 @@ export interface components {
         AdminChange: {
             /** Admin */
             admin: boolean;
+        };
+        /** AdvisorConceptOut */
+        AdvisorConceptOut: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * AdvisorMessageOut
+         * @description A message in the course advisor conversation (TECH_SPEC D59).
+         */
+        AdvisorMessageOut: {
+            /** Role */
+            role: string;
+            /** Text */
+            text: string;
+            /** Concepts */
+            concepts: components["schemas"]["AdvisorConceptOut"][];
+            /** Sources */
+            sources: components["schemas"]["SourceOut"][];
         };
         /** ApproveRequest */
         ApproveRequest: {
@@ -2694,6 +2737,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_history_api_curricula__curriculum_id__advisor_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                curriculum_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorMessageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_advisor_api_curricula__curriculum_id__advisor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                curriculum_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorMessageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_advisor_api_curricula__curriculum_id__advisor_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                curriculum_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

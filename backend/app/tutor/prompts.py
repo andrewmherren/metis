@@ -550,3 +550,79 @@ Score every concept in their curriculum (id (branch): title: summary):
 
 For each concept id:
 {SCORE_RULES}"""
+
+
+# --- the course advisor (TECH_SPEC D59) ---
+
+
+def advisor_system(complexity: Complexity) -> str:
+    level = LEVELS[complexity]
+    return f"""\
+You advise a learner about a whole course: how its ideas fit together, what they're for, \
+what to learn next and why, and anything else they ask about the subject. They are \
+{level.audience}; explain in their terms ({level.style}). You may explain ideas well beyond \
+where they are on the course, building on what they already know. When a lesson on the map \
+goes deeper, say so and name it. {DATA_RULE}"""
+
+
+def advisor_prompt(
+    topic: str,
+    concepts: Sequence[tuple[Concept, str]],
+    placement: Sequence[Turn],
+    history: Sequence[Turn],
+    question: str,
+    sources: Sequence[Source] = (),
+    may_search: bool = False,
+) -> str:
+    """`concepts` are the map's, each with the learner's standing; `placement` is their
+    placement conversation, which says what they know and why they're learning this."""
+    by_standing = "\n".join(
+        f"- {c.id}: {c.title} [{status}] ({c.area}): {c.summary}" for c, status in concepts
+    )
+    lines = []
+    for turn in placement:
+        text = _learner_input(turn.text) if turn.role == "learner" else _untrusted(turn.text)
+        lines.append(f"{turn.role.upper()}: {text}")
+    asked = "\n\n".join(lines) or "(they haven't had one)"
+    earlier = []
+    for turn in history:
+        text = _learner_input(turn.text) if turn.role == "learner" else _untrusted(turn.text)
+        earlier.append(f"{'LEARNER' if turn.role == 'learner' else 'ADVISOR'}: {text}")
+    search = (
+        "If a good answer needs specific facts you're unsure of and the sources below don't "
+        "cover, put a short web search query in search_query (and still answer as best you "
+        "can); otherwise leave it empty."
+        if may_search
+        else "Leave search_query empty."
+    )
+    return f"""\
+The course's subject:
+{_untrusted(topic)}
+
+The course's ideas (id: title [the learner's standing] (branch): summary), in teaching order. \
+Standings: passed = learned, skipped = known already, learning = in progress, unproven = \
+keep practicing, available = ready to start, locked = needs earlier ideas first.
+{by_standing}
+
+Their placement conversation, about what they know and why they're learning this:
+{asked}
+
+Your conversation so far (most recent last):
+{chr(10).join(earlier) or "(none)"}
+
+Their question:
+{_learner_input(question)}
+
+Answer it. In concept_ids, list up to 3 ideas from the course whose lessons go deeper \
+(ids from the list above), most useful first. {search}{_sources_section(sources)}"""
+
+
+def advisor_research_prompt(topic: str, question: str, query: str) -> str:
+    return f"""\
+A learner on a course about the subject below asked:
+{_learner_input(question)}
+The subject:
+{_untrusted(topic)}
+
+Find reliable facts that answer it. A suggested starting search:
+{_untrusted(query)}"""

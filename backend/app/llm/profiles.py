@@ -34,6 +34,7 @@ class Task(StrEnum):
     RESOURCES = "resources"  # practice ideas and further-reading links
     ROUTING = "routing"  # which concept answers an out-of-order question
     RESEARCH = "research"  # finding sources for a lesson's citations
+    ADVISOR = "advisor"  # the course advisor: questions about the course as a whole (D59)
 
 
 class Tier(StrEnum):
@@ -63,6 +64,7 @@ MIXED: Mapping[Task, Choice] = {
     Task.RESOURCES: Choice(FAST, "low"),
     Task.ROUTING: Choice(FAST, "low"),
     Task.RESEARCH: Choice(SMART, "low"),
+    Task.ADVISOR: Choice(FAST, "medium"),  # conversational, like Ask mode
 }
 
 

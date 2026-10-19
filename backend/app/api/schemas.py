@@ -211,6 +211,20 @@ class SourceOut(Out):
     title: str
 
 
+class AdvisorConceptOut(Out):
+    key: str
+    title: str
+
+
+class AdvisorMessageOut(Out):
+    """A message in the course advisor conversation (TECH_SPEC D59)."""
+
+    role: str  # learner | advisor
+    text: str
+    concepts: list[AdvisorConceptOut]  # ideas on the map whose lessons go deeper
+    sources: list[SourceOut]  # cited as [n] in the text
+
+
 class LessonOut(Out):
     """A learning session: for new/continue an ongoing lesson with check rounds and Q&A;
     for the quick checks (review, verify, probe, retrieval) a single round."""

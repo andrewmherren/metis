@@ -73,3 +73,17 @@ test("after the level changes, the open lesson offers to be rewritten at it", as
   await deleteMap(page, id);
 });
 
+
+test("the course advisor answers and points to an idea on the map", async ({ page }) => {
+  const id = await startMap(page, "e2e: how kites fly");
+  await page.getByRole("button", { name: "💬 Ask about this course" }).click();
+  const box = page.getByRole("textbox", { name: "Your question about the course" });
+  await box.fill("Where does this lead?");
+  await box.press("Enter");
+  await expect(page.getByText("(Fake advice) Here's how that fits the course.")).toBeVisible();
+
+  await page.locator(".advisor-links button").first().click();
+  await expect(page.getByRole("button", { name: "💬 Ask about this course" })).toBeVisible();
+
+  await deleteMap(page, id);
+});

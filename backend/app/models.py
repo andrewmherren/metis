@@ -483,3 +483,20 @@ class FeedbackRow(Base):
     lesson_id: Mapped[uuid.UUID | None]
     context: Mapped[dict] = mapped_column(JSONB, default=dict)  # snapshot at the chosen level
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AdvisorMessageRow(Base):
+    """One message in a course's conversation with the course advisor (TECH_SPEC D59)."""
+
+    __tablename__ = "advisor_messages"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    curriculum_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("curricula.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(10))  # learner | advisor
+    text: Mapped[str] = mapped_column(Text)
+    concepts: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # What the answer cites, in citation-number order (D33).
+    sources: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -6,6 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from app.api.deps import (
+    AdvisorDep,
     AssessmentsDep,
     CreatingCurriculaDep,
     CurriculaDep,
@@ -19,6 +20,8 @@ from app.api.deps import (
     TangentsDep,
 )
 from app.api.schemas import (
+    AdvisorConceptOut,
+    AdvisorMessageOut,
     ApproveRequest,
     AssessmentOut,
     AssessmentReplyRequest,
@@ -35,9 +38,11 @@ from app.api.schemas import (
     ReplyRequest,
     RevisitOut,
     SettingsRequest,
+    SourceOut,
 )
 from app.learning.jobs import Job, JobKind
 from app.tutor.resources import LessonResources
+from app.urls import safe_url
 
 router = APIRouter(prefix="/api")
 
@@ -179,6 +184,45 @@ def ask_question(
     curriculum_id: uuid.UUID, body: QuestionRequest, tangents: TangentsDep
 ) -> QuestionOut:
     return QuestionOut.of(tangents.ask(curriculum_id, body.question))
+
+
+# --- the course advisor (D59) ---
+
+
+@router.get("/curricula/{curriculum_id}/advisor")
+def advisor_history(
+    curriculum_id: uuid.UUID, advisor: AdvisorDep, curricula: CurriculaDep
+) -> list[AdvisorMessageOut]:
+    return _advisor_out(advisor.history(curriculum_id), curricula, curriculum_id)
+
+
+@router.post("/curricula/{curriculum_id}/advisor", dependencies=[ModelCall])
+def ask_advisor(
+    curriculum_id: uuid.UUID, body: QuestionRequest, advisor: AdvisorDep, curricula: CurriculaDep
+) -> list[AdvisorMessageOut]:
+    """A question about the course as a whole; returns the question and the answer."""
+    return _advisor_out(advisor.ask(curriculum_id, body.question), curricula, curriculum_id)
+
+
+@router.delete("/curricula/{curriculum_id}/advisor", status_code=status.HTTP_204_NO_CONTENT)
+def clear_advisor(curriculum_id: uuid.UUID, advisor: AdvisorDep) -> None:
+    advisor.clear(curriculum_id)
+
+
+def _advisor_out(messages, curricula, curriculum_id: uuid.UUID) -> list[AdvisorMessageOut]:
+    titles = {c.key: c.title for c in curricula.get(curriculum_id).concepts}
+    return [
+        AdvisorMessageOut(
+            role=m.role,
+            text=m.text,
+            concepts=[AdvisorConceptOut(key=k, title=titles[k]) for k in m.concepts if k in titles],
+            sources=[
+                SourceOut(number=n, url=safe_url(s.url) or "", title=s.title)
+                for n, s in enumerate(m.sources, 1)
+            ],
+        )
+        for m in messages
+    ]
 
 
 @router.post("/curricula/{curriculum_id}/assessment", dependencies=[ModelCall])
