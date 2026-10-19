@@ -52,12 +52,26 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
     if (!busy) inputRef.current?.focus();
   }, [busy]);
 
+  // A new lesson opens at its start, so a long one isn't read from the bottom up. The chat
+  // follows the newest message once the learner has replied, or scrolled down to it; scrolling
+  // back up stops that (feedback note).
+  const following = useRef(false);
+  useEffect(() => {
+    following.current = false;
+    if (logRef.current) logRef.current.scrollTop = 0;
+  }, [lesson.id]);
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (log && following.current) log.scrollTop = log.scrollHeight;
   }, [lesson.messages, sending, busy, mode]);
 
+  function followIfAtEnd() {
+    const log = logRef.current;
+    if (log) following.current = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  }
+
   async function moreQuestions() {
+    following.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -75,6 +89,7 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
     if (!draft.trim()) return;
     const text = draft;
     const latencyMs = mode === "answer" ? latency.take() : null;
+    following.current = true; // their message, then the reply, appear at the bottom
     setSending({ role: "learner", text, mode });
     setDraft("");
     setBusy(true);
@@ -92,7 +107,7 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
 
   return (
     <div className="chat">
-      <div className="chat-log" ref={logRef} aria-live="polite">
+      <div className="chat-log" ref={logRef} aria-live="polite" onScroll={followIfAtEnd}>
         {intro && <div className="chat-intro">{intro}</div>}
         {shown.map((m, i) => (
           <Bubble key={i} message={m} sources={lesson.sources} />
