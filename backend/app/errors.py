@@ -19,6 +19,8 @@ class ErrorCode(StrEnum):
     CONCEPT_NOT_FOUND = "concept_not_found"
     NOTE_NOT_FOUND = "note_not_found"
     USER_NOT_FOUND = "user_not_found"
+    GROUP_NOT_FOUND = "group_not_found"
+    INVITE_NOT_FOUND = "invite_not_found"
     EMAIL_NOT_SENT = "email_not_sent"  # the mail server refused it (e.g. SES sandbox)
     # doesn't fit the current state (409)
     MAP_NOT_APPROVED = "map_not_approved"

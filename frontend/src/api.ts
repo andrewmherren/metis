@@ -39,6 +39,7 @@ export type UserPage = Schemas["UserPageOut"];
 export type ModelKey = Schemas["SecretOut"]; // write-only: a hint, never the value (D42)
 export type Usage = Schemas["UsageOut"];
 export type Invite = Schemas["InviteOut"];
+export type Group = Schemas["GroupOut"]; // a user group (D55)
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
@@ -178,6 +179,18 @@ export const api = {
     },
     setAdmin: (id: string, admin: boolean) =>
       request<AdminUser>("PUT", `/admin/users/${id}/admin`, { admin }),
+    // User groups (TECH_SPEC D55).
+    groups: () => request<Group[]>("GET", "/admin/groups"),
+    createGroup: (name: string) => request<Group[]>("POST", "/admin/groups", { name }),
+    renameGroup: (id: string, name: string) =>
+      request<Group[]>("PUT", `/admin/groups/${id}`, { name }),
+    deleteGroup: (id: string) => request<Group[]>("DELETE", `/admin/groups/${id}`),
+    setUserGroups: (id: string, groupIds: string[]) =>
+      request<AdminUser>("PUT", `/admin/users/${id}/groups`, { group_ids: groupIds }),
+    setInviteGroups: (email: string, groupIds: string[]) =>
+      request<Invite[]>("PUT", `/admin/invites/${encodeURIComponent(email)}/groups`, {
+        group_ids: groupIds,
+      }),
     // Let an account in while the app is invite only, or take that away (TECH_SPEC D51).
     setMember: (id: string, member: boolean) =>
       request<AdminUser>("PUT", `/admin/users/${id}/member`, { member }),

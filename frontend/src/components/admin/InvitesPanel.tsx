@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useState } from "react";
 
-import { api, type Invite } from "../../api";
+import { api, type Group, type Invite } from "../../api";
+import GroupPicker from "./GroupPicker";
 
 /** Open invites: who may sign up while the app is invite only. Inviting also emails them.
  * Unused invites lapse after two weeks, and sending again renews them (TECH_SPEC D50). A used
  * invite is gone: the account is a member, managed in Users (D51). */
 export default function InvitesPanel() {
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [email, setEmail] = useState("");
   const [send, setSend] = useState(true);
   const [status, setStatus] = useState<string | null>(null);
@@ -14,7 +16,17 @@ export default function InvitesPanel() {
   const load = () => api.admin.invites().then(setInvites, (e: Error) => setStatus(e.message));
   useEffect(() => {
     void load();
+    api.admin.groups().then(setGroups, () => setGroups([]));
   }, []);
+
+  // Groups they join when the invite is used (TECH_SPEC D55).
+  async function setInviteGroups(address: string, ids: string[]) {
+    try {
+      setInvites(await api.admin.setInviteGroups(address, ids));
+    } catch (err) {
+      setStatus((err as Error).message);
+    }
+  }
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -66,6 +78,7 @@ export default function InvitesPanel() {
             <th>Invited</th>
             <th>Emailed</th>
             <th>Status</th>
+            <th>Groups</th>
             <th />
           </tr>
         </thead>
@@ -102,6 +115,13 @@ export default function InvitesPanel() {
                 ) : (
                   `open until ${day(invite.expires_at)}`
                 )}
+              </td>
+              <td>
+                <GroupPicker
+                  groups={groups}
+                  chosen={invite.groups}
+                  onChange={(ids) => void setInviteGroups(invite.email, ids)}
+                />
               </td>
               <td>
                 <button

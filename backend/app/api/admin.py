@@ -18,6 +18,7 @@ from app.admin import (
     Admin,
     FeedbackNote,
     FeedbackSender,
+    GroupView,
     KnobView,
     NotAdmin,
     SecretView,
@@ -162,6 +163,7 @@ class UserOut(Out):
     email_verified: bool
     is_admin: bool
     member: bool  # let in while invite only (D51)
+    groups: list[uuid.UUID]  # the user groups they're in (D55)
     created_at: datetime
     last_seen_at: datetime
     maps: int
@@ -207,6 +209,16 @@ def set_admin(learner_id: uuid.UUID, body: AdminChange, admin: AdminDep) -> User
     return UserOut.of(admin.set_admin(learner_id, body.admin))
 
 
+class GroupsChange(BaseModel):
+    group_ids: list[uuid.UUID] = Field(max_length=100)
+
+
+@router.put("/users/{learner_id}/groups")
+def set_user_groups(learner_id: uuid.UUID, body: GroupsChange, admin: AdminDep) -> UserOut:
+    """Exactly these groups; the Admin group follows the admin rules (D55)."""
+    return UserOut.of(admin.set_user_groups(learner_id, body.group_ids))
+
+
 class MemberChange(BaseModel):
     member: bool
 
@@ -219,6 +231,44 @@ def set_member(learner_id: uuid.UUID, body: MemberChange, admin: AdminDep) -> Us
 @router.delete("/users/{learner_id}", status_code=204)
 def delete_user(learner_id: uuid.UUID, admin: AdminDep) -> None:
     admin.delete_user(learner_id)
+
+
+# --- groups (D55) ---
+
+
+class GroupOut(Out):
+    id: uuid.UUID
+    name: str
+    builtin: bool  # the Admin group: its members are the admins
+    members: int
+
+    @classmethod
+    def of(cls, group: GroupView) -> "GroupOut":
+        return cls(**asdict(group))
+
+
+class GroupName(BaseModel):
+    name: str = Field(max_length=60)
+
+
+@router.get("/groups")
+def groups(admin: AdminDep) -> list[GroupOut]:
+    return [GroupOut.of(g) for g in admin.groups()]
+
+
+@router.post("/groups", status_code=201)
+def create_group(body: GroupName, admin: AdminDep) -> list[GroupOut]:
+    return [GroupOut.of(g) for g in admin.create_group(body.name)]
+
+
+@router.put("/groups/{group_id}")
+def rename_group(group_id: uuid.UUID, body: GroupName, admin: AdminDep) -> list[GroupOut]:
+    return [GroupOut.of(g) for g in admin.rename_group(group_id, body.name)]
+
+
+@router.delete("/groups/{group_id}")
+def delete_group(group_id: uuid.UUID, admin: AdminDep) -> list[GroupOut]:
+    return [GroupOut.of(g) for g in admin.delete_group(group_id)]
 
 
 # --- usage ---
@@ -264,6 +314,7 @@ class InviteOut(Out):
     invited_at: datetime
     sent_at: datetime | None
     expires_at: datetime  # unused invites lapse (D50); used ones are deleted (D51)
+    groups: list[uuid.UUID]  # joined when the invite is used (D55)
     send_failed: bool = False  # saved, but the mail server refused the email just now
 
     @classmethod
@@ -289,6 +340,12 @@ def invite(body: InviteRequest, admin: AdminDep) -> InviteOut:
 @router.delete("/invites/{email}", status_code=204)
 def revoke_invite(email: str, admin: AdminDep) -> None:
     admin.revoke_invite(email)
+
+
+@router.put("/invites/{email}/groups")
+def set_invite_groups(email: str, body: GroupsChange, admin: AdminDep) -> list[InviteOut]:
+    """Groups the invited person joins when their invite is used (D55)."""
+    return [InviteOut.of(i) for i in admin.set_invite_groups(email, body.group_ids)]
 
 
 # --- feedback ---

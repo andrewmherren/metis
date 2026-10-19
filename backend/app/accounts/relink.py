@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.accounts.groups import ADMIN_GROUP, groups_of
 from app.accounts.security import SecurityKind, record_security
 from app.config import get_settings
 from app.db import session_factory
@@ -98,7 +99,8 @@ def main(
             print(f"Not relinked: {exc}.")
             return 1
         print(
-            f"Account {relink.old.id} ({relink.maps} maps, admin: {relink.old.is_admin}) "
+            f"Account {relink.old.id} ({relink.maps} maps, admin: "
+            f"{ADMIN_GROUP in groups_of(session, relink.old.id)}) "
             f"moves to the new sign-in user; empty account {relink.fresh.id} is removed."
         )
         if not args.apply:

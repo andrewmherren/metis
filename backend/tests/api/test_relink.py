@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
+from app.accounts.groups import ADMIN_GROUP, groups_of
 from app.accounts.relink import main
 from app.models import CurriculumRow, LearnerRow
 
@@ -49,7 +50,7 @@ def test_the_old_account_moves_to_the_new_sign_in_user(admin, session, capsys): 
     assert session.get(LearnerRow, fresh_id) is None
     session.refresh(old)
     assert (old.oidc_issuer, old.oidc_subject) == (NEW_ISSUER, "new-subject")
-    assert old.is_admin and old.two_step_enrolled_at is None
+    assert ADMIN_GROUP in groups_of(session, old.id) and old.two_step_enrolled_at is None
     owned = session.scalars(select(CurriculumRow).where(CurriculumRow.owner_id == old.id))
     assert len(list(owned)) == 1
 

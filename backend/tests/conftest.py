@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.config import get_settings
-from app.models import Base
+from app.models import ADMIN_GROUP, Base
 from app.tutor.fake_llm import FakeTutorLLM
 
 TEST_DB = "app_test"
@@ -29,6 +29,14 @@ def engine():
     engine = create_engine(url.set(database=TEST_DB))
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    with engine.begin() as conn:  # what the user-groups migration adds (D55)
+        conn.execute(
+            text(
+                "INSERT INTO groups (id, name, builtin, created_at) "
+                "VALUES (:id, 'Admin', true, now())"
+            ),
+            {"id": ADMIN_GROUP},
+        )
     yield engine
     engine.dispose()
 

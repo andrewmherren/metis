@@ -677,6 +677,15 @@ Drew asked for a way to see the current lesson and its waiting question at a new
   - A modal on changing the level: it interrupts, and the level can be changed with no lesson open.
   - Regenerate buttons on every message: clutter for a rare need, and a "reroll" that would make questions gameable.
 
+### D55. User groups; admins are the Admin group: **Decided** (2026-10-19)
+Groups let features be turned on for some people (D56). Being an admin became membership of a built-in group, so there's one source of truth.
+- **Tables:** `groups`, `group_members` and `invite_groups`. The Admin group has a fixed id (`app.models.ADMIN_GROUP`); the migration moved `learners.is_admin` into it and dropped the column.
+- **Admin rules apply however the Admin group changes:** a proven email, never yourself, and `ADMIN_EMAIL` always stays. It can't be renamed or deleted.
+- **Admins make, rename and delete other groups** (Admin > Groups), and put people in any number of them from Users.
+- **Invites can name groups,** which the account joins when the invite is used (D51). Not the Admin group: admins are made once someone has joined and proven their email.
+- **Groups decide what someone sees, never whether they may use the app.** That's membership (D51), so leaving someone in a group never lets them back in.
+- **Code:** `app/accounts/groups.py`; the principal carries its groups, so feature checks need no extra query.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

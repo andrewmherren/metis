@@ -63,7 +63,6 @@ class LearnerRow(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Accounts only: the email is proven, by the sign-in provider or by our own link (D38).
     email_verified: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
-    is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Let in while the app is invite only: set when their invite is first used, which then
     # goes; an admin can take it away (D51).
     member: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
@@ -74,6 +73,47 @@ class LearnerRow(Base):
     model_profile: Mapped[str | None] = mapped_column(String(32))
     # An anonymous learner who later signed in: their maps moved to this account.
     merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
+
+
+# The built-in Admin group: its members are the admins (TECH_SPEC D55). A fixed id, so code
+# and migrations can name it.
+ADMIN_GROUP = uuid.UUID("00000000-0000-0000-0000-00000000ad01")
+
+
+class GroupRow(Base):
+    """A named set of accounts, which features can be turned on for (D55, D56)."""
+
+    __tablename__ = "groups"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    builtin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GroupMemberRow(Base):
+    __tablename__ = "group_members"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class InviteGroupRow(Base):
+    """Groups an invited person joins when their invite is used (D55)."""
+
+    __tablename__ = "invite_groups"
+
+    invite_email: Mapped[str] = mapped_column(
+        ForeignKey("invites.email", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class EmailVerificationRow(Base):

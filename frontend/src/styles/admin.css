@@ -162,3 +162,15 @@
   align-items: center;
   gap: 0.35rem;
 }
+
+/* Which groups someone is in (TECH_SPEC D55). */
+.group-picker summary {
+  cursor: pointer;
+}
+
+.group-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.3rem 0;
+}

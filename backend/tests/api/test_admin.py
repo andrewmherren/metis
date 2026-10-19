@@ -32,6 +32,12 @@ ROUTES = [
     ("get", "/api/admin/feedback/senders"),
     ("get", "/api/admin/feedback/export"),
     ("put", f"/api/admin/users/{uuid.uuid4()}/member"),
+    ("put", f"/api/admin/users/{uuid.uuid4()}/groups"),
+    ("get", "/api/admin/groups"),
+    ("post", "/api/admin/groups"),
+    ("put", f"/api/admin/groups/{uuid.uuid4()}"),
+    ("delete", f"/api/admin/groups/{uuid.uuid4()}"),
+    ("put", "/api/admin/invites/a@b.test/groups"),
     ("post", "/api/admin/feedback/resolved"),
     ("get", "/api/admin/secrets"),
     ("put", "/api/admin/secrets/anthropic_api_key"),
@@ -428,3 +434,58 @@ def test_only_admins_export_feedback(accounts):
     signed_in(accounts)
     refused = accounts.get("/api/admin/feedback/export")
     assert refused.status_code == 403
+
+
+# --- user groups (TECH_SPEC D55) ---
+
+
+def test_admins_make_rename_and_delete_groups_but_not_the_admin_group(admin):
+    [builtin] = admin.get("/api/admin/groups").json()
+    assert builtin["name"] == "Admin" and builtin["builtin"] and builtin["members"] == 1
+
+    groups = admin.post("/api/admin/groups", json={"name": "  Beta   testers "}).json()
+    beta = next(g for g in groups if not g["builtin"])
+    assert beta["name"] == "Beta testers"
+    taken = admin.post("/api/admin/groups", json={"name": "Beta testers"})
+    assert taken.status_code == 422
+    renamed = admin.put(f"/api/admin/groups/{beta['id']}", json={"name": "Testers"}).json()
+    assert {g["name"] for g in renamed} == {"Admin", "Testers"}
+
+    for change in (
+        admin.put(f"/api/admin/groups/{builtin['id']}", json={"name": "Gods"}),
+        admin.delete(f"/api/admin/groups/{builtin['id']}"),
+    ):
+        assert change.status_code == 422
+    assert [g["name"] for g in admin.delete(f"/api/admin/groups/{beta['id']}").json()] == ["Admin"]
+
+
+def test_people_join_groups_directly_or_through_their_invite(admin, accounts):
+    admin.put("/api/admin/settings", json={"changes": {"invite_only": True}})
+    groups = admin.post("/api/admin/groups", json={"name": "Testers"}).json()
+    testers = next(g["id"] for g in groups if g["name"] == "Testers")
+    admin_group = next(g["id"] for g in groups if g["builtin"])
+
+    admin.post("/api/admin/invites", json={"email": "friend@example.test", "send": False})
+    refused = admin.put(
+        "/api/admin/invites/friend@example.test/groups", json={"group_ids": [admin_group]}
+    )
+    assert refused.status_code == 422  # admins are made once they've joined
+    [invite] = admin.put(
+        "/api/admin/invites/friend@example.test/groups", json={"group_ids": [testers]}
+    ).json()
+    assert invite["groups"] == [testers]
+
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    assert accounts.get("/api/curricula").status_code == 200  # uses the invite
+    accounts.headers["Authorization"] = boss
+    [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
+    assert friend["groups"] == [testers] and not friend["is_admin"]
+
+    # The Admin group follows the admin rules, whichever way it's changed.
+    made = admin.put(
+        f"/api/admin/users/{friend['id']}/groups", json={"group_ids": [testers, admin_group]}
+    ).json()
+    assert made["is_admin"] and set(made["groups"]) == {testers, admin_group}
+    left = admin.put(f"/api/admin/users/{friend['id']}/groups", json={"group_ids": []}).json()
+    assert left["groups"] == [] and not left["is_admin"]

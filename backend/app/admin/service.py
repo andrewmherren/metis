@@ -17,10 +17,12 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, record_security
 from app.accounts.directory import AccountDirectory, LocalDirectory
+from app.accounts.groups import ADMIN_GROUP, join, leave, members_of, set_invite_groups
 from app.accounts.invites import Invite, Invites
 from app.accounts.removal import delete_account
 from app.accounts.usage import spent_since
@@ -31,6 +33,9 @@ from app.models import (
     AuditEventRow,
     CurriculumRow,
     FeedbackRow,
+    GroupMemberRow,
+    GroupRow,
+    InviteRow,
     LearnerRow,
     LessonRow,
     ModelUsageRow,
@@ -75,11 +80,20 @@ class UserView:
     kind: str
     email: str | None
     email_verified: bool
-    is_admin: bool
+    is_admin: bool  # in the Admin group (D55)
     member: bool  # let in while invite only (D51)
+    groups: list[uuid.UUID]
     created_at: datetime
     last_seen_at: datetime
     maps: int
+
+
+@dataclass(frozen=True, slots=True)
+class GroupView:
+    id: uuid.UUID
+    name: str
+    builtin: bool  # the Admin group: can't be renamed or deleted
+    members: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +308,95 @@ class Admin:
     def revoke_invite(self, email: str) -> None:
         self._invites.revoke(email, self._principal.learner_id)
 
+    # --- groups (D55) ---
+
+    def groups(self) -> list[GroupView]:
+        counts = dict(
+            self._session.execute(
+                select(GroupMemberRow.group_id, func.count()).group_by(GroupMemberRow.group_id)
+            ).all()
+        )
+        rows = self._session.scalars(
+            select(GroupRow).order_by(GroupRow.builtin.desc(), GroupRow.name)
+        )
+        return [GroupView(g.id, g.name, g.builtin, counts.get(g.id, 0)) for g in rows]
+
+    def create_group(self, name: str) -> list[GroupView]:
+        self._session.add(
+            GroupRow(name=self._group_name(name), builtin=False, created_at=self._clock())
+        )
+        self._commit_group_change()
+        return self.groups()
+
+    def rename_group(self, group_id: uuid.UUID, name: str) -> list[GroupView]:
+        group = self._group(group_id)
+        if group.builtin:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason="the Admin group keeps its name")
+        group.name = self._group_name(name)
+        self._commit_group_change()
+        return self.groups()
+
+    def delete_group(self, group_id: uuid.UUID) -> list[GroupView]:
+        group = self._group(group_id)
+        if group.builtin:
+            raise InvalidInput(ErrorCode.BAD_SETTING, reason="the Admin group can't be deleted")
+        self._session.delete(group)  # its memberships and invite groups go with it
+        self._session.commit()
+        return self.groups()
+
+    def set_user_groups(self, learner_id: uuid.UUID, group_ids: list[uuid.UUID]) -> UserView:
+        """Put an account in exactly these groups. The Admin group goes through the admin
+        rules (set_admin)."""
+        row = self._account(learner_id)
+        wanted = {self._group(g).id for g in group_ids}
+        current = set(self._groups_by_learner([row.id]).get(row.id, []))
+        if (ADMIN_GROUP in wanted) != (ADMIN_GROUP in current):
+            self.set_admin(row.id, ADMIN_GROUP in wanted)
+        now = self._clock()
+        for group_id in (wanted - current) - {ADMIN_GROUP}:
+            join(self._session, group_id, row.id, now)
+        for group_id in (current - wanted) - {ADMIN_GROUP}:
+            leave(self._session, group_id, row.id)
+        self._session.commit()
+        return self._user(row.id)
+
+    def set_invite_groups(self, email: str, group_ids: list[uuid.UUID]) -> list[Invite]:
+        """Groups an invited person joins when they first use the app. Not the Admin group:
+        admins are made once someone has joined and proven their email."""
+        wanted = [self._group(g).id for g in group_ids]
+        if ADMIN_GROUP in wanted:
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="make someone an admin once they've joined"
+            )
+        if self._session.get(InviteRow, email.strip().lower()) is None:
+            raise NotFound(ErrorCode.INVITE_NOT_FOUND)
+        set_invite_groups(self._session, email.strip().lower(), wanted)
+        self._session.commit()
+        return self.invites()
+
+    def _group(self, group_id: uuid.UUID) -> GroupRow:
+        group = self._session.get(GroupRow, group_id)
+        if group is None:
+            raise NotFound(ErrorCode.GROUP_NOT_FOUND)
+        return group
+
+    def _group_name(self, name: str) -> str:
+        name = " ".join(name.split())
+        if not name or len(name) > 60:
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="a group needs a name of 1 to 60 characters"
+            )
+        return name
+
+    def _commit_group_change(self) -> None:
+        try:
+            self._session.commit()
+        except IntegrityError:
+            self._session.rollback()
+            raise InvalidInput(
+                ErrorCode.BAD_SETTING, reason="there's already a group with that name"
+            ) from None
+
     # --- users (D45) ---
 
     def users(
@@ -313,7 +416,7 @@ class Admin:
         if kind in ("account", "anonymous"):
             conditions.append(LearnerRow.kind == kind)
         if admins_only:
-            conditions.append(LearnerRow.is_admin.is_(True))
+            conditions.append(LearnerRow.id.in_(members_of(ADMIN_GROUP)))
         if query.strip():
             text = query.strip()
             try:
@@ -329,7 +432,13 @@ class Admin:
             .offset((page - 1) * USERS_PER_PAGE)
             .limit(USERS_PER_PAGE)
         ).all()
-        return UserPage([_user(row, count) for row, count in rows], total, page, USERS_PER_PAGE)
+        groups = self._groups_by_learner([row.id for row, _ in rows])
+        return UserPage(
+            [_user(row, count, groups.get(row.id, [])) for row, count in rows],
+            total,
+            page,
+            USERS_PER_PAGE,
+        )
 
     def set_admin(self, learner_id: uuid.UUID, admin: bool) -> UserView:
         """Make an account an admin, or not. An admin still needs two-step sign-in before
@@ -345,8 +454,12 @@ class Admin:
             raise InvalidInput(
                 ErrorCode.BAD_SETTING, reason="that's the ADMIN_EMAIL account; change it there"
             )
-        if row.is_admin != admin:
-            row.is_admin = admin
+        changed = (
+            join(self._session, ADMIN_GROUP, row.id, self._clock())
+            if admin
+            else leave(self._session, ADMIN_GROUP, row.id)
+        )
+        if changed:
             kind = SecurityKind.ADMIN_GRANTED if admin else SecurityKind.ADMIN_REVOKED
             record_security(
                 self._session, kind, row.id, self._clock(), by=str(self._principal.learner_id)
@@ -405,7 +518,19 @@ class Admin:
         maps = self._count(CurriculumRow, CurriculumRow.owner_id == learner_id)
         row = self._session.get(LearnerRow, learner_id)
         assert row is not None
-        return _user(row, maps)
+        return _user(row, maps, self._groups_by_learner([learner_id]).get(learner_id, []))
+
+    def _groups_by_learner(self, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
+        groups: dict[uuid.UUID, list[uuid.UUID]] = {}
+        if ids:
+            rows = self._session.execute(
+                select(GroupMemberRow.learner_id, GroupMemberRow.group_id).where(
+                    GroupMemberRow.learner_id.in_(ids)
+                )
+            )
+            for learner, group in rows:
+                groups.setdefault(learner, []).append(group)
+        return groups
 
     # --- feedback ---
 
@@ -527,14 +652,15 @@ class Admin:
         return self._session.scalar(select(func.count()).select_from(model).where(condition)) or 0
 
 
-def _user(row: LearnerRow, maps: int) -> UserView:
+def _user(row: LearnerRow, maps: int, groups: list[uuid.UUID]) -> UserView:
     return UserView(
         row.id,
         row.kind,
         row.email,
         row.email_verified,
-        row.is_admin,
+        ADMIN_GROUP in groups,
         row.member,
+        sorted(groups),
         row.created_at,
         row.last_seen_at,
         maps,

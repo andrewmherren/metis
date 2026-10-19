@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { api, type AdminUser, type UserPage } from "../../api";
+import { api, type AdminUser, type Group, type UserPage } from "../../api";
+import GroupPicker from "./GroupPicker";
 import { ago } from "../../lib/wording";
 
 type Kind = "account" | "anonymous" | "all";
@@ -15,6 +16,11 @@ export default function UsersPanel() {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<UserPage | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+
+  useEffect(() => {
+    api.admin.groups().then(setGroups, () => setGroups([]));
+  }, []);
 
   const load = useCallback(() => {
     api.admin
@@ -91,6 +97,7 @@ export default function UsersPanel() {
                 <th>Last seen</th>
                 <th>Maps</th>
                 <th>Access</th>
+                <th>Groups</th>
                 <th />
               </tr>
             </thead>
@@ -99,6 +106,13 @@ export default function UsersPanel() {
                 <UserRow
                   key={user.id}
                   user={user}
+                  groups={groups}
+                  onGroups={(ids) =>
+                    act(
+                      () => api.admin.setUserGroups(user.id, ids),
+                      `Updated ${user.email ?? "the learner"}'s groups.`,
+                    )
+                  }
                   onAdmin={(admin) =>
                     act(
                       () => api.admin.setAdmin(user.id, admin),
@@ -157,11 +171,15 @@ export default function UsersPanel() {
 
 function UserRow({
   user,
+  groups,
+  onGroups,
   onAdmin,
   onMember,
   onDelete,
 }: {
   user: AdminUser;
+  groups: Group[];
+  onGroups: (ids: string[]) => void;
   onAdmin: (admin: boolean) => void;
   onMember: (member: boolean) => void;
   onDelete: () => void;
@@ -203,6 +221,16 @@ function UserRow({
             />{" "}
             admin
           </label>
+        )}
+      </td>
+      <td>
+        {account && (
+          <GroupPicker
+            groups={groups}
+            // The Admin group isn't in the picker: keep it as the admin box says.
+            chosen={user.groups}
+            onChange={onGroups}
+          />
         )}
       </td>
       <td>

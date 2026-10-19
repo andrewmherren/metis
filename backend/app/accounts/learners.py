@@ -21,6 +21,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.accounts.groups import ADMIN_GROUP, groups_of, join
 from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
@@ -53,8 +54,9 @@ class Principal:
     settings: LearnerSettings = LearnerSettings()
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
     email_verified: bool = False
-    is_admin: bool = False
+    is_admin: bool = False  # in the Admin group (D55)
     member: bool = False  # let in while invite only (D51)
+    groups: frozenset[uuid.UUID] = frozenset()  # the user groups they're in (D55)
     # Admin powers need a session that signed in after two-step was set up here (D48).
     signed_in_at: datetime | None = None  # this session's sign-in (the token's auth_time)
     two_step_since: datetime | None = None  # when two-step was last set up through the app
@@ -132,7 +134,7 @@ class Learners:
             )
             if row is not None:
                 self._seen(row)
-                return _principal(row)
+                return _principal(row, self._session)
         return VISITOR
 
     def create_anonymous(self) -> tuple[Principal, str]:
@@ -148,7 +150,7 @@ class Learners:
         )
         self._session.add(row)
         self._session.commit()
-        return _principal(row), token
+        return _principal(row, self._session), token
 
     def sign_in(
         self,
@@ -211,12 +213,12 @@ class Learners:
             settings = replace(settings, audit_level=audit_level)
         row.settings = settings.to_json()
         self._session.commit()
-        return _principal(row)
+        return _principal(row, self._session)
 
     def principal_of(self, learner_id: uuid.UUID | None) -> Principal:
         """A learner as a Principal, for work done on their behalf outside a request."""
         row = self._session.get(LearnerRow, learner_id) if learner_id else None
-        return _principal(row) if row is not None else VISITOR
+        return _principal(row, self._session) if row is not None else VISITOR
 
     def claim_orphans(self, account: uuid.UUID) -> int:
         """Give maps that have no owner (made before accounts existed) to this account."""
@@ -274,7 +276,7 @@ class Learners:
                 self._session.commit()
             self._seen(row)
         promote_admin(self._session, row, self._admin_email, now)
-        return replace(_principal(row), signed_in_at=identity.signed_in_at)
+        return replace(_principal(row, self._session), signed_in_at=identity.signed_in_at)
 
     def _seen(self, row: LearnerRow) -> None:
         """Note the learner is active, at most once a day: it drives retention for anonymous
@@ -299,7 +301,9 @@ class Learners:
         return len(moved)
 
 
-def _principal(row: LearnerRow) -> Principal:
+def _principal(row: LearnerRow, session: Session) -> Principal:
+    # Only accounts are in groups (D55); anonymous learners cost no query.
+    groups = groups_of(session, row.id) if row.kind == LearnerKind.ACCOUNT.value else frozenset()
     return Principal(
         learner_id=row.id,
         kind=LearnerKind(row.kind),
@@ -308,8 +312,9 @@ def _principal(row: LearnerRow) -> Principal:
         settings=LearnerSettings.from_json(row.settings),
         model_profile=row.model_profile,
         email_verified=row.email_verified,
-        is_admin=row.is_admin,
+        is_admin=ADMIN_GROUP in groups,
         member=row.member,
+        groups=groups,
         two_step_since=row.two_step_enrolled_at,
     )
 
@@ -317,11 +322,12 @@ def _principal(row: LearnerRow) -> Principal:
 def promote_admin(session: Session, row: LearnerRow, admin_email: str, now: datetime) -> None:
     """The account with ADMIN_EMAIL becomes an admin once that email is verified (D38). A
     blank app gets its first admin this way; later admins are made from the dashboard."""
-    if row.is_admin or not admin_email or not row.email_verified or not row.email:
+    if not admin_email or not row.email_verified or not row.email:
         return
     if row.email.strip().lower() != admin_email.strip().lower():
         return
-    row.is_admin = True
+    if not join(session, ADMIN_GROUP, row.id, now):
+        return
     record_security(session, SecurityKind.ADMIN_GRANTED, row.id, now, by="ADMIN_EMAIL")
     session.commit()
 

@@ -21,11 +21,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.accounts.email import EmailNotSent, EmailSender
+from app.accounts.groups import carry_over_invite
 from app.accounts.learners import Principal
 from app.accounts.security import SecurityKind, record_security
 from app.domain import LearnerKind
 from app.errors import AppError, ErrorCode
-from app.models import InviteRow, LearnerRow
+from app.models import InviteGroupRow, InviteRow, LearnerRow
 
 INVITE_DAYS = 14
 
@@ -46,6 +47,7 @@ class Invite:
     invited_at: datetime
     sent_at: datetime | None
     expires_at: datetime
+    groups: tuple[uuid.UUID, ...] = ()  # joined when the invite is used (D55)
     send_failed: bool = False  # saved, but the email was refused (just now)
 
 
@@ -79,6 +81,7 @@ class Invites:
         invite = self._session.get(InviteRow, _key(principal.email or ""))
         assert learner is not None and invite is not None
         learner.member = True
+        carry_over_invite(self._session, invite.email, learner.id, self._clock())  # D55
         self._session.delete(invite)
         record_security(
             self._session,
@@ -101,7 +104,12 @@ class Invites:
 
     def list(self) -> list[Invite]:
         rows = self._session.scalars(select(InviteRow).order_by(InviteRow.invited_at.desc()))
-        return [self._view(r) for r in rows]
+        groups: dict[str, list[uuid.UUID]] = {}
+        for email, group_id in self._session.execute(
+            select(InviteGroupRow.invite_email, InviteGroupRow.group_id)
+        ):
+            groups.setdefault(email, []).append(group_id)
+        return [replace(self._view(r), groups=tuple(groups.get(r.email, ()))) for r in rows]
 
     def add(self, email: str, by: uuid.UUID | None, send: bool = True) -> Invite:
         key = _key(email)
