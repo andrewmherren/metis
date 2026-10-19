@@ -14,7 +14,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.accounts.email import EmailSender
+from app.accounts.email import EmailNotSent, EmailSender
 from app.accounts.learners import Principal
 from app.accounts.security import SecurityKind, record_security
 from app.domain import LearnerKind
@@ -38,6 +38,7 @@ class Invite:
     invited_at: datetime
     sent_at: datetime | None
     accepted_at: datetime | None  # first used the app
+    send_failed: bool = False  # saved, but the email was refused (just now)
 
 
 class Invites:
@@ -84,18 +85,23 @@ class Invites:
             self._session.add(row)
             record_security(self._session, SecurityKind.INVITED, by, now, email=key)
         self._session.commit()
+        failed = False
         if send:
-            self._mailer.send(
-                key,
-                f"You're invited to {self._app_name}",
-                f"You're invited to try {self._app_name}, an AI tutor that teaches any topic "
-                "one idea at a time.\n\n"
-                f"Open {self._app_url}, create an account with this email address "
-                f"({key}), and confirm it from the link we send you.",
-            )
-            row.sent_at = self._clock()
-            self._session.commit()
-        return Invite(row.email, row.invited_at, row.sent_at, row.accepted_at)
+            try:
+                self._mailer.send(
+                    key,
+                    f"You're invited to {self._app_name}",
+                    f"You're invited to try {self._app_name}, an AI tutor that teaches any topic "
+                    "one idea at a time.\n\n"
+                    f"Open {self._app_url}, create an account with this email address "
+                    f"({key}), and confirm it from the link we send you.",
+                )
+            except EmailNotSent:
+                failed = True  # the invite stands: they can still sign up with that email
+            else:
+                row.sent_at = self._clock()
+                self._session.commit()
+        return Invite(row.email, row.invited_at, row.sent_at, row.accepted_at, failed)
 
     def revoke(self, email: str, by: uuid.UUID | None) -> None:
         row = self._session.get(InviteRow, _key(email))

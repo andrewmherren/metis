@@ -1120,6 +1120,11 @@ export interface components {
             sent_at: string | null;
             /** Accepted At */
             accepted_at: string | null;
+            /**
+             * Send Failed
+             * @default false
+             */
+            send_failed: boolean;
         };
         /** InviteRequest */
         InviteRequest: {

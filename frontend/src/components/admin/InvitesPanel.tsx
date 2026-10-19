@@ -16,10 +16,23 @@ export default function InvitesPanel() {
 
   async function add(event: FormEvent) {
     event.preventDefault();
+    await sendInvite(email, send);
+    setEmail("");
+  }
+
+  // Sending again is the same call: the invite already exists, and it's only emailed.
+  async function sendInvite(address: string, withEmail: boolean) {
     try {
-      await api.admin.invite(email, send);
-      setStatus(send ? `Invited ${email} and sent the email.` : `Added ${email}.`);
-      setEmail("");
+      const saved = await api.admin.invite(address, withEmail);
+      setStatus(
+        saved.send_failed
+          ? `Invited ${address}, but the email couldn't be sent. Email may not be set up yet ` +
+              "(Amazon SES's sandbox only reaches verified addresses). Tell them to sign up " +
+              "with this address, or send it again later."
+          : withEmail
+            ? `Invited ${address} and sent the email.`
+            : `Added ${address}.`,
+      );
       await load();
     } catch (err) {
       setStatus((err as Error).message);
@@ -38,8 +51,8 @@ export default function InvitesPanel() {
           required
         />
         <label>
-          <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} />{" "}
-          send the invite email
+          <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> send
+          the invite email
         </label>
         <button type="submit">Invite</button>
       </form>
@@ -59,7 +72,21 @@ export default function InvitesPanel() {
             <tr key={invite.email}>
               <td>{invite.email}</td>
               <td>{day(invite.invited_at)}</td>
-              <td>{invite.sent_at ? day(invite.sent_at) : "no"}</td>
+              <td>
+                {invite.sent_at ? (
+                  day(invite.sent_at)
+                ) : invite.accepted_at ? (
+                  "no"
+                ) : (
+                  <button
+                    type="button"
+                    className="link small"
+                    onClick={() => void sendInvite(invite.email, true)}
+                  >
+                    Send
+                  </button>
+                )}
+              </td>
               <td>{invite.accepted_at ? day(invite.accepted_at) : "not yet"}</td>
               <td>
                 <button

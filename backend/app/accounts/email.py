@@ -17,9 +17,14 @@ from app.config import Settings
 logger = logging.getLogger(__name__)
 
 
+class EmailNotSent(Exception):
+    """The mail server refused the message or couldn't be reached. For example, SES in its
+    sandbox refuses any address that isn't verified."""
+
+
 class EmailSender(Protocol):
     def send(self, to: str, subject: str, body: str) -> None:
-        """Send a plain-text message; raises if it couldn't be handed over."""
+        """Send a plain-text message; EmailNotSent if it couldn't be handed over."""
         ...
 
 
@@ -40,12 +45,17 @@ class SmtpEmailSender:
         message = EmailMessage()
         message["From"], message["To"], message["Subject"] = self._sender, to, subject
         message.set_content(body)
-        with smtplib.SMTP(self._host, self._port, timeout=10) as smtp:
-            if self._starttls:
-                smtp.starttls()
-            if self._username:
-                smtp.login(self._username, self._password)
-            smtp.send_message(message)
+        try:
+            with smtplib.SMTP(self._host, self._port, timeout=10) as smtp:
+                if self._starttls:
+                    smtp.starttls()
+                if self._username:
+                    smtp.login(self._username, self._password)
+                smtp.send_message(message)
+        except (smtplib.SMTPException, OSError) as exc:
+            # The server's reason goes to the log; the address doesn't (it's personal).
+            logger.warning("Email %r not sent: %s", subject, exc)
+            raise EmailNotSent(str(exc)) from exc
 
 
 class LoggedEmailSender:

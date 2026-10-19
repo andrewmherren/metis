@@ -268,3 +268,37 @@ def test_cognito_accounts_are_signed_out_then_deleted():
         ("delete", "sub-1"),
     ]
     assert directory.remove("gone") is False
+
+
+class RefusingMailer:
+    """SES in its sandbox: every address refused."""
+
+    def send(self, to, subject, body):
+        from app.accounts.email import EmailNotSent
+
+        raise EmailNotSent("554 Message rejected: Email address is not verified.")
+
+
+def test_a_refused_invite_email_keeps_the_invite_and_says_so(admin, mailbox):  # noqa: F811
+    from app.api.deps import get_mailer
+    from app.main import app
+
+    app.dependency_overrides[get_mailer] = lambda: RefusingMailer()
+    refused = admin.post("/api/admin/invites", json={"email": "friend@example.test"})
+    assert refused.status_code == 201
+    assert refused.json()["send_failed"] and refused.json()["sent_at"] is None
+
+    app.dependency_overrides[get_mailer] = lambda: mailbox  # SES out of the sandbox
+    resent = admin.post("/api/admin/invites", json={"email": "friend@example.test"}).json()
+    assert not resent["send_failed"] and resent["sent_at"]
+    assert len(admin.get("/api/admin/invites").json()) == 1  # one invite, sent the second time
+
+
+def test_a_refused_confirmation_email_is_a_clear_error(accounts):
+    from app.api.deps import get_mailer
+    from app.main import app
+
+    app.dependency_overrides[get_mailer] = lambda: RefusingMailer()
+    signed_in(accounts)
+    refused = accounts.post("/api/me/verify-email")
+    assert refused.status_code == 400 and refused.json()["code"] == "email_not_sent"

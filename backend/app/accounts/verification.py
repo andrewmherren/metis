@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.accounts.email import EmailSender
+from app.accounts.email import EmailNotSent, EmailSender
 from app.accounts.learners import promote_admin
 from app.accounts.security import SecurityKind, record_security
 from app.errors import AppError, ErrorCode
@@ -68,13 +68,16 @@ class EmailVerifications:
             )
         )
         self._session.commit()
-        self._mailer.send(
-            row.email,
-            f"Confirm your email for {self._app_name}",
-            f"Open this link to confirm your email for {self._app_name}:\n\n"
-            f"{self._app_url}/verify-email?token={token}\n\n"
-            "It works once and expires in 24 hours. If you didn't ask for it, ignore this.",
-        )
+        try:
+            self._mailer.send(
+                row.email,
+                f"Confirm your email for {self._app_name}",
+                f"Open this link to confirm your email for {self._app_name}:\n\n"
+                f"{self._app_url}/verify-email?token={token}\n\n"
+                "It works once and expires in 24 hours. If you didn't ask for it, ignore this.",
+            )
+        except EmailNotSent as exc:
+            raise VerificationFailed(ErrorCode.EMAIL_NOT_SENT) from exc
 
     def confirm(self, token: str) -> uuid.UUID:
         """Mark the email proven; returns the learner. The link must be unused, unexpired,

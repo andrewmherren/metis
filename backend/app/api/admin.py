@@ -250,6 +250,7 @@ class InviteOut(Out):
     invited_at: datetime
     sent_at: datetime | None
     accepted_at: datetime | None
+    send_failed: bool = False  # saved, but the mail server refused the email just now
 
     @classmethod
     def of(cls, invite: Invite) -> "InviteOut":
