@@ -324,7 +324,7 @@ Drew: maps, placement and lessons need a smart model; Q&A can use a basic one. T
   - `mixed` is smart where a mistake changes what gets taught or what's cited: maps, lessons, grading, placement, research. It's fast for questions, Q&A and routine work.
 - **Who gets which:** a `ProfileAssignment` interface. The default, `DefaultWithTrial`, checks in this order:
   - the learner's own assignment (`learners.model_profile`, set with `python -m app.llm.assign`);
-  - a trial for a stable share of learners (`MODEL_PROFILE_TRIAL=fast:10`, by learner id);
+  - ~~a trial for a stable share of learners (`MODEL_PROFILE_TRIAL=fast:10`, by learner id);~~ removed by D57: give a group the Dev settings flag instead;
   - `MODEL_PROFILE`.
 - **Wiring:** one model connection for the app (`Tutors`), and a `Tutor` per request on its learner's profile. Every model call's audit record names the model, so configurations can be compared.
 - **Alternatives for later:** routing by question difficulty (escalate hard questions to the smart model); per-plan profiles.
@@ -695,6 +695,17 @@ To try features on some people before everyone, and to hand out abilities such a
 - **Changes are security events** (`admin_feature_changed`), so the admin-change alarm sees them.
 - **First flags:** `dev_settings` and `invites`.
 - **Invites:** someone with the flag invites by email from the Account page, and sees and withdraws their own open invites (`/api/me/invites`). At most 10 open at once (`MAX_OPEN_INVITES`), since the app's email isn't theirs to spam with. Admin > Invites shows who sent each one. Admins keep the full Invites tab whatever the flag says.
+
+### D57. Dev settings on the account, behind a flag; each person's own models: **Decided** (2026-10-19)
+Dev settings were admin-only and kept in each browser. Trying model profiles relied on a percentage of learners.
+- **Dev settings belong to the `dev_settings` flag (D56)** and are saved on the account (`learners.dev_options`), so they follow it to any device. `/api/me` includes them for those with the flag; everyone else gets the defaults. They moved from the admin dashboard to the Account page.
+- **They hold:** the map view (D58 adds more), and whether the course advisor may search the web (D59).
+- **Each person's model profile** (D32) can be their own:
+  - chosen in their Dev settings;
+  - set by an admin in Users;
+  - or set with `python -m app.llm.assign`.
+  It's kept in `learners.model_profile`, as before, and applies whether or not they still have the flag.
+- **`MODEL_PROFILE_TRIAL` is gone.** To try a profile on more people, turn Dev settings on for a group. `MODEL_PROFILE` stays the default, set in the dashboard.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

@@ -121,6 +121,12 @@ export default function UsersPanel() {
                         : `${user.email} is no longer an admin.`,
                     )
                   }
+                  onProfile={(profile) =>
+                    act(
+                      () => api.admin.setProfile(user.id, profile),
+                      `${user.email ?? "The learner"} now uses ${profile ?? "the default"} models.`,
+                    )
+                  }
                   onMember={(member) =>
                     act(
                       () => api.admin.setMember(user.id, member),
@@ -174,6 +180,7 @@ function UserRow({
   groups,
   onGroups,
   onAdmin,
+  onProfile,
   onMember,
   onDelete,
 }: {
@@ -182,6 +189,7 @@ function UserRow({
   onGroups: (ids: string[]) => void;
   onAdmin: (admin: boolean) => void;
   onMember: (member: boolean) => void;
+  onProfile: (profile: string | null) => void;
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -224,6 +232,19 @@ function UserRow({
         )}
       </td>
       <td>
+        {account && (
+          <select
+            aria-label="AI models"
+            title="Which AI models teach them (TECH_SPEC D57)"
+            value={user.model_profile ?? ""}
+            onChange={(e) => onProfile(e.target.value || null)}
+          >
+            <option value="">default models</option>
+            <option value="mixed">mixed</option>
+            <option value="smart">smart</option>
+            <option value="fast">fast</option>
+          </select>
+        )}{" "}
         {account && (
           <GroupPicker
             groups={groups}

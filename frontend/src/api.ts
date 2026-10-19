@@ -161,6 +161,9 @@ export const api = {
   securityLog: () => request<Schemas["SecurityEntryOut"][]>("GET", "/me/security"),
   deleteAccount: (email: string) => request<void>("DELETE", "/me", { email }),
   exportMyData: () => request<Record<string, unknown>>("GET", "/me/export"),
+  // Dev settings, for those the flag is on for (TECH_SPEC D57).
+  setDevOptions: (change: Schemas["DevOptionsChange"]) =>
+    request<Schemas["DevOptionsOut"]>("PUT", "/me/dev-options", change),
   // Invites from people with the invites feature (TECH_SPEC D56).
   myInvites: () => request<MyInvite[]>("GET", "/me/invites"),
   inviteSomeone: (email: string) => request<MyInvite>("POST", "/me/invites", { email }),
@@ -202,6 +205,9 @@ export const api = {
       request<Invite[]>("PUT", `/admin/invites/${encodeURIComponent(email)}/groups`, {
         group_ids: groupIds,
       }),
+    // Which AI models teach someone: their own profile, or null for the default (D57).
+    setProfile: (id: string, profile: string | null) =>
+      request<AdminUser>("PUT", `/admin/users/${id}/profile`, { profile }),
     // Let an account in while the app is invite only, or take that away (TECH_SPEC D51).
     setMember: (id: string, member: boolean) =>
       request<AdminUser>("PUT", `/admin/users/${id}/member`, { member }),

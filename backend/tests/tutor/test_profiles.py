@@ -33,21 +33,14 @@ def test_a_profile_picks_the_model_and_effort_for_each_task():
     assert TaskModels(PROFILES["smart"], TIERS)(Task.DISCUSSION)[0] == "big"
 
 
-def test_assignment_prefers_the_learners_own_then_the_trial_then_the_default():
-    assignment = profile_assignment("mixed", "fast:50")
-    in_trial = uuid.UUID(int=10)  # 10 % 100 < 50
-    outside = uuid.UUID(int=75)
-    assert assignment.profile_for(in_trial, None).name == "fast"
-    assert assignment.profile_for(outside, None).name == "mixed"
-    assert assignment.profile_for(outside, "smart").name == "smart"
+def test_a_learners_own_profile_wins_over_the_default():
+    """D57: chosen in Dev settings or set by an admin."""
+    assignment = profile_assignment("mixed")
+    learner = uuid.UUID(int=75)
+    assert assignment.profile_for(learner, None).name == "mixed"
+    assert assignment.profile_for(learner, "smart").name == "smart"
     assert assignment.profile_for(None, None).name == "mixed"  # a visitor
-    assert assignment.profile_for(outside, "retired-profile").name == "mixed"
-
-
-@pytest.mark.parametrize("trial", ["fast", "fast:x", "fast:101", "nope:5"])
-def test_bad_trial_settings_are_reported(trial):
-    with pytest.raises(ConfigError):
-        profile_assignment("mixed", trial)
+    assert assignment.profile_for(learner, "retired-profile").name == "mixed"
 
 
 def test_unknown_default_profile_is_reported():

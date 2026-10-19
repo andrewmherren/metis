@@ -32,6 +32,7 @@ from app.accounts.usage import spent_since
 from app.config import ConfigError
 from app.errors import AppError, ErrorCode
 from app.learning.errors import InvalidInput, NotFound
+from app.llm.profiles import PROFILES
 from app.models import (
     AuditEventRow,
     CurriculumRow,
@@ -86,6 +87,7 @@ class UserView:
     is_admin: bool  # in the Admin group (D55)
     member: bool  # let in while invite only (D51)
     groups: list[uuid.UUID]
+    model_profile: str | None  # their own (D57); None: the default
     created_at: datetime
     last_seen_at: datetime
     maps: int
@@ -537,6 +539,15 @@ class Admin:
             self._session.commit()
         return self._user(row.id)
 
+    def set_profile(self, learner_id: uuid.UUID, profile: str | None) -> UserView:
+        """Which AI models teach someone (D57): a profile of their own, or the default."""
+        if profile is not None and profile not in PROFILES:
+            raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="profile")
+        row = self._account(learner_id)
+        row.model_profile = profile
+        self._session.commit()
+        return self._user(row.id)
+
     def delete_user(self, learner_id: uuid.UUID) -> None:
         """Delete a learner and everything that's theirs; for an account, also its sign-in
         account and its invite, so it can't simply sign back in."""
@@ -714,6 +725,7 @@ def _user(row: LearnerRow, maps: int, groups: list[uuid.UUID]) -> UserView:
         ADMIN_GROUP in groups,
         row.member,
         sorted(groups),
+        row.model_profile,
         row.created_at,
         row.last_seen_at,
         maps,

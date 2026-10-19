@@ -48,7 +48,7 @@ class Tutors:
 
 def build_tutors(settings: Settings, meter: UsageMeter | None = None) -> Tutors:
     """Tutors on the configured provider, with every model call audited (and metered)."""
-    assignment = profile_assignment(settings.model_profile, settings.model_profile_trial)
+    assignment = profile_assignment(settings.model_profile)
     if settings.llm_provider == "fake":
         # Built here rather than in app/llm: the fake knows the tutor's schemas.
         llm = AuditedLLM(FakeTutorLLM(stream_delay=settings.fake_stream_delay), "fake")

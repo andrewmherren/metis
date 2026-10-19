@@ -69,8 +69,11 @@ class LearnerRow(Base):
     # When two-step sign-in was last set up through the app; admin sessions must sign in
     # after it (D48).
     two_step_enrolled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Set by an operator to try a model profile on this learner (app/llm/profiles.py, D32).
+    # Their own model profile (app/llm/profiles.py, D32): chosen in their Dev settings, or set
+    # by an admin (D57). None: the default.
     model_profile: Mapped[str | None] = mapped_column(String(32))
+    # Their Dev settings (app/accounts/dev_options.py, D57).
+    dev_options: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     # An anonymous learner who later signed in: their maps moved to this account.
     merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("learners.id"))
 

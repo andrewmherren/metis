@@ -1,40 +1,17 @@
-import { useCallback, useState } from "react";
-
+import { useAccount } from "../account";
 import type { MapView } from "../components/ConceptGraph";
 
 /**
- * Options for trying alternatives before choosing one (feedback #8): admins only, kept in
- * this browser. Add a field here, a control in the admin dashboard's Dev options, and read
- * it where it applies.
+ * Dev settings in force (TECH_SPEC D57): saved on the account, for those the dev_settings
+ * feature flag is on for; everyone else gets the defaults. Changed on the Account page.
  */
 export interface DevOptions {
   mapView: MapView;
 }
 
-const KEY = "devOptions";
 const DEFAULTS: DevOptions = { mapView: "focus" }; // "Follow my place" (feedback note)
 
-function load(): DevOptions {
-  try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-  } catch {
-    return DEFAULTS;
-  }
-}
-
-/** The dev options in force: the defaults for anyone but an admin. */
-export function useDevOptions(isAdmin: boolean): [DevOptions, (patch: Partial<DevOptions>) => void] {
-  const [options, setOptions] = useState(load);
-  const update = useCallback((patch: Partial<DevOptions>) => {
-    setOptions((current) => {
-      const next = { ...current, ...patch };
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next));
-      } catch {
-        // private window: the choice lasts for this page only
-      }
-      return next;
-    });
-  }, []);
-  return [isAdmin ? options : DEFAULTS, update];
+export function useDevOptions(): DevOptions {
+  const saved = useAccount().me?.dev_options;
+  return saved ? { mapView: saved.map_view as MapView } : DEFAULTS;
 }

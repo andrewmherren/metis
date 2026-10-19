@@ -21,6 +21,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.accounts.dev_options import DEFAULTS, DevOptions
 from app.accounts.groups import ADMIN_GROUP, groups_of, join
 from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
@@ -57,6 +58,7 @@ class Principal:
     is_admin: bool = False  # in the Admin group (D55)
     member: bool = False  # let in while invite only (D51)
     groups: frozenset[uuid.UUID] = frozenset()  # the user groups they're in (D55)
+    dev_options: DevOptions = DEFAULTS  # saved Dev settings; apply only with the flag (D57)
     # Admin powers need a session that signed in after two-step was set up here (D48).
     signed_in_at: datetime | None = None  # this session's sign-in (the token's auth_time)
     two_step_since: datetime | None = None  # when two-step was last set up through the app
@@ -315,6 +317,7 @@ def _principal(row: LearnerRow, session: Session) -> Principal:
         is_admin=ADMIN_GROUP in groups,
         member=row.member,
         groups=groups,
+        dev_options=DevOptions.from_json(row.dev_options),
         two_step_since=row.two_step_enrolled_at,
     )
 

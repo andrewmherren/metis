@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import { useAccount } from "../account";
 import { api, type MyInvite } from "../api";
+import DevSettings from "../components/DevSettings";
 import TwoStepSetup from "../components/TwoStepSetup";
 import type { PasswordChange } from "../lib/password";
 import "../styles/account.css";
@@ -26,6 +27,7 @@ export default function AccountPage() {
         </section>
       )}
       {me.features.includes("invites") && <InviteSomeone />}
+      {me.dev_options && <DevSettings options={me.dev_options} />}
       <SecurityLog />
       <YourData />
       <DeleteAccount email={me.email ?? ""} onDeleted={account.signOut} />

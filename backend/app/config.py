@@ -48,7 +48,6 @@ class Settings(BaseSettings):
     smart_model: str | None = None  # provider default if unset (required for some)
     fast_model: str | None = None  # provider default if unset, else smart_model
     model_profile: str = "mixed"  # the profile everyone gets (app/llm/profiles.py)
-    model_profile_trial: str = ""  # e.g. "fast:10": 10% of learners get "fast"
     citations: bool = True  # lessons cite sources found by web search (anthropic only)
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None

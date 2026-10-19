@@ -165,6 +165,7 @@ class UserOut(Out):
     is_admin: bool
     member: bool  # let in while invite only (D51)
     groups: list[uuid.UUID]  # the user groups they're in (D55)
+    model_profile: str | None  # their own AI models (D57); None: the default
     created_at: datetime
     last_seen_at: datetime
     maps: int
@@ -218,6 +219,15 @@ class GroupsChange(BaseModel):
 def set_user_groups(learner_id: uuid.UUID, body: GroupsChange, admin: AdminDep) -> UserOut:
     """Exactly these groups; the Admin group follows the admin rules (D55)."""
     return UserOut.of(admin.set_user_groups(learner_id, body.group_ids))
+
+
+class ProfileChange(BaseModel):
+    profile: str | None = Field(default=None, max_length=32)  # None: the default
+
+
+@router.put("/users/{learner_id}/profile")
+def set_profile(learner_id: uuid.UUID, body: ProfileChange, admin: AdminDep) -> UserOut:
+    return UserOut.of(admin.set_profile(learner_id, body.profile))
 
 
 class MemberChange(BaseModel):

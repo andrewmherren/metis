@@ -38,6 +38,7 @@ ROUTES = [
     ("put", f"/api/admin/groups/{uuid.uuid4()}"),
     ("delete", f"/api/admin/groups/{uuid.uuid4()}"),
     ("put", "/api/admin/invites/a@b.test/groups"),
+    ("put", f"/api/admin/users/{uuid.uuid4()}/profile"),
     ("get", "/api/admin/features"),
     ("put", "/api/admin/features/invites"),
     ("post", "/api/admin/feedback/resolved"),
@@ -559,3 +560,41 @@ def test_people_with_the_invites_feature_invite_from_their_account(
     accounts.headers["Authorization"] = boss
     [left] = admin.get("/api/admin/invites").json()
     assert left["email"] == "boss-pick@example.test" and left["invited_by"] == "boss@example.test"
+
+
+# --- dev settings on the account (TECH_SPEC D57) ---
+
+
+def test_dev_settings_are_saved_on_the_account_for_those_with_the_flag(admin, accounts):
+    options = admin.get("/api/me").json()["dev_options"]
+    assert options["map_view"] == "focus" and options["model_profile"] is None
+    assert set(options["profiles"]) == {"mixed", "smart", "fast"}
+
+    changed = admin.put(
+        "/api/me/dev-options",
+        json={"map_view": "fit", "model_profile": "fast", "advisor_search": True},
+    ).json()
+    assert changed["map_view"] == "fit" and changed["model_profile"] == "fast"
+    assert admin.get("/api/me").json()["dev_options"]["advisor_search"] is True
+    reset = admin.put("/api/me/dev-options", json={"model_profile": "default"}).json()
+    assert reset["model_profile"] is None
+    assert admin.put("/api/me/dev-options", json={"map_view": "3d"}).status_code == 422
+
+    _account(accounts, "friend", "friend@example.test")
+    assert accounts.get("/api/me").json()["dev_options"] is None  # no flag
+    refused = accounts.put("/api/me/dev-options", json={"map_view": "fit"})
+    assert refused.status_code == 403
+
+
+def test_admins_set_someones_model_profile(admin, accounts):
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    accounts.headers["Authorization"] = boss
+    [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
+    assert friend["model_profile"] is None
+    set_ = admin.put(f"/api/admin/users/{friend['id']}/profile", json={"profile": "smart"})
+    assert set_.json()["model_profile"] == "smart"
+    cleared = admin.put(f"/api/admin/users/{friend['id']}/profile", json={"profile": None})
+    assert cleared.json()["model_profile"] is None
+    bad = admin.put(f"/api/admin/users/{friend['id']}/profile", json={"profile": "turbo"})
+    assert bad.status_code == 422

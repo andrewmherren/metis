@@ -537,6 +537,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/dev-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Dev Options */
+        put: operations["change_dev_options_api_me_dev_options_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/export": {
         parameters: {
             query?: never;
@@ -743,6 +760,23 @@ export interface paths {
          * @description Exactly these groups; the Admin group follows the admin rules (D55).
          */
         put: operations["set_user_groups_api_admin_users__learner_id__groups_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{learner_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Profile */
+        put: operations["set_profile_api_admin_users__learner_id__profile_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1321,6 +1355,33 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** DevOptionsChange */
+        DevOptionsChange: {
+            /** Map View */
+            map_view?: string | null;
+            /** Advisor Search */
+            advisor_search?: boolean | null;
+            /** Model Profile */
+            model_profile?: string | null;
+        };
+        /**
+         * DevOptionsOut
+         * @description Dev settings (D57), for those the flag is on for.
+         */
+        DevOptionsOut: {
+            /** Map View */
+            map_view: string;
+            /** Advisor Search */
+            advisor_search: boolean;
+            /** Model Profile */
+            model_profile: string | null;
+            /** Default Profile */
+            default_profile: string;
+            /** Profiles */
+            profiles: string[];
+            /** Map Views */
+            map_views: string[];
+        };
         /**
          * ExportLevel
          * @enum {string}
@@ -1634,6 +1695,7 @@ export interface components {
             max_maps: number;
             /** Features */
             features: components["schemas"]["Feature"][];
+            dev_options: components["schemas"]["DevOptionsOut"] | null;
         };
         /** MemberChange */
         MemberChange: {
@@ -1715,6 +1777,11 @@ export interface components {
             messages: components["schemas"]["Message"][];
             /** Passed */
             passed: boolean | null;
+        };
+        /** ProfileChange */
+        ProfileChange: {
+            /** Profile */
+            profile?: string | null;
         };
         /** QuestionOut */
         QuestionOut: {
@@ -2001,6 +2068,8 @@ export interface components {
             member: boolean;
             /** Groups */
             groups: string[];
+            /** Model Profile */
+            model_profile: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3004,6 +3073,39 @@ export interface operations {
             };
         };
     };
+    change_dev_options_api_me_dev_options_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevOptionsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevOptionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_my_data_api_me_export_get: {
         parameters: {
             query?: never;
@@ -3359,6 +3461,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GroupsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_profile_api_admin_users__learner_id__profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileChange"];
             };
         };
         responses: {

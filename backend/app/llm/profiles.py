@@ -4,12 +4,10 @@
 smart model or the fast one) and how hard it should think. SMART_MODEL and FAST_MODEL in
 .env name the actual models; MODEL_PROFILE picks the profile everyone gets.
 
-To try a different configuration on a few learners first:
-- assign one learner a profile: `python -m app.llm.assign <email or learner id> <profile>`
-- or put a share of learners on one: MODEL_PROFILE_TRIAL=fast:10 (10% of learners, picked by
-  learner id, so each learner always gets the same one)
-A learner's own assignment wins over the trial, and the trial over the default. Every model
-call in the audit trail records the model it used, so the configurations can be compared.
+A learner can have a profile of their own (TECH_SPEC D57): chosen in their Dev settings,
+set by an admin in Users, or with `python -m app.llm.assign`. It wins over the default. To try
+one on more people, turn Dev settings on for a group and let them choose. Every model call in
+the audit trail records the model it used, so the configurations can be compared.
 """
 
 import uuid
@@ -127,36 +125,22 @@ class ProfileAssignment(Protocol):
     """Decides which profile a learner gets."""
 
     def profile_for(self, learner_id: uuid.UUID | None, assigned: str | None) -> ModelProfile:
-        """`assigned` is the learner's own assignment, if an operator gave them one."""
+        """`assigned` is the learner's own profile, if they have one."""
         ...
 
 
 @dataclass(frozen=True)
-class DefaultWithTrial:
-    """The default profile, a trial profile for a stable share of learners, and individual
-    assignments over both."""
+class DefaultOrOwn:
+    """The learner's own profile if they have one (D57), otherwise the default."""
 
     default: ModelProfile
-    trial: ModelProfile | None = None
-    trial_percent: int = 0
 
     def profile_for(self, learner_id: uuid.UUID | None, assigned: str | None) -> ModelProfile:
         if assigned is not None and assigned in PROFILES:
             return PROFILES[assigned]
-        if self.trial and learner_id is not None and learner_id.int % 100 < self.trial_percent:
-            return self.trial
         return self.default
 
 
-def profile_assignment(default: str, trial: str = "") -> DefaultWithTrial:
-    """From MODEL_PROFILE and MODEL_PROFILE_TRIAL ("<profile>:<percent>", or empty)."""
-    if not trial.strip():
-        return DefaultWithTrial(profile(default))
-    name, _, percent = trial.partition(":")
-    try:
-        share = int(percent)
-    except ValueError:
-        raise ConfigError(f"MODEL_PROFILE_TRIAL should look like fast:10, not {trial!r}") from None
-    if not 0 <= share <= 100:
-        raise ConfigError("MODEL_PROFILE_TRIAL's percent must be between 0 and 100")
-    return DefaultWithTrial(profile(default), profile(name.strip()), share)
+def profile_assignment(default: str) -> DefaultOrOwn:
+    """From MODEL_PROFILE (a dashboard setting)."""
+    return DefaultOrOwn(profile(default))

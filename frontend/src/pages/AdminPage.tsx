@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { useAccount } from "../account";
-import DevOptionsPanel from "../components/admin/DevOptionsPanel";
 import FeaturesPanel from "../components/admin/FeaturesPanel";
 import FeedbackReview from "../components/admin/FeedbackReview";
 import GroupsPanel from "../components/admin/GroupsPanel";
@@ -21,7 +20,6 @@ const TABS = {
   usage: "Usage",
   settings: "Settings",
   keys: "Model keys",
-  dev: "Dev options",
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -57,7 +55,6 @@ export default function AdminPage() {
       {tab === "usage" && <UsagePanel />}
       {tab === "settings" && <SettingsPanel />}
       {tab === "keys" && <ModelKeysPanel />}
-      {tab === "dev" && <DevOptionsPanel />}
     </div>
   );
 }

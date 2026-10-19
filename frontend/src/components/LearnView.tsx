@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { useAccount } from "../account";
 import type { Curriculum } from "../api";
 import { type Phase, useLearnFlow } from "../hooks/useLearnFlow";
 import { useDevOptions } from "../lib/devOptions";
@@ -36,8 +35,7 @@ interface Props {
 /** Learning on one map: the map beside whatever step the learner is on. */
 export default function LearnView({ curriculum, onProgress, startWithAssessment }: Props) {
   const flow = useLearnFlow(curriculum, onProgress, startWithAssessment);
-  const account = useAccount();
-  const [devOptions] = useDevOptions(Boolean(account.me?.is_admin));
+  const devOptions = useDevOptions();
   const { phase } = flow;
   const [layoutChoice, setLayoutChoice] = useState<{ kind: Phase["kind"]; layout: Layout }>();
   const layout =

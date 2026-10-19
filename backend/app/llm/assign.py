@@ -5,8 +5,9 @@ docker compose exec backend python -m app.accounts.admin find you@example.com  #
 docker compose exec backend python -m app.llm.assign set <learner id> fast
 docker compose exec backend python -m app.llm.assign set <learner id> default  # back to default
 
-A learner's assignment wins over MODEL_PROFILE and MODEL_PROFILE_TRIAL. It takes effect on
-their next request. It takes a learner id, not an email: emails aren't verified (review S12).
+A learner's own profile wins over MODEL_PROFILE (D57); they can also choose it in Dev
+settings. It takes effect on their next request. It takes a learner id, not an email:
+emails aren't verified (review S12).
 """
 
 import argparse
@@ -36,7 +37,6 @@ def main(argv: list[str] | None = None) -> None:
         if args.command == "list":
             settings = get_settings()
             print(f"Default: {settings.model_profile}")
-            print(f"Trial: {settings.model_profile_trial or 'none'}")
             rows = session.scalars(
                 select(LearnerRow).where(LearnerRow.model_profile.is_not(None))
             ).all()

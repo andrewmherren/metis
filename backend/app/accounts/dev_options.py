@@ -1,0 +1,39 @@
+"""Dev settings (TECH_SPEC D57): alternatives a learner tries before one becomes the default.
+
+They're for those the `dev_settings` feature flag is on for (D56), and saved on the account so
+they follow it to any device. Everyone else gets the defaults. Which AI models teach them (their
+model profile, D32) is also chosen here, but kept in its own column: an admin can set it too.
+
+To add one: a field here (with its default), a control on the Account page's Dev settings, and
+read it where it applies.
+"""
+
+from dataclasses import asdict, dataclass, replace
+from typing import Any
+
+# How the map is drawn (frontend/src/components/graph): the whole map, or framed on the
+# learner's place in it.
+MAP_VIEWS = ("fit", "focus")
+
+
+@dataclass(frozen=True, slots=True)
+class DevOptions:
+    map_view: str = "focus"  # "Follow my place" (feedback)
+    advisor_search: bool = False  # the course advisor may search the web (D59)
+
+    def to_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any] | None) -> "DevOptions":
+        """Saved options, with anything no longer known left out."""
+        data = data or {}
+        options = cls()
+        if data.get("map_view") in MAP_VIEWS:
+            options = replace(options, map_view=data["map_view"])
+        if isinstance(data.get("advisor_search"), bool):
+            options = replace(options, advisor_search=data["advisor_search"])
+        return options
+
+
+DEFAULTS = DevOptions()

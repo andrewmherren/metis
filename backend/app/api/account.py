@@ -3,6 +3,7 @@
 import logging
 import uuid
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -12,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.accounts import Principal, SecurityKind, Unauthorized, cookie_name, record_security
+from app.accounts.dev_options import MAP_VIEWS
 from app.accounts.directory import AccountDirectory
 from app.accounts.export import personal_data
 from app.accounts.features import Feature, FeatureOff, features_of, has
@@ -40,6 +42,7 @@ from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.errors import ErrorCode
 from app.learning import Clock, InvalidInput
 from app.learning.repository import Repository
+from app.llm.profiles import PROFILES
 from app.models import LearnerRow, SecurityEventRow
 
 logger = logging.getLogger(__name__)
@@ -50,6 +53,28 @@ TwoStepDep = Annotated[TwoStep, Depends(get_two_step)]
 class SettingsOut(Out):
     theme: ThemeChoice
     audit_level: AuditLevel  # off | standard ("anonymous": nothing you typed) | full
+
+
+class DevOptionsOut(Out):
+    """Dev settings (D57), for those the flag is on for."""
+
+    map_view: str
+    advisor_search: bool  # the course advisor may search the web (D59)
+    model_profile: str | None  # their own; None: the default
+    default_profile: str
+    profiles: list[str]
+    map_views: list[str]
+
+    @classmethod
+    def of(cls, principal: Principal, settings: Settings) -> "DevOptionsOut":
+        return cls(
+            map_view=principal.dev_options.map_view,
+            advisor_search=principal.dev_options.advisor_search,
+            model_profile=principal.model_profile,
+            default_profile=settings.model_profile,
+            profiles=sorted(PROFILES),
+            map_views=list(MAP_VIEWS),
+        )
 
 
 class MeOut(Out):
@@ -65,6 +90,7 @@ class MeOut(Out):
     maps: int  # how many maps they have
     max_maps: int  # their plan's limit
     features: list[Feature]  # the feature flags on for them (D56)
+    dev_options: DevOptionsOut | None  # with the dev_settings flag (D57)
 
     @classmethod
     def of(
@@ -93,6 +119,9 @@ class MeOut(Out):
             if account
             else settings.anonymous_max_curricula,
             features=sorted(features),
+            dev_options=DevOptionsOut.of(principal, settings)
+            if Feature.DEV_SETTINGS in features
+            else None,
         )
 
 
@@ -220,6 +249,45 @@ def _my_invite(invite: Invite) -> MyInviteOut:
         expires_at=invite.expires_at,
         send_failed=invite.send_failed,
     )
+
+
+# --- dev settings (D57) ---
+
+
+class DevOptionsChange(BaseModel):
+    map_view: str | None = Field(default=None, max_length=20)
+    advisor_search: bool | None = None
+    model_profile: str | None = Field(default=None, max_length=32)  # "default": none of their own
+
+
+@router.put("/me/dev-options")
+def change_dev_options(
+    body: DevOptionsChange,
+    request: Request,
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: CurrentSettings,
+) -> DevOptionsOut:
+    learner_id, _ = _signed_in(principal, request)
+    if not has(session, principal, Feature.DEV_SETTINGS):
+        raise FeatureOff(ErrorCode.FEATURE_OFF)
+    row = session.get(LearnerRow, learner_id)
+    assert row is not None
+    options = principal.dev_options
+    if body.map_view is not None:
+        if body.map_view not in MAP_VIEWS:
+            raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="map_view")
+        options = replace(options, map_view=body.map_view)
+    if body.advisor_search is not None:
+        options = replace(options, advisor_search=body.advisor_search)
+    if body.model_profile is not None:
+        if body.model_profile != "default" and body.model_profile not in PROFILES:
+            raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="model_profile")
+        row.model_profile = None if body.model_profile == "default" else body.model_profile
+    row.dev_options = options.to_json()
+    session.commit()
+    updated = replace(principal, dev_options=options, model_profile=row.model_profile)
+    return DevOptionsOut.of(updated, settings)
 
 
 # --- your data (D52) ---

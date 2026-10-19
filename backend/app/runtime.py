@@ -155,16 +155,9 @@ KNOBS: tuple[Knob, ...] = (
         "model_profile",
         "Models",
         "Model profile",
-        "Which model each task uses, for everyone (app/llm/profiles.py).",
+        "Which model each task uses, unless someone has their own (app/llm/profiles.py).",
         "choice",
         ("mixed", "smart", "fast"),
-    ),
-    Knob(
-        "model_profile_trial",
-        "Models",
-        "Profile trial",
-        "A profile for a share of learners, e.g. fast:10. Empty: none.",
-        "text",
     ),
     Knob(
         "citations",
@@ -384,7 +377,7 @@ def _validated(
         merged = Settings.model_validate({**base.model_dump(), **overrides, **(secrets or {})})
     except ValidationError as exc:
         raise ConfigError(str(exc).splitlines()[0] + ": " + exc.errors()[0]["msg"]) from exc
-    profile_assignment(merged.model_profile, merged.model_profile_trial)  # names exist
+    profile_assignment(merged.model_profile)  # the name exists
     if merged.llm_provider != "fake":
         tier_models(merged)  # the provider has models to use (OpenAI needs them named)
     return merged
