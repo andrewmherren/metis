@@ -185,9 +185,12 @@ resource "aws_cloudfront_distribution" "site" {
     # The API sets its own security headers (backend app/main.py).
   }
 
+  # Not offered in the EU, EEA or UK for now (GDPR gap assessment, option B): visitors from
+  # there get CloudFront's own 403. Set var.blocked_countries to [] to open it.
   restrictions {
     geo_restriction {
-      restriction_type = "none"
+      restriction_type = length(var.blocked_countries) > 0 ? "blacklist" : "none"
+      locations        = var.blocked_countries
     }
   }
 

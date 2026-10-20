@@ -103,3 +103,15 @@ variable "log_retention_days" {
   type    = number
   default = 30
 }
+
+variable "blocked_countries" {
+  description = "Countries the site isn't offered in (ISO 3166-1 alpha-2). Default: the EU, the EEA and the UK, until the app meets the GDPR (docs/reviews/2026-10-19-gdpr-gap-assessment.md, option B)."
+  type        = list(string)
+  default = [
+    # EU
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
+    "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+    # EEA beyond the EU, and the UK
+    "IS", "LI", "NO", "GB",
+  ]
+}
