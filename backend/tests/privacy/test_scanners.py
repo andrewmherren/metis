@@ -202,9 +202,11 @@ def test_blank_text_isnt_sent_to_comprehend():
 # --- building the scanners from settings ---
 
 
-def test_the_deep_check_gets_its_region_from_settings():
+def test_the_deep_check_gets_its_region_from_settings(monkeypatch):
     from app.config import get_settings
     from app.privacy.guard import build_scanners
+
+    monkeypatch.delenv("AWS_PROFILE", raising=False)  # a developer's profile isn't in here
 
     settings = get_settings().model_copy(
         update={"personal_info_deep_check": "comprehend", "aws_region": "eu-west-1"}
