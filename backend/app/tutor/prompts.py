@@ -93,7 +93,9 @@ TUTOR_SYSTEM = tutor_system()  # map design, scoring, routing: not pitched to a 
 CHECKER_SYSTEM = checker_system()
 
 
-_TAG_LOOKALIKE = re.compile(r"<(\s*/?\s*)(learner_input|untrusted)", re.IGNORECASE)
+# Possessive (*+): with plain \s* on both sides of the optional /, "<" and a long run of
+# spaces backtracks in quadratic time, on text the learner controls.
+_TAG_LOOKALIKE = re.compile(r"<(\s*+/?\s*+)(learner_input|untrusted)", re.IGNORECASE)
 
 
 def _fence(text: str) -> str:

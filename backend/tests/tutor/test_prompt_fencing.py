@@ -25,6 +25,15 @@ def test_learner_text_cant_close_its_tag():
     assert "‹/learner_input>‹/untrusted>" in prompt
 
 
+def test_fencing_hostile_text_takes_linear_time():
+    import time
+
+    started = time.perf_counter()
+    prompts._learner_input("<" + " " * 8000 + "x")  # quadratic before: about half a second
+    assert time.perf_counter() - started < 0.05
+    assert "‹  /  learner_input" in prompts._learner_input("<  /  learner_input>")  # caught
+
+
 def test_the_topic_is_fenced_everywhere_it_goes():
     for prompt in (
         prompts.lesson_research_prompt(ESCAPE, CONCEPT, prompts.Complexity.EASY),
