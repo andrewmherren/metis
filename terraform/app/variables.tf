@@ -12,8 +12,9 @@ variable "app_name" {
   type        = string
 }
 
-# The legal documents' details (TECH_SPEC D67; backend/app/legal/texts). Change them here
-# when the name or the addresses change after the alpha.
+# The legal documents' details (TECH_SPEC D67; backend/app/legal/texts), from the
+# repository's variables of the same names (upper case). Empty means the default below, in
+# local.legal (ecs.tf): a workflow passes a variable that isn't set as "".
 variable "legal_operator" {
   description = "Who runs the app, by name, in the terms and privacy policy. Empty: \"the individual developer of <app name>\"."
   type        = string
@@ -23,19 +24,19 @@ variable "legal_operator" {
 variable "privacy_email" {
   description = "Where privacy questions and data requests go (PRIVACY_EMAIL)."
   type        = string
-  default     = "privacy@liminalspark.com"
+  default     = ""
 }
 
 variable "legal_email" {
   description = "Where questions about the terms go (LEGAL_EMAIL)."
   type        = string
-  default     = "legal@liminalspark.com"
+  default     = ""
 }
 
 variable "governing_law" {
   description = "The US state whose law governs the terms (GOVERNING_LAW)."
   type        = string
-  default     = "Tennessee"
+  default     = ""
 }
 
 variable "admin_email" {

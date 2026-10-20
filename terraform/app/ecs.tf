@@ -12,6 +12,15 @@
 # few seconds' gap): two can't share the host's ports, and two Postgres on one data folder
 # would corrupt it.
 
+# The legal documents' details: the repository's variables, or these (TECH_SPEC D67).
+locals {
+  legal = {
+    privacy_email = coalesce(var.privacy_email, "privacy@liminalspark.com")
+    legal_email   = coalesce(var.legal_email, "legal@liminalspark.com")
+    governing_law = coalesce(var.governing_law, "Tennessee")
+  }
+}
+
 locals {
   image_tag = nonsensitive(data.aws_ssm_parameter.image_tag.value)
   site_url  = "https://${var.domain}"
@@ -38,10 +47,10 @@ locals {
     SMTP_PORT           = "587"
     SMTP_STARTTLS       = "true"
     EMAIL_FROM          = "no-reply@${var.domain}"
-    LEGAL_OPERATOR      = var.legal_operator
-    PRIVACY_EMAIL       = var.privacy_email
-    LEGAL_EMAIL         = var.legal_email
-    GOVERNING_LAW       = var.governing_law
+    LEGAL_OPERATOR      = var.legal_operator # empty is fine: "the individual developer"
+    PRIVACY_EMAIL       = local.legal.privacy_email
+    LEGAL_EMAIL         = local.legal.legal_email
+    GOVERNING_LAW       = local.legal.governing_law
     # Layer 2 of the personal-info check (D62): runs only for learners with its flag.
     PERSONAL_INFO_DEEP_CHECK = "comprehend"
     AWS_REGION               = data.aws_region.current.region # where boto3 calls Comprehend

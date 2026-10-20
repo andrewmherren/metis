@@ -75,6 +75,10 @@ Deploy rights follow from GitHub access, so lock GitHub down first.
    | Variable | `DOMAIN` | the site's full address, e.g. `tutor.example.com` |
    | Variable | `AWS_REGION` | optional (default `us-east-1`) |
    | Variable | `COGNITO_EMAIL_VIA_SES` | leave unset for now (step 14) |
+   | Variable | `PRIVACY_EMAIL` | optional: privacy questions and data requests, in the privacy policy (default `privacy@liminalspark.com`) |
+   | Variable | `LEGAL_EMAIL` | optional: questions about the terms (default `legal@liminalspark.com`) |
+   | Variable | `LEGAL_OPERATOR` | optional: who runs the app, by name, in the terms (default "the individual developer of" the app) |
+   | Variable | `GOVERNING_LAW` | optional: the US state whose law governs the terms (default `Tennessee`) |
 
    The emails are secrets because workflow logs can be seen by anyone with access to the repository, and Terraform keeps them out of plans too.
 
