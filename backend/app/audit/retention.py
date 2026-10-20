@@ -1,6 +1,8 @@
 """Retention: keep the audit trail, the security log and anonymous learners bounded
 (TECH_SPEC D20; review S8, B6)."""
 
+import uuid
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -34,6 +36,18 @@ def purge_idle_anonymous(session: Session, idle_days: int, now: datetime) -> int
         LearnerRow,
         (LearnerRow.kind == LearnerKind.ANONYMOUS.value) & (LearnerRow.last_seen_at < cutoff),
     )
+
+
+def forget_activity(session: Session, learner_ids: Collection[uuid.UUID]) -> int:
+    """A learner's activity log, all of it: when they delete their account, or turn the log
+    down (withdrawing consent, GDPR gap assessment G5, G6). Saved with the caller's commit."""
+    if not learner_ids:
+        return 0
+    result = cast(
+        CursorResult,
+        session.execute(delete(AuditEventRow).where(AuditEventRow.learner_id.in_(learner_ids))),
+    )
+    return result.rowcount or 0
 
 
 def _delete(session: Session, model: type, condition) -> int:

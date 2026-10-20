@@ -256,6 +256,39 @@ def test_learners_delete_their_own_account_and_everything_in_it(
     assert session.query(CurriculumRow).filter_by(owner_id=leaver_id).count() == 0
 
 
+def test_a_deleted_account_leaves_no_notes_activity_or_email_behind(
+    admin, accounts, directory, session
+):
+    """GDPR gap assessment G5: what has no foreign key to cascade is deleted too, and the
+    security log keeps its events but not the address."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.accounts.removal import FORGOTTEN_EMAIL
+    from app.models import AuditEventRow, FeedbackRow, LearnerRow
+
+    _account(accounts, "leaver", "leaver@example.test")
+    start(accounts)
+    leaver = session.scalar(select(LearnerRow).where(LearnerRow.oidc_subject == "leaver"))
+    assert leaver is not None
+    leaver_id, now = leaver.id, datetime.now(UTC)
+    session.add(AuditEventRow(occurred_at=now, kind="decision", summary="x", learner_id=leaver_id))
+    session.add(
+        FeedbackRow(created_at=now, text="hi", page="/", context_level="full", learner_id=leaver_id)
+    )
+    session.commit()
+
+    assert accounts.request("DELETE", "/api/me", json={"email": "leaver@example.test"}).is_success
+    session.expire_all()
+    assert session.query(AuditEventRow).filter_by(learner_id=leaver_id).count() == 0
+    assert session.query(FeedbackRow).filter_by(learner_id=leaver_id).count() == 0
+    events = session.scalars(select(SecurityEventRow)).all()
+    assert "leaver@example.test" not in str([e.details for e in events])
+    created = [e for e in events if e.kind == "account_created" and e.learner_id == leaver_id]
+    assert [e.details["email"] for e in created] == [FORGOTTEN_EMAIL]  # the event stays
+
+
 def test_the_main_admin_account_cant_delete_itself(admin, directory):
     refused = admin.request("DELETE", "/api/me", json={"email": "boss@example.test"})
     assert refused.status_code == 422 and refused.json()["code"] == "main_admin_account"
