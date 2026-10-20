@@ -4,6 +4,7 @@ import type { Curriculum } from "../api";
 import { type Phase, useLearnFlow } from "../hooks/useLearnFlow";
 import { useDevOptions } from "../lib/devOptions";
 import { mapName, REASON_LABELS, upNextText } from "../lib/wording";
+import AccountMenu from "./AccountMenu";
 import AskQuestion from "./AskQuestion";
 import AssessmentPanel from "./AssessmentPanel";
 import { FeedbackLink } from "./FeedbackButton";
@@ -102,6 +103,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
         </div>
         {/* On the main screen, not in the drawer (feedback note). */}
         <FeedbackLink />
+        <AccountMenu compact />
       </div>
 
       <div

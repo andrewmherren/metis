@@ -294,6 +294,12 @@
     padding: 0.5rem; /* no corner buttons here (below) */
   }
 
+  /* The app's top bar gives its room to the conversation; the lesson bar has the account
+     menu instead (feedback note). */
+  .app:has(.learn) .app-header {
+    display: none;
+  }
+
   .learn,
   .learn.layout-chat,
   .learn.layout-map {

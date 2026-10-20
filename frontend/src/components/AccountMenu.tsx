@@ -35,8 +35,10 @@ const AUDIT_LEVELS: { value: AuditLevel; title: string; detail: string }[] = [
   },
 ];
 
-/** Top right: sign in or create an account, or the signed-in learner's menu and settings. */
-export default function AccountMenu() {
+/** Top right: sign in or create an account, or the signed-in learner's menu and settings.
+ * `compact`: an icon, and only Log in, for the phone's lesson bar (the app's own top bar is
+ * hidden there to give the conversation room). */
+export default function AccountMenu({ compact = false }: { compact?: boolean }) {
   const account = useAccount();
   const [open, setOpen] = useState(false);
   const me = account.me;
@@ -48,9 +50,11 @@ export default function AccountMenu() {
           <button type="button" className="secondary" onClick={account.signIn}>
             Log in
           </button>
-          <button type="button" onClick={account.signUp}>
-            Create account
-          </button>
+          {!compact && (
+            <button type="button" onClick={account.signUp}>
+              Create account
+            </button>
+          )}
         </>
       )}
       {/* Settings are an account's; until then the corner theme switch is the only one. */}
@@ -64,7 +68,7 @@ export default function AccountMenu() {
           title="Account settings"
         >
           {!me.email_verified && <span className="dot-alert" aria-label="Email not confirmed" />}
-          {`${me.email ?? "Account"} ▾`}
+          {compact ? "👤" : `${me.email ?? "Account"} ▾`}
         </button>
       )}
       {open && me?.signed_in && <AccountSettingsPanel me={me} onClose={() => setOpen(false)} />}
