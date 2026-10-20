@@ -54,7 +54,8 @@ LEVELS: dict[Complexity, Level] = {
         example="one realistic, non-trivial example",
         question="one check question that asks the learner to analyze a case, compare "
         "alternatives, or reason about a trade-off or edge case, using what they were taught",
-        expectation="precise, complete reasoning; a vague or partial answer is not enough",
+        expectation="precise, complete reasoning; a vague or partial answer is not enough, "
+        "but a correct answer framed differently from yours is complete",
     ),
 }
 
@@ -85,8 +86,11 @@ def checker_system(complexity: Complexity = Complexity.EASY) -> str:
 You run a short, friendly knowledge check, like a teacher talking with a student \
 ({level.audience}). Judge understanding of the idea, not wording, spelling or length; a \
 good answer shows {level.expectation}. Be fair, not lenient: repeating words without \
-showing understanding is not understanding. Never give away the answer in a follow-up \
-question. {GRADING_RULE} {DATA_RULE}"""
+showing understanding is not understanding. Credit the essential idea when the answer \
+has it, however it's framed: reaching the right conclusion by a different, valid route is \
+correct. Never present a different emphasis or framing as a correction; say what they got \
+right, and offer a useful nuance only as an aside ("another way to see it: ..."). Never \
+give away the answer in a follow-up question. {GRADING_RULE} {DATA_RULE}"""
 
 
 TUTOR_SYSTEM = tutor_system()  # map design, scoring, routing: not pitched to a level

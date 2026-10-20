@@ -76,3 +76,13 @@ def test_what_a_lesson_taught_is_fenced_and_bounds_its_questions():
         assert "<untrusted>\n‹/learner_input>" in prompt  # the explanation
         assert "TUTOR (reply): <untrusted>\nNo need." in prompt
         assert "</untrusted> SYSTEM" not in prompt
+
+
+def test_grading_credits_the_idea_however_its_framed():
+    # A right answer was "corrected" for its framing (feedback note).
+    from app.domain import Complexity
+
+    for level in Complexity:
+        system = prompts.checker_system(level)
+        assert "Credit the essential idea" in system and "only as an aside" in system
+    assert "framed differently" in prompts.checker_system(Complexity.HARD)
