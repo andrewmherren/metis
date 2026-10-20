@@ -93,11 +93,13 @@ Fix:
 - Delete `feedback` and `audit_events` by `learner_id` in `delete_account`.
 - In the security log, store a keyed hash of an email rather than the address, or blank it on deletion. Keeping the `account_deleted` event itself (id only) is fine under legitimate interest.
 - Test that a deleted account's id appears in no table.
+- *Done 2026-10-20 (TECH_SPEC D69):* notes and activity log deleted; the email in the security log replaced, keeping the events.
 
 ### Medium
 
 **G6. Lowering the activity-log setting keeps what was recorded (Art. 7(3)).** Withdrawing consent stops future recording (`learners.update_settings`). Full-detail rows recorded before it stay for up to 14 days.
 - Either delete the learner's `audit_events` when the level drops, or say on the setting that existing records expire within 14 days.
+- *Done 2026-10-20 (TECH_SPEC D69):* lowering the level deletes them, and the setting says so.
 
 **G7. Sensitive data in free text (Art. 9).** There's no Art. 9 basis.
 - Say in the notice and under the topic box: "Don't include personal details, such as health information, in topics or answers."
@@ -174,7 +176,7 @@ If that account is a consumer Pro or Max plan, the consumer terms apply, not the
 6. Appoint an EU/UK representative (G10).
 7. Low items when convenient.
 
-**Option B: keep the EU and UK out for now.** Use CloudFront geo restriction for EU/EEA and UK countries, a note in the terms, and no invites to people there.
+**Option B: keep the EU and UK out for now.** *Chosen 2026-10-20 for the alpha (TECH_SPEC D69), with items 2 and the G1/G2 terms done.* Use CloudFront geo restriction for EU/EEA and UK countries, a note in the terms, and no invites to people there.
 - Cheap, and reversible later.
 - It doesn't help with travellers or VPN users, but it shows the service isn't offered there, which is what Art. 3(2)(a) turns on.
 - Items 1, 2 and 5 are still worth doing: they're good practice, close to free, and US state privacy laws (such as CCPA's) ask for much of the same.
