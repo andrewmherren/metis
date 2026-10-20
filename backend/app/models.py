@@ -222,6 +222,24 @@ class ModelUsageRow(Base):
     cost_usd: Mapped[float]
 
 
+class AgreementRow(Base):
+    """Someone agreeing to a legal document (TECH_SPEC D67): which one, the version, a hash of
+    its text, and when. Append-only, so it shows what covered their data at any time; it goes
+    with the account. Nothing else is recorded (no address)."""
+
+    __tablename__ = "agreements"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), index=True
+    )
+    document: Mapped[str] = mapped_column(String(40))  # app.legal.documents REGISTRY kind
+    version: Mapped[str] = mapped_column(String(20))
+    digest: Mapped[str] = mapped_column(String(64))  # sha256 of the file agreed to
+    agreed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    context: Mapped[str] = mapped_column(String(16))  # "first_use" or "update"
+
+
 class SecurityEventRow(Base):
     """Security-relevant events for audits (TECH_SPEC D27): accounts created, sign-ins,
     rejected tokens, limits reached, data moved or deleted. Never holds tokens or secrets."""

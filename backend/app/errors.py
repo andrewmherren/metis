@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
     NOT_CONFIDENT_YET = "not_confident_yet"
     CHANGED_MEANWHILE = "changed_meanwhile"
     ASSESSMENT_FINISHED = "assessment_finished"
+    AGREEMENT_OUT_OF_DATE = "agreement_out_of_date"  # a document changed while it was open
     PERSONAL_INFO_FOUND = "personal_info_found"  # the learner is asked first (D62)
     # bad input (422)
     EMPTY_TEXT = "empty_text"  # params: field
@@ -61,6 +62,7 @@ class ErrorCode(StrEnum):
     ANONYMOUS_BUDGET_REACHED = "anonymous_budget_reached"  # review S20
     TOO_MANY_NEW_LEARNERS = "too_many_new_learners"  # from one address today (S20)
     ACCOUNT_LOCKED = "account_locked"  # by an admin (D61)
+    AGREEMENT_NEEDED = "agreement_needed"  # the current terms aren't agreed to yet (D67)
     ADMIN_NEEDS_MFA = "admin_needs_mfa"  # admin powers need two-step sign-in (S18)
     ADMIN_SIGN_IN_AGAIN = "admin_sign_in_again"  # this session predates two-step (D48)
     MFA_CODE_WRONG = "mfa_code_wrong"

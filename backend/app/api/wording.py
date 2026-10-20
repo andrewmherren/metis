@@ -91,6 +91,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.NOT_CONFIDENT_YET: "Keep going until the tutor is confident, or move on anyway.",
     ErrorCode.CHANGED_MEANWHILE: "This changed in the meantime. Reload to see the latest.",
     ErrorCode.ASSESSMENT_FINISHED: "This assessment is already finished.",
+    ErrorCode.AGREEMENT_OUT_OF_DATE: "That document was just updated. Please read the new version.",
     ErrorCode.PERSONAL_INFO_FOUND: "This seems to include personal information. Not sent yet.",
     ErrorCode.EMPTY_TEXT: "{field} can't be empty.",
     ErrorCode.TEXT_TOO_LONG: "{field} can be at most {max_length} characters.",
@@ -131,6 +132,9 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.ACCOUNT_LOCKED: (
         "Your account is locked. If you think that's a mistake, contact whoever runs this app. "
         "You can still download or delete your data from Account and security."
+    ),
+    ErrorCode.AGREEMENT_NEEDED: (
+        "Please read and agree to the current terms and privacy policy to keep using the app."
     ),
     ErrorCode.ADMIN_NEEDS_MFA: (
         "Admin tools need two-step sign-in set up here. Set up an authenticator app in your "
