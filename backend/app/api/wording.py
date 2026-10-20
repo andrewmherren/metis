@@ -71,6 +71,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.LESSON_NOT_FOUND: "We couldn't find that lesson.",
     ErrorCode.ASSESSMENT_NOT_FOUND: "We couldn't find that assessment.",
     ErrorCode.NOTE_NOT_FOUND: "We couldn't find that note.",
+    ErrorCode.DOCUMENT_NOT_FOUND: "We couldn't find that document.",
     ErrorCode.USER_NOT_FOUND: "We couldn't find that user.",
     ErrorCode.TOO_MANY_INVITES: (
         "You have {limit} invites waiting already. Withdraw one, or wait until they're used."

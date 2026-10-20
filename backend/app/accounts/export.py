@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     AdvisorMessageRow,
+    AgreementRow,
     AssessmentRow,
     AuditEventRow,
     Base,
@@ -76,6 +77,7 @@ def personal_data(session: Session, learner_id: uuid.UUID, now: datetime) -> dic
         ],
         "feedback": rows(FeedbackRow, FeedbackRow.learner_id == learner_id),
         "security_log": rows(SecurityEventRow, SecurityEventRow.learner_id == learner_id),
+        "agreements": rows(AgreementRow, AgreementRow.learner_id == learner_id),  # D67
         "activity_log": rows(
             AuditEventRow,
             or_(AuditEventRow.learner_id == learner_id, AuditEventRow.curriculum_id.in_(map_ids)),

@@ -18,6 +18,7 @@ class ErrorCode(StrEnum):
     ASSESSMENT_NOT_FOUND = "assessment_not_found"
     CONCEPT_NOT_FOUND = "concept_not_found"
     NOTE_NOT_FOUND = "note_not_found"
+    DOCUMENT_NOT_FOUND = "document_not_found"  # no such terms or policy (D67)
     USER_NOT_FOUND = "user_not_found"
     TOO_MANY_INVITES = "too_many_invites"  # open invites one person may have (D56)
     GROUP_NOT_FOUND = "group_not_found"

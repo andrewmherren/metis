@@ -45,6 +45,7 @@ from app.learning.base import UseCase
 from app.learning.errors import LimitReached
 from app.learning.jobs import AfterResponse, JobQueue, JobRunner
 from app.learning.sharing import Sharing
+from app.legal.agreements import Agreements
 from app.privacy.guard import PersonalInfo, Scanners, build_scanners
 from app.runtime import RuntimeSettings
 from app.tutor import Tutor
@@ -187,7 +188,14 @@ async def get_principal(
     return principal
 
 
-def get_member(
+def get_agreements(
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> Agreements:
+    return Agreements(session, clock)
+
+
+def get_admitted(
     principal: Annotated[Principal, Depends(get_principal)],
     invites: Annotated[Invites, Depends(get_invites)],
     settings: CurrentSettings,
@@ -198,21 +206,26 @@ def get_member(
     return principal
 
 
+def get_member(
+    principal: Annotated[Principal, Depends(get_admitted)],
+    agreements: Annotated[Agreements, Depends(get_agreements)],
+) -> Principal:
+    """Like get_admitted, and agreed to the current terms and privacy policy (D67). A
+    visitor has nothing yet: they agree before their first map (get_learner)."""
+    if principal.learner_id is not None:
+        agreements.check(principal)
+    return principal
+
+
 def get_new_learner_limit(settings: CurrentSettings, runtime: RuntimeDep) -> DailyLimit:
     return runtime.derived("new_learners", lambda s: DailyLimit(s.new_learners_per_address_per_day))
 
 
-async def get_learner(
-    request: Request,
-    response: Response,
-    principal: Annotated[Principal, Depends(get_member)],
-    learners: Annotated[Learners, Depends(get_learners)],
-    new_learners: Annotated[DailyLimit, Depends(get_new_learner_limit)],
+async def _new_anonymous(
+    request: Request, response: Response, learners: Learners, new_learners: DailyLimit
 ) -> Principal:
-    """Like get_member, but a visitor becomes an anonymous learner (and gets a cookie).
-    A few a day per address: each one comes with its own daily spend (review S20)."""
-    if principal.learner_id is not None:
-        return principal
+    """A visitor becomes an anonymous learner, with a cookie. A few a day per address: each
+    one comes with its own daily spend (review S20)."""
     if not new_learners.allow(client_address(request)):
         raise LimitReached(ErrorCode.TOO_MANY_NEW_LEARNERS)
     principal, token = await run_in_threadpool(learners.create_anonymous)
@@ -226,6 +239,37 @@ async def get_learner(
     )
     set_ids(level=principal.settings.audit_level, learner_id=principal.learner_id)
     return principal
+
+
+async def get_learner(
+    request: Request,
+    response: Response,
+    principal: Annotated[Principal, Depends(get_member)],
+    learners: Annotated[Learners, Depends(get_learners)],
+    new_learners: Annotated[DailyLimit, Depends(get_new_learner_limit)],
+    agreements: Annotated[Agreements, Depends(get_agreements)],
+) -> Principal:
+    """Like get_member, for making something. A visitor must have agreed to the terms first
+    (D67), which makes them an anonymous learner (POST /api/agreements): so with the real
+    Agreements, a visitor is refused here."""
+    if principal.learner_id is not None:
+        return principal
+    agreements.check(principal)
+    return await _new_anonymous(request, response, learners, new_learners)
+
+
+async def get_agreeing_learner(
+    request: Request,
+    response: Response,
+    principal: Annotated[Principal, Depends(get_admitted)],
+    learners: Annotated[Learners, Depends(get_learners)],
+    new_learners: Annotated[DailyLimit, Depends(get_new_learner_limit)],
+) -> Principal:
+    """Someone agreeing to the terms (D67): a visitor becomes an anonymous learner to
+    record it."""
+    if principal.learner_id is not None:
+        return principal
+    return await _new_anonymous(request, response, learners, new_learners)
 
 
 def one_model_request_at_a_time(
@@ -299,6 +343,7 @@ ModelCall = Depends(one_model_request_at_a_time)
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 MemberDep = Annotated[Principal, Depends(get_member)]  # may use the app (invite only, D38)
 LearnerDep = Annotated[Principal, Depends(get_learner)]
+AgreementsDep = Annotated[Agreements, Depends(get_agreements)]
 LearnersDep = Annotated[Learners, Depends(get_learners)]
 CurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula))]
 CreatingCurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula, get_learner))]

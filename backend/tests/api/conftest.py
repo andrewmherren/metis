@@ -7,7 +7,14 @@ from fastapi.testclient import TestClient
 
 from app.accounts import COOKIE, Learners, OidcIdentityProvider
 from app.accounts.email import RecordingEmailSender
-from app.api.deps import get_clock, get_identity, get_mailer, get_session_factory, get_tutors
+from app.api.deps import (
+    get_agreements,
+    get_clock,
+    get_identity,
+    get_mailer,
+    get_session_factory,
+    get_tutors,
+)
 from app.audit.llm import AuditedLLM
 from app.db import get_session
 from app.domain import AuditLevel
@@ -16,6 +23,16 @@ from app.main import app
 from app.tutor.factory import Tutors
 
 from .identity import CLIENT, ISSUER, KEY
+
+
+class AgreedToEverything:
+    """Agreements, as if everyone had agreed to every document (D67)."""
+
+    def needed(self, learner_id):
+        return []
+
+    def check(self, principal):
+        return None
 
 
 @pytest.fixture
@@ -27,6 +44,8 @@ def client(session, clock, llm, audit_events):
     # Audited like the real factory builds it (app.tutor.factory.build_tutors).
     tutors = Tutors(AuditedLLM(llm, "fake"), TierModels("s", "f"), profile_assignment("mixed"))
     app.dependency_overrides[get_tutors] = lambda: tutors
+    # Most tests aren't about the terms: everyone has agreed. test_legal.py uses the real gate.
+    app.dependency_overrides[get_agreements] = lambda: AgreedToEverything()
     yield TestClient(app)
     app.dependency_overrides.clear()
 

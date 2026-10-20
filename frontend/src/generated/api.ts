@@ -1229,6 +1229,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Documents
+         * @description Every document in force, for the footer and the account menu's page. Anyone may read.
+         */
+        get: operations["list_documents_api_legal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Document */
+        get: operations["read_document_api_legal__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree
+         * @description Agree to documents at the versions shown. A visitor becomes an anonymous learner to
+         *     record it (their first map comes next). Refused if one changed meanwhile.
+         */
+        post: operations["agree_api_agreements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Agreements
+         * @description What this learner agreed to and when, newest first. Open without the gate, so someone
+         *     who hasn't agreed to an update can still see what they agreed to before.
+         */
+        get: operations["my_agreements_api_me_agreements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1281,6 +1360,30 @@ export interface components {
             concepts: components["schemas"]["AdvisorConceptOut"][];
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
+        };
+        /**
+         * AgreeRequest
+         * @description Each document agreed to, at the version the learner was shown.
+         */
+        AgreeRequest: {
+            /** Versions */
+            versions: {
+                [key: string]: string;
+            };
+        };
+        /** AgreedOut */
+        AgreedOut: {
+            /** Document */
+            document: string;
+            /** Version */
+            version: string;
+            /**
+             * Agreed At
+             * Format: date-time
+             */
+            agreed_at: string;
+            /** Context */
+            context: string;
         };
         /** ApproveRequest */
         ApproveRequest: {
@@ -1546,6 +1649,41 @@ export interface components {
             profiles: string[];
             /** Map Views */
             map_views: string[];
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Agree From */
+            agree_from: string;
+            /** Requires Agreement */
+            requires_agreement: boolean;
+            /** Text */
+            text: string;
+        };
+        /** DocumentRefOut */
+        DocumentRefOut: {
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
+        /** DocumentSummaryOut */
+        DocumentSummaryOut: {
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Requires Agreement */
+            requires_agreement: boolean;
         };
         /**
          * ExportLevel
@@ -1879,6 +2017,8 @@ export interface components {
             /** Features */
             features: components["schemas"]["Feature"][];
             dev_options: components["schemas"]["DevOptionsOut"] | null;
+            /** Agreements Needed */
+            agreements_needed: components["schemas"]["DocumentRefOut"][];
         };
         /** Message */
         Message: {
@@ -4654,6 +4794,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_documents_api_legal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSummaryOut"][];
+                };
+            };
+        };
+    };
+    read_document_api_legal__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agree_api_agreements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgreeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_agreements_api_me_agreements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreedOut"][];
                 };
             };
         };

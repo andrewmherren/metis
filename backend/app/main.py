@@ -20,7 +20,7 @@ from app.accounts.two_step import TwoStepFailed
 from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
 from app.admin import NotAdmin
-from app.api import account, admin, client, internal, wording
+from app.api import account, admin, client, internal, legal, wording
 from app.api.deps import get_runtime, get_write_limit, startup_job_runner
 from app.api.limits import Busy, FailureLimit, client_address
 from app.api.routes import router
@@ -37,6 +37,7 @@ from app.learning import (
     resume_interrupted_generation,
 )
 from app.learning.jobs import Job, JobKind
+from app.legal.agreements import AgreementNeeded, StaleVersion
 from app.llm import LLMError, LLMRefusalError
 from app.privacy.guard import PersonalInfoFound
 
@@ -125,6 +126,7 @@ app.include_router(client.router)
 app.include_router(account.router)
 app.include_router(admin.router)
 app.include_router(internal.router)
+app.include_router(legal.router)
 
 
 # On every API response (review S3). The API only returns JSON, so its policy forbids
@@ -252,6 +254,8 @@ _APP_ERRORS: list[tuple[type[AppError], int]] = [
     (NotInvited, status.HTTP_403_FORBIDDEN),
     (FeatureOff, status.HTTP_403_FORBIDDEN),
     (AccountLocked, status.HTTP_403_FORBIDDEN),
+    (AgreementNeeded, status.HTTP_403_FORBIDDEN),
+    (StaleVersion, status.HTTP_409_CONFLICT),
     (NotAdmin, status.HTTP_403_FORBIDDEN),
     (SpendLimitReached, status.HTTP_429_TOO_MANY_REQUESTS),
     (Busy, status.HTTP_429_TOO_MANY_REQUESTS),

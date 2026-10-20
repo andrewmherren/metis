@@ -42,6 +42,8 @@ from app.domain import AuditLevel, LearnerKind, ThemeChoice
 from app.errors import ErrorCode
 from app.learning import Clock, InvalidInput
 from app.learning.repository import Repository
+from app.legal.agreements import Agreements
+from app.legal.documents import Document
 from app.llm.profiles import PROFILES
 from app.models import LearnerRow, SecurityEventRow
 
@@ -77,6 +79,12 @@ class DevOptionsOut(Out):
         )
 
 
+class DocumentRefOut(Out):
+    kind: str
+    title: str
+    version: str
+
+
 class MeOut(Out):
     kind: LearnerKind
     signed_in: bool
@@ -92,6 +100,9 @@ class MeOut(Out):
     max_maps: int  # their plan's limit
     features: list[Feature]  # the feature flags on for them (D56)
     dev_options: DevOptionsOut | None  # with the dev_settings flag (D57)
+    # The terms and policies still to agree to before using the app (D67); for a visitor,
+    # every one, agreed to with their first map.
+    agreements_needed: list[DocumentRefOut]
 
     @classmethod
     def of(
@@ -101,6 +112,7 @@ class MeOut(Out):
         settings: Settings,
         invited: bool = False,
         features: Iterable[Feature] = (),
+        needed: Iterable[Document] = (),
     ) -> "MeOut":
         account = principal.kind is LearnerKind.ACCOUNT
         return cls(
@@ -124,12 +136,16 @@ class MeOut(Out):
             dev_options=DevOptionsOut.of(principal, settings)
             if Feature.DEV_SETTINGS in features
             else None,
+            agreements_needed=[
+                DocumentRefOut(kind=d.kind, title=d.title, version=d.version) for d in needed
+            ],
         )
 
 
 def _me(principal: Principal, session: Session, settings: Settings, invited: bool) -> MeOut:
     maps = _maps(session, principal)
-    return MeOut.of(principal, maps, settings, invited, features_of(session, principal))
+    needed = Agreements(session, get_clock()).needed(principal.learner_id)
+    return MeOut.of(principal, maps, settings, invited, features_of(session, principal), needed)
 
 
 class AccountSettingsRequest(BaseModel):

@@ -27,7 +27,7 @@ from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
 from app.errors import AppError, ErrorCode
-from app.models import CurriculumRow, LearnerRow, SecurityEventRow
+from app.models import AgreementRow, CurriculumRow, LearnerRow, SecurityEventRow
 
 COOKIE = "learner"  # the anonymous learner's token
 # Over HTTPS the cookie is __Host-: only this exact host, over HTTPS, may set it, so a
@@ -171,6 +171,12 @@ class Learners:
         anonymous = self.resolve(None, anonymous_cookie) if anonymous_cookie else VISITOR
         if anonymous.learner_id is not None and anonymous.kind is LearnerKind.ANONYMOUS:
             moved = self._move_maps(anonymous.learner_id, account)
+            # Their agreements go too: they cover the maps that moved (D67).
+            self._session.execute(
+                update(AgreementRow)
+                .where(AgreementRow.learner_id == anonymous.learner_id)
+                .values(learner_id=account)
+            )
             self._session.execute(
                 update(LearnerRow)
                 .where(LearnerRow.id == anonymous.learner_id)
