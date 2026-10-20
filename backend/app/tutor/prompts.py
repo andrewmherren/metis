@@ -305,7 +305,9 @@ They are assumed to know:
 {_concept_lines(known)}
 
 Write {LEVELS[complexity].question}. It should be open, answerable in a few sentences, and \
-test understanding rather than memorized definitions."""
+test understanding rather than memorized definitions. They may never have had a lesson on \
+it (placement can skip ideas a learner seems to know), so ask about the idea itself, not \
+specific details, terms or examples a lesson would have given."""
 
 
 def check_turn_prompt(
@@ -340,6 +342,13 @@ whether they know it and just didn't mention it.
 Stay consistent with what the lesson and the tutor's replies told the learner: never \
 contradict them, and never mark the learner down for following them. Judge their answer \
 against what was taught."""
+    else:
+        # A quick check: maybe on an idea placement skipped, so no lesson ever taught it.
+        lesson = """
+
+This is a quick check with no lesson before it: they may never have been taught this idea \
+here. Judge whether they understand the idea, not whether they recall specific details, \
+terms or examples a lesson would have given."""
     if point:
         lesson += f"\n\nThis question checks one key point of the lesson: {point}"
     return f"""\

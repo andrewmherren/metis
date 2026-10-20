@@ -86,3 +86,15 @@ def test_grading_credits_the_idea_however_its_framed():
         system = prompts.checker_system(level)
         assert "Credit the essential idea" in system and "only as an aside" in system
     assert "framed differently" in prompts.checker_system(Complexity.HARD)
+
+
+def test_a_quick_check_doesnt_expect_details_from_a_lesson_never_given():
+    # Placement skips ideas; their checks asked for a lesson's specifics (feedback note).
+    grading = prompts.check_turn_prompt(CONCEPT, [Turn("learner", "a")], False, None)
+    assert "no lesson before it" in grading
+    question = prompts.check_question_prompt(CONCEPT, [])
+    assert "not specific details" in question
+    taught = Taught("The lesson.")
+    assert "no lesson before it" not in prompts.check_turn_prompt(
+        CONCEPT, [Turn("learner", "a")], False, taught
+    )
