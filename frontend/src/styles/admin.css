@@ -209,3 +209,12 @@
   font-weight: 600;
 }
 
+/* The Users tab's agreement summary and column (TECH_SPEC D67). */
+.agreement-standing {
+  margin: 0 0 0.75rem;
+  padding-left: 1.1rem;
+}
+
+.warn-text {
+  color: var(--warn);
+}

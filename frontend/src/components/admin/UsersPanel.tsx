@@ -3,7 +3,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useAccount } from "../../account";
 import { api, type AdminUser, type Group, type UserPage } from "../../api";
 import MultiSelect from "./MultiSelect";
-import { ago } from "../../lib/wording";
+import { ago, longDate } from "../../lib/wording";
 
 type Kind = "account" | "anonymous" | "all";
 
@@ -15,6 +15,7 @@ export default function UsersPanel() {
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Kind>("account");
   const [adminsOnly, setAdminsOnly] = useState(false);
+  const [notAgreed, setNotAgreed] = useState(false);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<UserPage | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -26,9 +27,9 @@ export default function UsersPanel() {
 
   const load = useCallback(() => {
     api.admin
-      .users({ query: search, kind, adminsOnly, page })
+      .users({ query: search, kind, adminsOnly, notAgreed, page })
       .then(setResult, (e: Error) => setStatus(e.message));
-  }, [search, kind, adminsOnly, page]);
+  }, [search, kind, adminsOnly, notAgreed, page]);
 
   useEffect(load, [load]);
 
@@ -86,6 +87,17 @@ export default function UsersPanel() {
           />{" "}
           admins only
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={notAgreed}
+            onChange={(e) => {
+              setNotAgreed(e.target.checked);
+              setPage(1);
+            }}
+          />{" "}
+          yet to agree to the terms
+        </label>
       </form>
       {status && <p className="muted small">{status}</p>}
       {result && (
@@ -93,6 +105,17 @@ export default function UsersPanel() {
           <p className="muted small">
             {result.total} {result.total === 1 ? "learner" : "learners"}, most recently seen first
           </p>
+          {/* Where everyone of this kind stands on the current documents (D67). */}
+          <ul className="agreement-standing small">
+            {result.agreements.map((doc) => (
+              <li key={doc.kind}>
+                <strong>{doc.title}</strong>{" "}
+                <span className="muted">({longDate(doc.version)}):</span> {doc.current} agreed
+                {doc.behind > 0 && `, ${doc.behind} to an older version only`}
+                {doc.never > 0 && `, ${doc.never} never`}
+              </li>
+            ))}
+          </ul>
           <table className="admin-table">
             <thead>
               <tr>
@@ -100,6 +123,7 @@ export default function UsersPanel() {
                 <th>Joined</th>
                 <th>Last seen</th>
                 <th>Maps</th>
+                <th>Terms</th>
                 <th>Groups</th>
                 <th>AI models</th>
                 <th />
@@ -226,6 +250,9 @@ function UserRow({
       <td>{new Date(user.created_at).toLocaleDateString()}</td>
       <td>{ago(user.last_seen_at)}</td>
       <td>{user.maps}</td>
+      <td className="small">
+        <Agreed agreed={user.agreed} current={user.agreed_current} />
+      </td>
       <td>
         {account && (
           <MultiSelect
@@ -290,5 +317,18 @@ function UserRow({
         )}
       </td>
     </tr>
+  );
+}
+
+/** The versions a learner agreed to (D67): "current", or the dates when some are older. */
+function Agreed({ agreed, current }: { agreed: Record<string, string>; current: boolean }) {
+  const versions = Object.entries(agreed);
+  if (current)
+    return <span title={versions.map(([k, v]) => `${k}: ${v}`).join("\n")}>current</span>;
+  if (versions.length === 0) return <span className="warn-text">never</span>;
+  return (
+    <span className="warn-text">
+      {versions.map(([kind, version]) => `${kind} ${version}`).join(", ")}
+    </span>
   );
 }

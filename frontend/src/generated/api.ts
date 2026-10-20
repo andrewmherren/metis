@@ -2344,6 +2344,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * StandingOut
+         * @description How the users of this kind stand on one document (D67).
+         */
+        StandingOut: {
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Current */
+            current: number;
+            /** Behind */
+            behind: number;
+            /** Never */
+            never: number;
+        };
         /** TallyOut */
         TallyOut: {
             /** Key */
@@ -2475,6 +2493,12 @@ export interface components {
             last_seen_at: string;
             /** Maps */
             maps: number;
+            /** Agreed */
+            agreed: {
+                [key: string]: string;
+            };
+            /** Agreed Current */
+            agreed_current: boolean;
         };
         /** UserPageOut */
         UserPageOut: {
@@ -2486,6 +2510,8 @@ export interface components {
             page: number;
             /** Page Size */
             page_size: number;
+            /** Agreements */
+            agreements: components["schemas"]["StandingOut"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -4112,6 +4138,7 @@ export interface operations {
                 admins_only?: boolean;
                 kind?: string;
                 page?: number;
+                not_agreed?: boolean;
             };
             header?: never;
             path?: never;

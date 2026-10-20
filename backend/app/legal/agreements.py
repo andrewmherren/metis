@@ -9,18 +9,18 @@ anything of theirs.
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.accounts.learners import Principal
 from app.errors import AppError, ErrorCode
 from app.learning.base import Clock
 from app.legal.documents import Document, document, to_agree
-from app.models import AgreementRow
+from app.models import AgreementRow, LearnerRow
 
 
 class AgreementNeeded(AppError):
@@ -37,6 +37,18 @@ class Agreed:
     version: str
     agreed_at: datetime
     context: str
+
+
+@dataclass(frozen=True, slots=True)
+class Standing:
+    """Where a set of learners stands on one document (the admin's Users tab)."""
+
+    kind: str
+    title: str
+    version: str  # the current one
+    current: int  # agreed to a version that still counts
+    behind: int  # agreed only to versions that no longer count
+    never: int
 
 
 class Agreements:
@@ -85,6 +97,41 @@ class Agreements:
         )
         return [Agreed(r.document, r.version, r.agreed_at, r.context) for r in rows]
 
+    def latest_of(self, learner_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, dict[str, str]]:
+        """For each learner, the newest version they agreed to of each document."""
+        latest: dict[uuid.UUID, dict[str, str]] = {}
+        if not learner_ids:
+            return latest
+        rows = self._session.execute(
+            select(AgreementRow.learner_id, AgreementRow.document, func.max(AgreementRow.version))
+            .where(AgreementRow.learner_id.in_(learner_ids))
+            .group_by(AgreementRow.learner_id, AgreementRow.document)
+        )
+        for learner, kind, version in rows:
+            latest.setdefault(learner, {})[kind] = version
+        return latest
+
+    def standing(self, among: Collection[ColumnElement[bool]]) -> list[Standing]:
+        """How many of the learners matching `among` have agreed to each current document."""
+        total = self._session.scalar(select(func.count(LearnerRow.id)).where(*among)) or 0
+        out = []
+        for doc in to_agree():
+            counted = self._session.execute(
+                select(
+                    func.count(func.distinct(AgreementRow.learner_id)),
+                    func.count(func.distinct(AgreementRow.learner_id)).filter(
+                        AgreementRow.version >= doc.agree_from
+                    ),
+                )
+                .join(LearnerRow, LearnerRow.id == AgreementRow.learner_id)
+                .where(AgreementRow.document == doc.kind, *among)
+            ).one()
+            ever, current = counted
+            out.append(
+                Standing(doc.kind, doc.title, doc.version, current, ever - current, total - ever)
+            )
+        return out
+
     def _latest(self, learner_id: uuid.UUID) -> dict[str, str]:
         """The newest version agreed to, per document."""
         latest: dict[str, str] = {}
@@ -99,3 +146,18 @@ class Agreements:
 
 def kinds(docs: Iterable[Document]) -> list[str]:
     return [d.kind for d in docs]
+
+
+def needs_agreeing() -> ColumnElement[bool]:
+    """A condition on LearnerRow: some current document isn't agreed to yet."""
+    missing = [
+        ~exists().where(
+            and_(
+                AgreementRow.learner_id == LearnerRow.id,
+                AgreementRow.document == doc.kind,
+                AgreementRow.version >= doc.agree_from,
+            )
+        )
+        for doc in to_agree()
+    ]
+    return or_(*missing) if missing else false()

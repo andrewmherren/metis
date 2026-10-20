@@ -32,6 +32,8 @@ from app.accounts.usage import spent_since
 from app.config import ConfigError
 from app.errors import AppError, ErrorCode
 from app.learning.errors import InvalidInput, NotFound
+from app.legal.agreements import Agreements, Standing, needs_agreeing
+from app.legal.documents import to_agree
 from app.llm.profiles import PROFILES
 from app.models import (
     AuditEventRow,
@@ -91,6 +93,8 @@ class UserView:
     created_at: datetime
     last_seen_at: datetime
     maps: int
+    agreed: dict[str, str]  # the newest version agreed to, by document (D67)
+    agreed_current: bool  # every current document agreed to
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +120,7 @@ class UserPage:
     total: int  # matching the filters, across every page
     page: int
     page_size: int
+    agreements: list[Standing]  # how the users of this kind stand on each document (D67)
 
 
 USERS_PER_PAGE = 50
@@ -460,6 +465,7 @@ class Admin:
         admins_only: bool = False,
         kind: str = "account",
         page: int = 1,
+        not_agreed: bool = False,
     ) -> UserPage:
         """A page of learners, most recently seen first: search by email, or by id."""
         maps = (
@@ -472,6 +478,8 @@ class Admin:
             conditions.append(LearnerRow.kind == kind)
         if admins_only:
             conditions.append(LearnerRow.id.in_(members_of(ADMIN_GROUP)))
+        if not_agreed:
+            conditions.append(needs_agreeing())
         if query.strip():
             text = query.strip()
             try:
@@ -487,13 +495,27 @@ class Admin:
             .offset((page - 1) * USERS_PER_PAGE)
             .limit(USERS_PER_PAGE)
         ).all()
-        groups = self._groups_by_learner([row.id for row, _ in rows])
+        ids = [row.id for row, _ in rows]
+        groups = self._groups_by_learner(ids)
+        agreed = Agreements(self._session, self._clock).latest_of(ids)
         return UserPage(
-            [_user(row, count, groups.get(row.id, [])) for row, count in rows],
+            [
+                _user(row, count, groups.get(row.id, []), agreed.get(row.id, {}))
+                for row, count in rows
+            ],
             total,
             page,
             USERS_PER_PAGE,
+            Agreements(self._session, self._clock).standing(self._population(kind)),
         )
+
+    @staticmethod
+    def _population(kind: str) -> list[ColumnElement[bool]]:
+        """The learners a Users page counts in its summary: all of that kind."""
+        conditions: list[ColumnElement[bool]] = [LearnerRow.merged_into.is_(None)]
+        if kind in ("account", "anonymous"):
+            conditions.append(LearnerRow.kind == kind)
+        return conditions
 
     def set_admin(self, learner_id: uuid.UUID, admin: bool) -> UserView:
         """Make an account an admin, or not. An admin still needs two-step sign-in before
@@ -589,7 +611,13 @@ class Admin:
         maps = self._count(CurriculumRow, CurriculumRow.owner_id == learner_id)
         row = self._session.get(LearnerRow, learner_id)
         assert row is not None
-        return _user(row, maps, self._groups_by_learner([learner_id]).get(learner_id, []))
+        agreed = Agreements(self._session, self._clock).latest_of([learner_id])
+        return _user(
+            row,
+            maps,
+            self._groups_by_learner([learner_id]).get(learner_id, []),
+            agreed.get(learner_id, {}),
+        )
 
     def _groups_by_learner(self, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
         groups: dict[uuid.UUID, list[uuid.UUID]] = {}
@@ -723,7 +751,7 @@ class Admin:
         return self._session.scalar(select(func.count()).select_from(model).where(condition)) or 0
 
 
-def _user(row: LearnerRow, maps: int, groups: list[uuid.UUID]) -> UserView:
+def _user(row: LearnerRow, maps: int, groups: list[uuid.UUID], agreed: dict[str, str]) -> UserView:
     return UserView(
         row.id,
         row.kind,
@@ -736,6 +764,8 @@ def _user(row: LearnerRow, maps: int, groups: list[uuid.UUID]) -> UserView:
         row.created_at,
         row.last_seen_at,
         maps,
+        agreed,
+        all(doc.kind in agreed and doc.accepts(agreed[doc.kind]) for doc in to_agree()),
     )
 
 

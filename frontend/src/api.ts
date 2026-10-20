@@ -373,10 +373,17 @@ export const api = {
     settings: () => request<Knob[]>("GET", "/admin/settings"),
     changeSettings: (changes: Record<string, unknown>) =>
       request<Knob[]>("PUT", "/admin/settings", { changes }),
-    users: (filters: { query: string; kind: string; adminsOnly: boolean; page: number }) => {
+    users: (filters: {
+      query: string;
+      kind: string;
+      adminsOnly: boolean;
+      notAgreed: boolean; // only those yet to agree to a current document (D67)
+      page: number;
+    }) => {
       const params = new URLSearchParams({
         kind: filters.kind,
         admins_only: String(filters.adminsOnly),
+        not_agreed: String(filters.notAgreed),
         page: String(filters.page),
       });
       if (filters.query) params.set("query", filters.query);

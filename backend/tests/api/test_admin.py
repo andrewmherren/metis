@@ -684,3 +684,59 @@ def test_a_saved_choice_no_longer_offered_falls_back_to_the_default():
     from app.accounts.dev_options import DevOptions
 
     assert DevOptions.from_json({"map_view": "outline"}).map_view == "layers"  # before D63
+
+
+def test_admins_see_who_has_agreed_to_the_current_terms(admin, accounts, session):
+    """D67: each user's versions, a filter for those yet to agree, and a count per document."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.legal.documents import to_agree
+    from app.models import AgreementRow, LearnerRow
+
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    _account(accounts, "late", "late@example.test")
+    accounts.headers["Authorization"] = boss
+    ids = {
+        row.email: row.id
+        for row in session.scalars(select(LearnerRow).where(LearnerRow.email.is_not(None)))
+    }
+    now = datetime.now(UTC)
+    for doc in to_agree():
+        session.add(
+            AgreementRow(
+                learner_id=ids["friend@example.test"],
+                document=doc.kind,
+                version=doc.version,
+                digest=doc.digest,
+                agreed_at=now,
+                context="first_use",
+            )
+        )
+    terms = next(d for d in to_agree() if d.kind == "terms")
+    session.add(
+        AgreementRow(
+            learner_id=ids["late@example.test"],
+            document="terms",
+            version="2000-01-01",
+            digest="x",
+            agreed_at=now,
+            context="first_use",
+        )
+    )
+    session.commit()
+
+    page = admin.get("/api/admin/users").json()
+    by_email = {u["email"]: u for u in page["users"]}
+    assert by_email["friend@example.test"]["agreed_current"]
+    assert by_email["friend@example.test"]["agreed"]["terms"] == terms.version
+    assert not by_email["late@example.test"]["agreed_current"]
+    standing = {s["kind"]: s for s in page["agreements"]}
+    assert (standing["terms"]["current"], standing["terms"]["behind"]) == (1, 1)
+    assert standing["terms"]["never"] == page["total"] - 2  # the boss, here
+
+    behind = admin.get("/api/admin/users?not_agreed=true").json()["users"]
+    assert "friend@example.test" not in [u["email"] for u in behind]
+    assert {"late@example.test", "boss@example.test"} <= {u["email"] for u in behind}

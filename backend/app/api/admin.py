@@ -172,10 +172,23 @@ class UserOut(Out):
     created_at: datetime
     last_seen_at: datetime
     maps: int
+    agreed: dict[str, str]  # the newest version agreed to, by document (D67)
+    agreed_current: bool  # every current document agreed to
 
     @classmethod
     def of(cls, user: UserView) -> "UserOut":
         return cls(**asdict(user))
+
+
+class StandingOut(Out):
+    """How the users of this kind stand on one document (D67)."""
+
+    kind: str
+    title: str
+    version: str
+    current: int  # agreed to a version that still counts
+    behind: int  # agreed only to older versions
+    never: int
 
 
 class UserPageOut(Out):
@@ -183,6 +196,7 @@ class UserPageOut(Out):
     total: int
     page: int
     page_size: int
+    agreements: list[StandingOut]
 
     @classmethod
     def of(cls, page: UserPage) -> "UserPageOut":
@@ -191,6 +205,7 @@ class UserPageOut(Out):
             total=page.total,
             page=page.page,
             page_size=page.page_size,
+            agreements=[StandingOut(**asdict(s)) for s in page.agreements],
         )
 
 
@@ -205,8 +220,9 @@ def users(
     admins_only: bool = False,
     kind: Annotated[str, Query(pattern="^(account|anonymous|all)$")] = "account",
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    not_agreed: bool = False,  # only those yet to agree to a current document (D67)
 ) -> UserPageOut:
-    return UserPageOut.of(admin.users(query, admins_only, kind, page))
+    return UserPageOut.of(admin.users(query, admins_only, kind, page, not_agreed))
 
 
 @router.put("/users/{learner_id}/admin")
