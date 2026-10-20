@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, lessons, longDate, upNextText } from "./wording";
+import { ago, andList, lessons, longDate, upNextText } from "./wording";
 
 const titles = new Map([
   ["a", "Emergency fund"],
@@ -54,5 +54,14 @@ describe("longDate", () => {
 
   it("leaves anything else as it is", () => {
     expect(longDate("soon")).toBe("soon");
+  });
+});
+
+describe("andList", () => {
+  it("joins names as a sentence would", () => {
+    expect(andList([])).toBe("");
+    expect(andList(["Terms"])).toBe("Terms");
+    expect(andList(["Terms", "Privacy Policy"])).toBe("Terms and Privacy Policy");
+    expect(andList(["a", "b", "c"])).toBe("a, b and c");
   });
 });

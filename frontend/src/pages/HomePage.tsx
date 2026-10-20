@@ -7,6 +7,7 @@ import { api, ApiError, type CurriculumSummary } from "../api";
 import { useTypewriter } from "../lib/typewriter";
 import { mapName } from "../lib/wording";
 import "../styles/home.css";
+import "../styles/legal.css";
 
 // Typed into the empty topic box, one after another, to show what people can ask for.
 const EXAMPLES = [
@@ -47,6 +48,10 @@ export default function HomePage() {
       : !account.me.email_verified
         ? "Confirm your email (account menu, top right) to use your invite."
         : "We're invite only right now. Check back soon.";
+  // A visitor agrees to the terms before their first map, when the app first keeps
+  // something of theirs (TECH_SPEC D67). A learner who has agreed has nothing to tick.
+  const toAgree = account.me && !account.me.saved ? account.me.agreements_needed : [];
+  const [agreed, setAgreed] = useState(false);
   // Paused while the learner is in the box, or once they've typed something of their own.
   const example = useTypewriter(EXAMPLES, focused || topic.length > 0);
 
@@ -60,6 +65,10 @@ export default function HomePage() {
     setCreating(true);
     setError(null);
     try {
+      if (toAgree.length > 0) {
+        await api.agree(Object.fromEntries(toAgree.map((doc) => [doc.kind, doc.version])));
+        await account.refresh(); // agreed: now a learner, with nothing more to agree to
+      }
       // Returns at once; the map is built in the background and grows on the next page.
       const curriculum = await api.createCurriculum(topic);
       void account.refresh(); // a visitor is now a learner (or has one more map)
@@ -67,6 +76,10 @@ export default function HomePage() {
     } catch (err) {
       setError((err as Error).message);
       setAtLimit(err instanceof ApiError && err.code === "map_limit_anonymous");
+      if (err instanceof ApiError && err.code === "agreement_out_of_date") {
+        setAgreed(false); // a document changed meanwhile: the box asks again, with the new one
+        void account.refresh();
+      }
       setCreating(false);
     }
   }
@@ -103,7 +116,7 @@ export default function HomePage() {
           />
           <button
             type="submit"
-            disabled={creating || !topic.trim() || closed}
+            disabled={creating || !topic.trim() || closed || (toAgree.length > 0 && !agreed)}
             title={closedReason ?? undefined}
           >
             {creating ? "Starting…" : "Start"}
@@ -113,6 +126,23 @@ export default function HomePage() {
           <p className="muted small">
             {topic.length} of {MAX_TOPIC} characters
           </p>
+        )}
+        {toAgree.length > 0 && !closed && (
+          <label className="agree-check topic-agree small">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>
+              I agree to the{" "}
+              {toAgree.map((doc, i) => (
+                <span key={doc.kind}>
+                  {i > 0 && (i === toAgree.length - 1 ? " and " : ", ")}
+                  <Link to={`/legal/${doc.kind}`} target="_blank">
+                    {doc.title}
+                  </Link>
+                </span>
+              ))}
+              , and I'm 18 or older and in the United States.
+            </span>
+          </label>
         )}
         {/* No lawful basis for health and other special-category data (GDPR gap G7, D62). */}
         <p className="muted small topic-privacy">

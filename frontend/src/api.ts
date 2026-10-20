@@ -118,6 +118,17 @@ export function setPersonalInfoAsker(
 /** The learner cancelled sending: callers keep the draft and show this. */
 export const NOT_SENT = "not_sent";
 
+// The terms changed, or were never agreed to, while the app was open (TECH_SPEC D67): the
+// API refuses with this code, and the account layer reloads the learner, which brings up
+// the agreement screen.
+export const AGREEMENT_NEEDED = "agreement_needed";
+const agreementListeners = new Set<() => void>();
+
+export function onAgreementNeeded(listener: () => void): () => void {
+  agreementListeners.add(listener);
+  return () => agreementListeners.delete(listener);
+}
+
 // --- the app updating (TECH_SPEC D66) ---
 // During a deploy the API restarts for a minute or two. The proxy answers meanwhile with
 // {"code": "updating"}; CloudFront, if the proxy restarts too, with a page of its own. Either
@@ -229,18 +240,21 @@ async function request<T>(
       // Refused before reaching the API (502, 503) is safe to resend; a timeout may have run.
       return afterTrouble(read || response.status !== 504);
     }
-    const detail = typeof data?.detail === "string" ? data.detail : null;
-    const code = typeof data?.code === "string" ? data.code : null;
-    if (code === "personal_info_found" && data.found && isRecord(body)) {
+    if (data?.code === "personal_info_found" && data.found && isRecord(body)) {
       return resendAfterAsking<T>(method, path, body, data.found as PersonalInfoFound);
     }
-    throw new ApiError(
-      detail ?? `Something went wrong (error ${response.status}).`,
-      response.status,
-      code,
-    );
+    throw refusal(response.status, data);
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+/** The API's refusal as an error to show, telling whoever listens when it's about the
+ * terms. */
+function refusal(status: number, data: unknown): ApiError {
+  const detail = isRecord(data) && typeof data.detail === "string" ? data.detail : null;
+  const code = isRecord(data) && typeof data.code === "string" ? data.code : null;
+  if (code === AGREEMENT_NEEDED) agreementListeners.forEach((listener) => listener());
+  return new ApiError(detail ?? `Something went wrong (error ${status}).`, status, code);
 }
 
 /** Ask the learner, then send again with their answer (or record that they didn't). */

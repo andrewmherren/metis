@@ -2,6 +2,7 @@ import { Link, Route, Routes } from "react-router";
 
 import AccountMenu from "./components/AccountMenu";
 import FeedbackButton from "./components/FeedbackButton";
+import { AgreementGate } from "./components/legal/AgreementScreen";
 import PersonalInfoDialog from "./components/PersonalInfoDialog";
 import UpdatingBanner from "./components/UpdatingBanner";
 import ThemeSwitch from "./components/ThemeSwitch";
@@ -25,20 +26,22 @@ export default function App() {
       </header>
       <UpdatingBanner />
       <main className="app-main">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/learn/:id" element={<CurriculumPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/courses" element={<CoursesPage />} />
-          <Route path="/account" element={<AccountPage />} />
-          <Route path="/dev-settings" element={<DevSettingsPage />} />
-          <Route path="/legal" element={<LegalIndexPage />} />
-          <Route path="/legal/:kind" element={<LegalDocumentPage />} />
-          {/* The sign-in provider returns here; the account layer finishes and moves on. */}
-          <Route path="/auth/callback" element={<p className="muted">Signing you in…</p>} />
-          <Route path="*" element={<p>Page not found.</p>} />
-        </Routes>
+        <AgreementGate>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/learn/:id" element={<CurriculumPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/courses" element={<CoursesPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/dev-settings" element={<DevSettingsPage />} />
+            <Route path="/legal" element={<LegalIndexPage />} />
+            <Route path="/legal/:kind" element={<LegalDocumentPage />} />
+            {/* The sign-in provider returns here; the account layer finishes and moves on. */}
+            <Route path="/auth/callback" element={<p className="muted">Signing you in…</p>} />
+            <Route path="*" element={<p>Page not found.</p>} />
+          </Routes>
+        </AgreementGate>
       </main>
       <footer className="app-footer small">
         <Link to="/legal/terms">Terms</Link>

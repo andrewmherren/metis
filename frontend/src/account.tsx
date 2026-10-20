@@ -22,6 +22,7 @@ import {
   type AuthConfig,
   currentAccessToken,
   type Me,
+  onAgreementNeeded,
   setAccessTokenSource,
 } from "./api";
 import { clearDrafts } from "./lib/drafts";
@@ -194,6 +195,10 @@ function Learner({
   useEffect(() => {
     api.me().then(applyMe, () => applyMe(null));
   }, [identity, applyMe]);
+
+  // The terms changed while the app was open (TECH_SPEC D67): the API refused, so reload,
+  // and the agreement screen comes up with the new versions.
+  useEffect(() => onAgreementNeeded(() => void refresh()), [refresh]);
 
   const saveSettings = useCallback(async (settings: Partial<AccountSettings>) => {
     if (settings.theme) setThemeChoice(settings.theme); // at once, saved or not
