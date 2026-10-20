@@ -1051,6 +1051,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/engagement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engagement
+         * @description How the app is used, in aggregate: never anyone's own activity (D70).
+         */
+        get: operations["engagement_api_admin_engagement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/usage": {
         parameters: {
             query?: never;
@@ -1514,6 +1534,18 @@ export interface components {
             /** Viewport */
             viewport?: string | null;
         };
+        /** CohortOut */
+        CohortOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Size */
+            size: number;
+            /** Retention */
+            retention: (number | null)[];
+        };
         /**
          * Complexity
          * @description How demanding lessons are, per map (TECH_SPEC D28). New maps start at medium (D53).
@@ -1660,6 +1692,32 @@ export interface components {
              */
             created_at: string;
         };
+        /** DayPointOut */
+        DayPointOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Partial */
+            partial: boolean;
+            /** Active */
+            active: number;
+            /** Weekly */
+            weekly: number;
+            /** Monthly */
+            monthly: number;
+            /** Stickiness */
+            stickiness: number | null;
+            /** New */
+            new: number;
+            /** Median Minutes */
+            median_minutes: number | null;
+            /** Low Minutes */
+            low_minutes: number | null;
+            /** High Minutes */
+            high_minutes: number | null;
+        };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /** Email */
@@ -1726,6 +1784,24 @@ export interface components {
             version: string;
             /** Requires Agreement */
             requires_agreement: boolean;
+        };
+        /** EngagementOut */
+        EngagementOut: {
+            headline: components["schemas"]["HeadlineOut"];
+            /** Days */
+            days: components["schemas"]["DayPointOut"][];
+            /** Weeks */
+            weeks: components["schemas"]["WeekPointOut"][];
+            /** Cohorts */
+            cohorts: components["schemas"]["CohortOut"][];
+            /** Weekdays */
+            weekdays: components["schemas"]["WeekdayOut"][];
+            /** Releases */
+            releases: components["schemas"]["ReleaseOut"][];
+            /** Retention Weeks */
+            retention_weeks: number[];
+            /** Time Zone */
+            time_zone: string;
         };
         /**
          * ExportLevel
@@ -1860,6 +1936,29 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeadlineOut */
+        HeadlineOut: {
+            /** Daily Active */
+            daily_active: number;
+            /** Daily Active Before */
+            daily_active_before: number;
+            /** Weekly Active */
+            weekly_active: number;
+            /** Weekly Active Before */
+            weekly_active_before: number;
+            /** Monthly Active */
+            monthly_active: number;
+            /** Monthly Active Before */
+            monthly_active_before: number;
+            /** Stickiness */
+            stickiness: number | null;
+            /** Median Minutes */
+            median_minutes: number | null;
+            /** Median Minutes Before */
+            median_minutes_before: number | null;
+            /** Quick Ratio */
+            quick_ratio: number | null;
         };
         /** InviteOut */
         InviteOut: {
@@ -2188,6 +2287,16 @@ export interface components {
          * @enum {string}
          */
         Reason: "new" | "continue" | "review" | "verify" | "probe" | "retrieval";
+        /** ReleaseOut */
+        ReleaseOut: {
+            /** Version */
+            version: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
         /** ReplyOut */
         ReplyOut: {
             lesson: components["schemas"]["LessonOut"];
@@ -2551,6 +2660,41 @@ export interface components {
         VerifyEmailRequest: {
             /** Token */
             token: string;
+        };
+        /** WeekPointOut */
+        WeekPointOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Partial */
+            partial: boolean;
+            /** Active */
+            active: number;
+            /** New */
+            new: number;
+            /** Retained */
+            retained: number;
+            /** Returning */
+            returning: number;
+            /** Lost */
+            lost: number;
+            /** Quick Ratio */
+            quick_ratio: number | null;
+            /** Lessons Per Active */
+            lessons_per_active: number | null;
+            /** Activated */
+            activated: number | null;
+        };
+        /** WeekdayOut */
+        WeekdayOut: {
+            /** Name */
+            name: string;
+            /** Average Active */
+            average_active: number | null;
+            /** Median Minutes */
+            median_minutes: number | null;
         };
     };
     responses: never;
@@ -4517,6 +4661,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engagement_api_admin_engagement_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngagementOut"];
                 };
             };
             /** @description Validation Error */

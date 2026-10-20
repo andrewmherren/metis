@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -29,6 +30,7 @@ from app.accounts.groups import ADMIN_GROUP, join, leave, members_of, set_invite
 from app.accounts.invites import Invite, Invites
 from app.accounts.removal import delete_account
 from app.accounts.usage import spent_since
+from app.analytics.report import EngagementReport, engagement_report
 from app.config import ConfigError
 from app.errors import AppError, ErrorCode
 from app.learning.errors import InvalidInput, NotFound
@@ -285,6 +287,10 @@ class Admin:
         return self.secrets()
 
     # --- usage ---
+
+    def engagement(self, days: int, zone: ZoneInfo) -> EngagementReport:
+        """How the app is used, in aggregate, without the admins' own use (D70)."""
+        return engagement_report(self._session, self._clock(), zone, days, members_of(ADMIN_GROUP))
 
     def usage(self, days: int) -> UsageSummary:
         since = self._clock() - timedelta(days=days)

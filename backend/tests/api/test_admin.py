@@ -26,6 +26,7 @@ ROUTES = [
     ("get", "/api/admin/settings"),
     ("put", "/api/admin/settings"),
     ("get", "/api/admin/usage"),
+    ("get", "/api/admin/engagement"),
     ("get", "/api/admin/invites"),
     ("post", "/api/admin/invites"),
     ("get", "/api/admin/feedback"),
@@ -740,3 +741,19 @@ def test_admins_see_who_has_agreed_to_the_current_terms(admin, accounts, session
     behind = admin.get("/api/admin/users?not_agreed=true").json()["users"]
     assert "friend@example.test" not in [u["email"] for u in behind]
     assert {"late@example.test", "boss@example.test"} <= {u["email"] for u in behind}
+
+
+def test_engagement_counts_learners_but_not_the_admins(admin, accounts):
+    """D70: the admins' own use would swamp a small app's numbers."""
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    accounts.post("/api/activity")
+    accounts.headers["Authorization"] = boss
+    accounts.post("/api/activity")
+
+    report = admin.get("/api/admin/engagement?days=7").json()
+    [today] = [p for p in report["days"] if p["partial"]]
+    assert (today["active"], today["new"], today["median_minutes"]) == (1, 1, 1)
+    assert report["retention_weeks"] == [1, 2, 4, 8]
+    assert len(report["days"]) == 7 and len(report["weekdays"]) == 7
+    assert admin.get("/api/admin/engagement?days=3").status_code == 422  # a week at least

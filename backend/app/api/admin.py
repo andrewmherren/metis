@@ -3,8 +3,9 @@
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from pydantic import BaseModel, Field
@@ -29,6 +30,7 @@ from app.admin import (
     UserView,
 )
 from app.admin.export import MAX_FULL_NOTES, ExportLevel, feedback_markdown
+from app.analytics.engagement import RETENTION_WEEKS
 from app.api.deps import (
     PrincipalDep,
     RuntimeDep,
@@ -330,6 +332,90 @@ def rename_group(group_id: uuid.UUID, body: GroupName, admin: AdminDep) -> list[
 @router.delete("/groups/{group_id}")
 def delete_group(group_id: uuid.UUID, admin: AdminDep) -> list[GroupOut]:
     return [GroupOut.of(g) for g in admin.delete_group(group_id)]
+
+
+# --- engagement (D70) ---
+
+
+class DayPointOut(Out):
+    day: date
+    partial: bool  # today, so far
+    active: int
+    weekly: int
+    monthly: int
+    stickiness: float | None
+    new: int
+    median_minutes: float | None
+    low_minutes: float | None  # 5th percentile
+    high_minutes: float | None  # 95th percentile
+
+
+class WeekPointOut(Out):
+    start: date
+    partial: bool
+    active: int
+    new: int
+    retained: int
+    returning: int
+    lost: int
+    quick_ratio: float | None
+    lessons_per_active: float | None
+    activated: float | None
+
+
+class CohortOut(Out):
+    start: date
+    size: int
+    retention: list[float | None]  # at each of retention_weeks
+
+
+class WeekdayOut(Out):
+    name: str
+    average_active: float | None
+    median_minutes: float | None
+
+
+class HeadlineOut(Out):
+    daily_active: float
+    daily_active_before: float
+    weekly_active: int
+    weekly_active_before: int
+    monthly_active: int
+    monthly_active_before: int
+    stickiness: float | None
+    median_minutes: float | None
+    median_minutes_before: float | None
+    quick_ratio: float | None
+
+
+class ReleaseOut(Out):
+    version: str
+    day: date
+
+
+class EngagementOut(Out):
+    headline: HeadlineOut
+    days: list[DayPointOut]
+    weeks: list[WeekPointOut]
+    cohorts: list[CohortOut]
+    weekdays: list[WeekdayOut]
+    releases: list[ReleaseOut]
+    retention_weeks: list[int]
+    time_zone: str
+
+
+@router.get("/engagement")
+def engagement(admin: AdminDep, days: Annotated[int, Query(ge=7, le=365)] = 90) -> EngagementOut:
+    """How the app is used, in aggregate: never anyone's own activity (D70)."""
+    report = admin.engagement(days, ZoneInfo(get_settings().analytics_time_zone))
+    return EngagementOut.model_validate(
+        {
+            **asdict(report.figures),
+            "releases": [asdict(r) for r in report.releases],
+            "retention_weeks": list(RETENTION_WEEKS),
+            "time_zone": report.time_zone,
+        }
+    )
 
 
 # --- usage ---
