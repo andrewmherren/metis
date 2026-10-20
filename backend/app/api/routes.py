@@ -192,6 +192,13 @@ def rewrite_lesson(lesson_id: uuid.UUID, lessons: LessonsDep) -> ReplyOut:
     return ReplyOut.of(lessons.rewrite(lesson_id))
 
 
+@router.post("/lessons/{lesson_id}/review", dependencies=[ModelCall])
+def review_lesson(lesson_id: uuid.UUID, lessons: LessonsDep) -> ReplyOut:
+    """During a quick check: the lesson on its idea to look back at, the one the learner had
+    or one written now if placement skipped it (D68)."""
+    return ReplyOut.of(lessons.review(lesson_id))
+
+
 @router.get("/load")
 def load(gauge: GaugeDep) -> LoadOut:
     """The learning gauge, across all maps: how close the learner is to diminishing returns."""

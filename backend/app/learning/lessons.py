@@ -11,6 +11,8 @@ import copy
 import uuid
 from dataclasses import dataclass, replace
 
+from sqlalchemy import select
+
 from app import audit
 from app.audit.context import set_ids
 from app.domain import ChatMode, Complexity, Message
@@ -171,6 +173,53 @@ class Lessons(UseCase):
             audit.Kind.ACTION,
             f"Rewrote the lesson on {key} at {read.complexity.value}",
             data={"concept": key, "level": read.complexity.value, "question": ask_again},
+            lesson_id=lesson.id,
+        )
+        return self._result(read.ctx, lesson, round_done=False)
+
+    def review(self, lesson_id: uuid.UUID) -> ReplyResult:
+        """During a quick check, the lesson on its idea to look back at (D68): the latest one
+        the learner had, or, for an idea placement skipped, one written now. It becomes the
+        check's own lesson text, shown above the conversation, so the question and the
+        grading agree with it too (D53). Asked again, it's already there."""
+        read = self._read(lesson_id)
+        if not is_quick_check(read.reason):
+            raise Conflict(ErrorCode.NOTHING_TO_REVIEW)  # a lesson shows its own text
+        if read.finished:
+            raise Conflict(ErrorCode.SESSION_FINISHED)
+        if read.explanation:
+            return self._result(read.ctx, self._repo.lesson(lesson_id), round_done=False)
+        key, graph, level = read.key, read.ctx.graph, read.complexity
+        earlier = self._session.scalars(
+            select(LessonRow)
+            .where(
+                LessonRow.curriculum_id == read.ctx.id,
+                LessonRow.concept_key == key,
+                LessonRow.explanation.is_not(None),
+                LessonRow.id != lesson_id,
+            )
+            .order_by(LessonRow.created_at.desc())
+            .limit(1)
+        ).first()
+        if earlier is not None:
+            explanation, example = earlier.explanation, earlier.example
+            new_terms, sources = list(earlier.new_terms), list(earlier.sources)
+            written = False
+        else:
+            cleared = read.ctx.learner.cleared()
+            self._end_read()
+            content = self._tutor.write_lesson(graph, key, cleared, (), (), level)
+            explanation, example = content.explanation, content.example
+            new_terms, sources, written = list(content.new_terms), [], True
+
+        lesson = self._lock(read)
+        lesson.explanation, lesson.example = explanation, example
+        lesson.new_terms, lesson.sources = new_terms, sources
+        self._session.commit()
+        audit.record(
+            audit.Kind.ACTION,
+            f"Reviewed the lesson on {key} during a {read.reason.value} check",
+            data={"concept": key, "reason": read.reason.value, "written": written},
             lesson_id=lesson.id,
         )
         return self._result(read.ctx, lesson, round_done=False)

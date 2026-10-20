@@ -146,6 +146,7 @@ _ERRORS: dict[ErrorCode, str] = {
     ),
     ErrorCode.MFA_CODE_WRONG: "That code didn't match. Check the app and try again.",
     ErrorCode.NOTHING_TO_REWRITE: "Only a lesson you're still working on can be rewritten.",
+    ErrorCode.NOTHING_TO_REVIEW: "This lesson's text is already above the conversation.",
     ErrorCode.CONFIRM_WITH_EMAIL: "To confirm, type your email address exactly as shown.",
     ErrorCode.MAIN_ADMIN_ACCOUNT: (
         "This is the app's main admin account (ADMIN_EMAIL). Change ADMIN_EMAIL before deleting it."
