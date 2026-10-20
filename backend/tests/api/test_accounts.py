@@ -271,7 +271,7 @@ def test_an_invited_email_gets_in_once_it_is_proven(accounts, session, clock, in
 
 def test_invites_are_emailed_and_can_be_revoked(session, clock):
     mail = RecordingEmailSender()
-    invites = Invites(session, clock, mail, "http://app", "Septima")
+    invites = Invites(session, clock, mail, "http://app", "TestApp")
     invites.add("friend@example.test", None)
     assert mail.sent[0][0] == "friend@example.test" and "http://app" in mail.sent[0][2]
     assert invites.is_invited("FRIEND@example.test")
