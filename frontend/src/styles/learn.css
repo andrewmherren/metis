@@ -419,6 +419,26 @@
     font-size: 0.9rem;
   }
 
+  /* Answer/Ask and Next lesson share a row; "Move on anyway", when it shows, goes under
+     them instead of pushing Next lesson down (feedback note). */
+  .learn-main .lesson-bar-row {
+    gap: 0.4rem 0.5rem;
+  }
+
+  .learn-main .lesson-bar-spacer {
+    display: none;
+  }
+
+  .learn-main .lesson-bar-row > button:last-child {
+    margin-left: auto;
+  }
+
+  .learn-main .lesson-bar-row > .link {
+    order: 3;
+    flex-basis: 100%;
+    text-align: right;
+  }
+
   .learn-main > .lesson .lesson-header .actions button {
     padding: 0.3rem 0.7rem;
     font-size: 0.85rem;
