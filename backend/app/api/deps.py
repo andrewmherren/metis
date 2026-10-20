@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -22,6 +23,7 @@ from app.accounts.invites import Invites
 from app.accounts.two_step import TwoStep, two_step
 from app.accounts.usage import UsageMeter
 from app.accounts.verification import EmailVerifications
+from app.analytics.activity import Activity
 from app.api.limits import DailyLimit, InFlight, WriteRateLimit, client_address
 from app.audit.context import set_ids
 from app.config import Settings, get_settings
@@ -188,6 +190,14 @@ async def get_principal(
     return principal
 
 
+def get_activity(
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    settings: CurrentSettings,
+) -> Activity:
+    return Activity(session, clock, ZoneInfo(settings.analytics_time_zone))
+
+
 def get_agreements(
     session: Annotated[Session, Depends(get_session)],
     clock: Annotated[Clock, Depends(get_clock)],
@@ -346,6 +356,7 @@ PrincipalDep = Annotated[Principal, Depends(get_principal)]
 MemberDep = Annotated[Principal, Depends(get_member)]  # may use the app (invite only, D38)
 LearnerDep = Annotated[Principal, Depends(get_learner)]
 AgreementsDep = Annotated[Agreements, Depends(get_agreements)]
+ActivityDep = Annotated[Activity, Depends(get_activity)]  # minutes of use (D70)
 LearnersDep = Annotated[Learners, Depends(get_learners)]
 CurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula))]
 CreatingCurriculaDep = Annotated[Curricula, Depends(_use_case(Curricula, get_learner))]

@@ -20,7 +20,8 @@ from app.accounts.two_step import TwoStepFailed
 from app.accounts.usage import SpendLimitReached
 from app.accounts.verification import VerificationFailed
 from app.admin import NotAdmin
-from app.api import account, admin, client, internal, legal, wording
+from app.analytics.activity import purge_old_activity, record_release
+from app.api import account, activity, admin, client, internal, legal, wording
 from app.api.deps import get_runtime, get_write_limit, startup_job_runner
 from app.api.limits import Busy, FailureLimit, client_address
 from app.api.routes import router
@@ -62,13 +63,26 @@ def _purge() -> None:
         events = purge_expired(session, settings.audit_retention_days, now)
         security = purge_security_events(session, settings.security_retention_days, now)
         learners = purge_idle_anonymous(session, settings.anonymous_retention_days, now)
-    if events or security or learners:
+        days = purge_old_activity(session, settings.activity_retention_days, now)
+    if events or security or learners or days:
         logger.info(
-            "Purged %d audit events, %d security events, %d idle anonymous learners",
+            "Purged %d audit events, %d security events, %d idle anonymous learners, "
+            "%d days of activity",
             events,
             security,
             learners,
+            days,
         )
+
+
+def _record_release() -> None:
+    """The first start of this build, for the engagement charts' release markers (D70)."""
+    try:
+        with session_factory()() as session:
+            if record_release(session, get_settings().app_version, datetime.now(UTC)):
+                logger.info("Release %s recorded", get_settings().app_version)
+    except Exception:
+        logger.exception("Recording the release failed")
 
 
 def _resume_interrupted_generation(started: datetime) -> None:
@@ -104,6 +118,7 @@ async def lifespan(_: FastAPI):
         run_in_threadpool(_resume_interrupted_generation, datetime.now(UTC))
     )
     purger = asyncio.create_task(_purge_periodically())
+    await run_in_threadpool(_record_release)
     yield
     purger.cancel()
     resumer.cancel()
@@ -127,6 +142,7 @@ app.include_router(account.router)
 app.include_router(admin.router)
 app.include_router(internal.router)
 app.include_router(legal.router)
+app.include_router(activity.router)
 
 
 # On every API response (review S3). The API only returns JSON, so its policy forbids

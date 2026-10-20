@@ -7,11 +7,12 @@ curriculum versions (TECH_SPEC D15).
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -220,6 +221,32 @@ class ModelUsageRow(Base):
     output_tokens: Mapped[int]
     web_searches: Mapped[int] = mapped_column(default=0)
     cost_usd: Mapped[float]
+
+
+class ActivityDayRow(Base):
+    """How long a learner was actively using the app on a day (TECH_SPEC D70): minutes the
+    browser reported while the app was in front of them and they'd recently done something.
+    One row per learner per day, in the app's time zone; the engagement charts are built from
+    these. Goes with the account, and expires after activity_retention_days."""
+
+    __tablename__ = "activity_days"
+
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learners.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
+    minutes: Mapped[int] = mapped_column(default=0)
+    last_ping_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReleaseRow(Base):
+    """When each version of the API first started (TECH_SPEC D70): markers on the engagement
+    charts, so a change in use can be set beside what shipped."""
+
+    __tablename__ = "releases"
+
+    version: Mapped[str] = mapped_column(String(40), primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class AgreementRow(Base):

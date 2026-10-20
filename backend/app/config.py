@@ -135,6 +135,11 @@ class Settings(BaseSettings):
     audit_retention_days: int = 14  # what's recorded is each learner's own setting (D27)
     security_retention_days: int = 365
     anonymous_retention_days: int = 90  # idle anonymous learners, with their maps
+    activity_retention_days: int = 760  # minutes used per day (D70): two years to compare
+
+    # --- engagement analytics (TECH_SPEC D70) ---
+    analytics_time_zone: str = "America/Chicago"  # where a day starts and ends
+    app_version: str = "dev"  # the deployed build (Terraform sets the image tag); "dev": none
 
     @property
     def is_prod(self) -> bool:

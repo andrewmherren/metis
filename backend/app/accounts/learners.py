@@ -25,6 +25,7 @@ from app.accounts.dev_options import DEFAULTS, DevOptions
 from app.accounts.groups import ADMIN_GROUP, groups_of, join
 from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
+from app.analytics.activity import move_activity
 from app.audit.retention import forget_activity
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
 from app.errors import AppError, ErrorCode
@@ -181,6 +182,8 @@ class Learners:
                 .where(AgreementRow.learner_id == anonymous.learner_id)
                 .values(learner_id=account)
             )
+            # And their days of use, or the charts would count them as two learners (D70).
+            move_activity(self._session, anonymous.learner_id, account)
             self._session.execute(
                 update(LearnerRow)
                 .where(LearnerRow.id == anonymous.learner_id)

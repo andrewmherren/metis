@@ -47,6 +47,7 @@ locals {
     SMTP_PORT           = "587"
     SMTP_STARTTLS       = "true"
     EMAIL_FROM          = "no-reply@${var.domain}"
+    APP_VERSION         = local.image_tag # release markers on the engagement charts (D70)
     PRIVACY_EMAIL       = local.legal.privacy_email
     LEGAL_EMAIL         = local.legal.legal_email
     GOVERNING_LAW       = local.legal.governing_law

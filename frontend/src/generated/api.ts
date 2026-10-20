@@ -1329,6 +1329,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Active Minute
+         * @description A minute of use: the app was in front of the learner and they'd done something
+         *     recently. A visitor has nothing to count yet (no learner until they agree, D67).
+         */
+        post: operations["active_minute_api_activity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -4978,6 +4999,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgreedOut"][];
                 };
+            };
+        };
+    };
+    active_minute_api_activity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

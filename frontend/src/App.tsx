@@ -1,5 +1,7 @@
 import { Link, Route, Routes } from "react-router";
 
+import { useAccount } from "./account";
+
 import AccountMenu from "./components/AccountMenu";
 import FeedbackButton from "./components/FeedbackButton";
 import { AgreementGate } from "./components/legal/AgreementScreen";
@@ -14,8 +16,12 @@ import CoursesPage from "./pages/CoursesPage";
 import HomePage from "./pages/HomePage";
 import { LegalDocumentPage, LegalIndexPage } from "./pages/LegalPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
+import { useActivityHeartbeat } from "./hooks/useActivityHeartbeat";
 
 export default function App() {
+  const me = useAccount().me;
+  // Minutes of use, once there's a learner who has agreed to the terms (D70).
+  useActivityHeartbeat(!!me?.saved && me.may_use && me.agreements_needed.length === 0);
   return (
     <div className="app">
       <header className="app-header">

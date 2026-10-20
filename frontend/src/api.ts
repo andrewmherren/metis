@@ -356,6 +356,7 @@ export const api = {
   agree: (versions: Record<string, string>) =>
     request<Agreed[]>("POST", "/agreements", { versions }),
   myAgreements: () => request<Agreed[]>("GET", "/me/agreements"),
+  activity: () => request<void>("POST", "/activity"), // a minute of use (D70)
   // Dev settings, for those the flag is on for (TECH_SPEC D57).
   setDevOptions: (change: Schemas["DevOptionsChange"]) =>
     request<Schemas["DevOptionsOut"]>("PUT", "/me/dev-options", change),

@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    ActivityDayRow,
     AdvisorMessageRow,
     AgreementRow,
     AssessmentRow,
@@ -62,7 +63,8 @@ def personal_data(session: Session, learner_id: uuid.UUID, now: datetime) -> dic
         "about": (
             "Everything this app holds about your account: your settings, your maps with "
             "their lessons and progress, notes you sent, your security log, the activity log "
-            "your setting allowed, and what your use of the AI models cost."
+            "your setting allowed, minutes you used it each day, and what your use of the AI "
+            "models cost."
         ),
         "account": _row(learner),
         "maps": [
@@ -78,6 +80,7 @@ def personal_data(session: Session, learner_id: uuid.UUID, now: datetime) -> dic
         "feedback": rows(FeedbackRow, FeedbackRow.learner_id == learner_id),
         "security_log": rows(SecurityEventRow, SecurityEventRow.learner_id == learner_id),
         "agreements": rows(AgreementRow, AgreementRow.learner_id == learner_id),  # D67
+        "minutes_used_per_day": rows(ActivityDayRow, ActivityDayRow.learner_id == learner_id),
         "activity_log": rows(
             AuditEventRow,
             or_(AuditEventRow.learner_id == learner_id, AuditEventRow.curriculum_id.in_(map_ids)),
