@@ -64,8 +64,8 @@ class WeekPoint:
     new: int
     retained: int  # active last week too
     returning: int  # back after at least a week away
-    lost: int  # active last week, not this one
-    quick_ratio: float | None  # (new + returning) / lost; None with nobody lost
+    lost: int  # active last week, not this one (0 until this one is over)
+    quick_ratio: float | None  # (new + returning) / lost; None with nobody lost (yet)
     lessons_per_active: float | None
     activated: float | None  # new learners who finished a lesson within 7 days
 
@@ -188,12 +188,14 @@ def _weeks(
         before = _active_between(by_day, week - timedelta(days=7), week - timedelta(days=1))
         new = {who for who, first in first_days.items() if week <= first <= last}
         returning = active - before - new
-        lost = before - active
+        partial = last >= today
+        # Nobody is lost from a week still in progress: they may yet come back in it.
+        lost = set() if partial else before - active
         lessons = sum(1 for _, day in finished if week <= day <= last)
         weeks.append(
             WeekPoint(
                 start=week,
-                partial=last >= today,
+                partial=partial,
                 active=len(active),
                 new=len(new),
                 retained=len((active & before) - new),

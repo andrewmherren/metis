@@ -81,7 +81,8 @@ def test_growth_accounting_splits_each_week(figures):
         3,
     )
     assert second.quick_ratio == pytest.approx(1 / 3)  # shrinking
-    assert by_week[TODAY].partial
+    current = by_week[TODAY]  # only just begun: a, b and the rest may yet come
+    assert current.partial and current.lost == 0 and current.quick_ratio is None
 
 
 def test_activation_counts_only_new_learners_whose_first_week_is_over(figures):
