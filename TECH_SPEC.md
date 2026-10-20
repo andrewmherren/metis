@@ -851,14 +851,16 @@ From notes 11–15.
 - **The phone** (D64): Next lesson stays beside Answer / Ask; Sources, Resources and Review are icons; Feedback is an icon in the lesson bar; the app's top bar is hidden in the learn view, with a compact account menu in the lesson bar instead.
 - **Account and security in tabs** (2026-10-20): Sign-in, Recent activity, Invites (for those with the feature), Terms and privacy, Your data. The long activity log had pushed everything else down. The tab is in the address (`?tab=`), so the account menu and the agreement screen can link to one.
 
-### D69. GDPR: the EU, EEA and UK kept out for the alpha: **Decided** (2026-10-20)
-Option B of the gap assessment (docs/reviews/2026-10-19-gdpr-gap-assessment.md, §6). Complying (option A) means an EU and a UK representative (about €100–€300 a year each), GDPR additions to the privacy policy, and an Art. 30 record, breach runbook and DPIA screening: not worth it before the app is offered there.
-- **CloudFront refuses visitors from there** (`blocked_countries` in `terraform/app/variables.tf`; an empty list opens it). The terms already say US only (D67). It doesn't stop VPNs or travellers, but it shows the service isn't offered there, which is what GDPR Art. 3(2)(a) turns on.
-- **Two fixes done anyway**, since they're cheap and US state privacy laws ask for much the same:
+### D69. GDPR doesn't apply to the alpha yet: **Decided** (2026-10-20)
+The gap assessment (docs/reviews/2026-10-19-gdpr-gap-assessment.md) left open whether to comply (option A) or keep the EU and UK out (option B). Neither, for now: GDPR reaches a controller outside the EU only by offering it services there or monitoring people there (Art. 3(2)).
+- **Not offered there:** an English, US-only (D67), invite-only alpha with no marketing abroad doesn't target the EU or UK. A site people there can reach isn't enough (Recital 23).
+- **Not monitoring anyone there:** the learner model does profile how someone learns, which the EDPB counts as monitoring whether or not it's targeted (Art. 3(2)(b)). With invited US testers only, nobody in the EU is being profiled; that's the risk to watch.
+- **No geo block:** briefly added and reverted the same day. Blocking whole regions was more than that risk calls for.
+- **Two fixes kept**, since they're cheap and US state privacy laws ask for much the same:
   - *G5:* deleting an account also deletes its feedback notes and activity log (no foreign key cascaded to them), and replaces its email in the security log, keeping the events.
   - *G6:* turning the activity log down deletes what it had recorded: withdrawing consent reaches the past, not only the future.
 - **Processor agreements** (G4): AWS's and Anthropic's are on file outside the repository (`legal/`, git-ignored: the vendors' text isn't ours to publish); production stays on Anthropic.
-- *Revisit* before inviting anyone in the EU or UK, or opening sign-ups: option A's list is in §6.
+- **Revisit** before opening sign-ups beyond invites, marketing outside the US, or when people in the EU or UK start using it. Option A's list is in the assessment's §6.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
