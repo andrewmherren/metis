@@ -25,7 +25,7 @@ interface LessonControls {
 interface Props {
   lesson: Lesson;
   intro?: ReactNode; // lesson text shown above the messages, scrolling with them
-  // Lessons get the Answer/Ask switch and the progress controls; quick checks are answer-only.
+  // Lessons get the progress controls; quick checks only the Answer/Ask switch.
   controls?: LessonControls;
   // A finished lesson the learner came back to: questions only, no check (TECH_SPEC D34).
   askOnly?: boolean;
@@ -202,6 +202,7 @@ export default function LessonChat({
           {controls && !askOnly && (
             <LessonBar lesson={lesson} mode={mode} onMode={setMode} controls={controls} />
           )}
+          {!controls && !askOnly && <ModeSwitch lesson={lesson} mode={mode} onMode={setMode} />}
           <textarea
             ref={inputRef}
             rows={3}
@@ -326,28 +327,7 @@ function LessonBar({
         </span>
       </div>
       <div className="lesson-bar-row">
-        <div className="mode-switch" role="tablist" aria-label="Chat mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "answer"}
-            className={mode === "answer" ? "active" : ""}
-            onClick={() => onMode("answer")}
-            disabled={!lesson.question_open}
-            title={lesson.question_open ? undefined : "Choose More questions to keep practicing"}
-          >
-            Answer
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "ask"}
-            className={mode === "ask" ? "active" : ""}
-            onClick={() => onMode("ask")}
-          >
-            Ask a question
-          </button>
-        </div>
+        <ModeSwitch lesson={lesson} mode={mode} onMode={onMode} />
         <span className="lesson-bar-spacer" />
         {lesson.can_move_on && answered && (
           <button
@@ -383,6 +363,43 @@ function LessonBar({
           Next lesson →
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Answer the check, or ask the tutor something. Lessons have it in their bar; quick checks
+ * have it on its own (feedback: asking during a refresher). */
+function ModeSwitch({
+  lesson,
+  mode,
+  onMode,
+}: {
+  lesson: Lesson;
+  mode: ChatMode;
+  onMode: (mode: ChatMode) => void;
+}) {
+  return (
+    <div className="mode-switch" role="tablist" aria-label="Chat mode">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === "answer"}
+        className={mode === "answer" ? "active" : ""}
+        onClick={() => onMode("answer")}
+        disabled={!lesson.question_open}
+        title={lesson.question_open ? undefined : "Choose More questions to keep practicing"}
+      >
+        Answer
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === "ask"}
+        className={mode === "ask" ? "active" : ""}
+        onClick={() => onMode("ask")}
+      >
+        Ask a question
+      </button>
     </div>
   );
 }

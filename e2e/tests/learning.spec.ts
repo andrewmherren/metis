@@ -48,6 +48,23 @@ test("asking a question tucks the tutor's question aside until the learner answe
   await deleteMap(page, id);
 });
 
+test("a quick check can be asked about too", async ({ page }) => {
+  const id = await startMap(page, "e2e: how tides start");
+  // A later idea: the tutor checks what it builds on first, with a single quick question.
+  await page.locator(".map-panel").getByRole("button", { name: /^Key terms in/ }).click();
+  await expect(page.locator(".lesson .eyebrow")).toHaveText("A quick question first", {
+    timeout: 15_000,
+  });
+
+  await page.getByRole("tab", { name: "Ask a question" }).click();
+  await send(page, "What does this word mean?");
+  await expect(page.getByText("Your question")).toBeVisible();
+  await page.getByRole("tab", { name: "Answer" }).click();
+  await expect(page.getByLabel("Your answer")).toBeEnabled(); // the check still waits
+
+  await deleteMap(page, id);
+});
+
 // Lessons cite the sources they were written from (TECH_SPEC D33; the fake "searches").
 test("a lesson cites its sources inline and lists them", async ({ page }) => {
   const id = await startMap(page, "e2e: how rainbows form");
