@@ -1,35 +1,151 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { useAccount } from "../account";
-import { api, type MyInvite } from "../api";
+import { type Agreed, api, type LegalSummary, type MyInvite } from "../api";
 import TwoStepSetup from "../components/TwoStepSetup";
 import type { PasswordChange } from "../lib/password";
+import { longDate } from "../lib/wording";
 import "../styles/account.css";
+
+// In tabs, so the long activity log doesn't push everything else down (feedback). The tab
+// is in the address, so the account menu and the agreement screen can link to one.
+const TABS = {
+  security: "Sign-in",
+  activity: "Recent activity",
+  invites: "Invites",
+  terms: "Terms and privacy",
+  data: "Your data",
+} as const;
+type Tab = keyof typeof TABS;
 
 /** Account and security (TECH_SPEC D52): what's set up once and rarely changed, away from
  * the account menu. */
 export default function AccountPage() {
   const account = useAccount();
   const me = account.me;
+  const [params, setParams] = useSearchParams();
 
   if (!me) return <p className="muted">Loading…</p>;
   if (!me.signed_in) return <p className="muted">Sign in to see your account.</p>;
+
+  const tabs = (Object.keys(TABS) as Tab[]).filter(
+    (key) => key !== "invites" || me.features.includes("invites"),
+  );
+  const asked = params.get("tab") as Tab | null;
+  const tab = asked && tabs.includes(asked) ? asked : "security";
 
   return (
     <div className="account-page">
       <h1>Account and security</h1>
       <p className="muted">{me.email}</p>
-      {account.password && <Password how={account.password} />}
-      {account.twoStep && (
-        <section className="card">
-          <TwoStepSetup />
-        </section>
-      )}
-      {me.features.includes("invites") && <InviteSomeone />}
-      <SecurityLog />
-      <YourData />
-      <DeleteAccount email={me.email ?? ""} onDeleted={account.signOut} />
+      <div className="mode-switch account-tabs" role="tablist" aria-label="Account sections">
+        {tabs.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? "active" : ""}
+            onClick={() => setParams({ tab: key }, { replace: true })}
+          >
+            {TABS[key]}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={TABS[tab]}>
+        {tab === "security" && (
+          <>
+            {account.password && <Password how={account.password} />}
+            {account.twoStep && (
+              <section className="card">
+                <TwoStepSetup />
+              </section>
+            )}
+            {!account.password && !account.twoStep && (
+              <p className="card muted">Your sign-in is managed by your sign-in provider.</p>
+            )}
+          </>
+        )}
+        {tab === "activity" && <SecurityLog />}
+        {tab === "invites" && <InviteSomeone />}
+        {tab === "terms" && <TermsAgreed />}
+        {tab === "data" && (
+          <>
+            <YourData />
+            <DeleteAccount email={me.email ?? ""} onDeleted={account.signOut} />
+          </>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** The documents in force and what this learner agreed to, when (TECH_SPEC D67). */
+function TermsAgreed() {
+  const [documents, setDocuments] = useState<LegalSummary[] | null>(null);
+  const [history, setHistory] = useState<Agreed[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.legal().then(setDocuments, (err: Error) => setError(err.message));
+    api.myAgreements().then(setHistory, (err: Error) => setError(err.message));
+  }, []);
+
+  return (
+    <section className="card">
+      <h2>Terms and privacy</h2>
+      {error && <p className="error">{error}</p>}
+      {documents && (
+        <table className="security-log">
+          <tbody>
+            {documents.map((doc) => {
+              const agreed = history?.find((a) => a.document === doc.kind);
+              return (
+                <tr key={doc.kind}>
+                  <td>
+                    <Link to={`/legal/${doc.kind}`}>{doc.title}</Link>
+                    <div className="muted small">updated {longDate(doc.version)}</div>
+                  </td>
+                  <td className="muted small">
+                    {!doc.requires_agreement
+                      ? "Part of the terms and privacy policy"
+                      : agreed
+                        ? `You agreed to the version of ${longDate(agreed.version)} on ` +
+                          new Date(agreed.agreed_at).toLocaleDateString()
+                        : "Not agreed to yet"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {history && history.length > 1 && (
+        <details className="menu-section">
+          <summary>
+            <h3>Everything you've agreed to</h3>
+          </summary>
+          <table className="security-log">
+            <tbody>
+              {history.map((a, i) => (
+                <tr key={i}>
+                  <td className="muted small">{new Date(a.agreed_at).toLocaleString()}</td>
+                  <td>
+                    {documents?.find((d) => d.kind === a.document)?.title ?? a.document}, version
+                    of {longDate(a.version)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      <p className="muted small">
+        Earlier versions are kept, so the exact text you agreed to can always be found. Ask
+        us if you need it.
+      </p>
+    </section>
   );
 }
 

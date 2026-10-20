@@ -87,8 +87,13 @@
   margin: 0 auto;
 }
 
-.account-page > .card {
+.account-page [role="tabpanel"] > .card {
   margin-bottom: 1rem;
+}
+
+.account-tabs {
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
 }
 
 .account-page h2 {

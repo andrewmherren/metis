@@ -142,6 +142,9 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
       <Link className="menu-account" to="/account" onClick={onClose}>
         Account and security
       </Link>
+      <Link className="menu-account" to="/account?tab=terms" onClick={onClose}>
+        Terms and privacy
+      </Link>
       {me.dev_options && (
         <Link className="menu-account" to="/dev-settings" onClick={onClose}>
           Dev settings
