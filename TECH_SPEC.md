@@ -544,6 +544,7 @@ From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aw
 - **Patching (S25):**
   - Base images pinned by digest; Postgres 17.11 and Caddy 2.11.7.
   - Dependabot for actions, images, uv, npm and Terraform.
+  - The image builds upgrade the base's OS packages (2026-10-20), so a fix ships with the next deploy instead of waiting for a new base digest. That gives up byte-identical rebuilds of a commit, which a rerun never does anyway: it reuses the pushed image.
   - A monthly server replacement in DEPLOY.md.
 - **A note's timeline is its sender's (S26):** audit events now carry `learner_id`. A note's timeline shows only the sender's requests and background work on their maps.
 - **Headers and cookies (S28):**

@@ -8,6 +8,9 @@ ARG TARGETOS TARGETARCH
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build --with github.com/caddy-dns/route53@v1.6.2
 
 FROM caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+# The pinned base doesn't get Alpine's security fixes until Dependabot bumps it: take them
+# at build time, so each deploy ships whatever has been fixed (S25).
+RUN apk upgrade --no-cache
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 # Not root: it listens on 8443, so it needs no privilege at all, and the server's firewall
