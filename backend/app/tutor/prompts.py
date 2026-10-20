@@ -391,9 +391,14 @@ def discuss_prompt(
         lines.append(f"{labels[(turn.role, turn.mode)]}: {text}")
     recent = "\n\n".join(lines) or "(none)"
     if waiting is not None:
+        # The learner noticed replies using it as the example, which gave the answer away.
         recent += (
-            "\n\nWaiting until they're ready to answer (don't answer it for them or give it "
-            f"away):\nTUTOR (check): {waiting.text}"
+            "\n\nA check question is waiting until they're ready to answer it:\n"
+            f"TUTOR (check): {waiting.text}\n"
+            "Don't answer it for them or give it away: don't use it, its situation or "
+            "anything that answers it as your example or analogy, even when their question "
+            "is about something else. If they ask about it directly, give a hint that helps "
+            "them think it through, not the answer."
         )
     concepts = "\n".join(f"- {c.id}: {c.title}: {c.summary}" for c in catalog)
     search = (
