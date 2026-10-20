@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { loadDraft, saveDraft } from "../lib/drafts";
 
@@ -16,12 +16,29 @@ export function useDraft(key: string | null): [string, (text: string) => void] {
     setState({ key, text: key ? loadDraft(key) : "" });
   }
   const text = state.key === key ? state.text : "";
+  const unsaved = useRef<{ key: string; text: string } | null>(null);
 
   useEffect(() => {
     if (!key) return;
-    const timer = setTimeout(() => saveDraft(key, text), text ? SAVE_AFTER_MS : 0);
+    unsaved.current = { key, text };
+    const timer = setTimeout(
+      () => {
+        saveDraft(key, text);
+        unsaved.current = null;
+      },
+      text ? SAVE_AFTER_MS : 0,
+    );
     return () => clearTimeout(timer);
   }, [key, text]);
+
+  // Leaving before the pause is up still keeps it: a refused send puts the text back just
+  // as something else can take the screen (the agreement screen, D67).
+  useEffect(
+    () => () => {
+      if (unsaved.current) saveDraft(unsaved.current.key, unsaved.current.text);
+    },
+    [],
+  );
 
   return [text, (next: string) => setState({ key, text: next })];
 }
