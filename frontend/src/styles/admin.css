@@ -218,3 +218,33 @@
 .warn-text {
   color: var(--warn);
 }
+
+/* Engagement (TECH_SPEC D70). */
+.engagement-chart {
+  margin: 1.5rem 0 0;
+}
+
+.engagement-chart figcaption h3 {
+  margin: 0 0 0.2rem;
+}
+
+.engagement-chart figcaption p {
+  margin: 0 0 0.6rem;
+  max-width: 48rem;
+}
+
+.admin-stat .change.up {
+  color: var(--accent);
+}
+
+.admin-stat .change.down {
+  color: var(--error);
+}
+
+.admin-stat .change.flat {
+  color: var(--muted);
+}
+
+.retention td.num {
+  min-width: 4.5rem;
+}

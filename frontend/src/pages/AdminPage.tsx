@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useAccount } from "../account";
+import EngagementPanel from "../components/admin/EngagementPanel";
 import FeaturesPanel from "../components/admin/FeaturesPanel";
 import FeedbackReview from "../components/admin/FeedbackReview";
 import GroupsPanel from "../components/admin/GroupsPanel";
@@ -17,7 +18,8 @@ const TABS = {
   users: "Users",
   groups: "Groups",
   features: "Features",
-  usage: "Usage",
+  engagement: "Engagement",
+  usage: "Usage and cost",
   settings: "Settings",
   keys: "Model keys",
 } as const;
@@ -52,6 +54,7 @@ export default function AdminPage() {
       {tab === "users" && <UsersPanel />}
       {tab === "groups" && <GroupsPanel />}
       {tab === "features" && <FeaturesPanel />}
+      {tab === "engagement" && <EngagementPanel />}
       {tab === "usage" && <UsagePanel />}
       {tab === "settings" && <SettingsPanel />}
       {tab === "keys" && <ModelKeysPanel />}

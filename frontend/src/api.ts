@@ -48,6 +48,7 @@ export type Share = Schemas["ShareOut"]; // a course offered by email (D60)
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
+export type Engagement = Schemas["EngagementOut"]; // how the app is used, in aggregate (D70)
 export type LegalSummary = Schemas["DocumentSummaryOut"]; // a document in force (D67)
 export type LegalDocument = Schemas["DocumentOut"];
 export type DocumentRef = Schemas["DocumentRefOut"]; // one still to agree to
@@ -421,6 +422,8 @@ export const api = {
     removeSecret: (name: string) =>
       request<ModelKey[]>("DELETE", `/admin/secrets/${encodeURIComponent(name)}`),
     usage: (days: number) => request<Usage>("GET", `/admin/usage?days=${days}`),
+    engagement: (days: number) =>
+      request<Engagement>("GET", `/admin/engagement?days=${days}`),
     invites: () => request<Invite[]>("GET", "/admin/invites"),
     invite: (email: string, send: boolean) =>
       request<Invite>("POST", "/admin/invites", { email, send }),
