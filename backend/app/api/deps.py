@@ -339,7 +339,9 @@ def startup_job_runner() -> JobRunner:
     return job_runner(factory, get_tutors(settings, runtime, policies), get_clock())
 
 
-ModelCall = Depends(one_model_request_at_a_time)
+# Released as soon as the route returns, not after its background jobs: a lesson passed
+# starts a reassessment that takes seconds, and "Next lesson" mustn't be refused meanwhile.
+ModelCall = Depends(one_model_request_at_a_time, scope="function")
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 MemberDep = Annotated[Principal, Depends(get_member)]  # may use the app (invite only, D38)
 LearnerDep = Annotated[Principal, Depends(get_learner)]

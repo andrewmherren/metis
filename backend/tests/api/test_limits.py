@@ -16,7 +16,7 @@ from app.main import app
 from app.models import ModelUsageRow, SecurityEventRow
 from app.tutor.factory import Tutors
 
-from .test_learning_flow import create, start
+from .test_learning_flow import GOOD, create, start
 
 
 def metered(client, session, clock, llm, **caps):
@@ -65,6 +65,30 @@ def test_a_learner_runs_one_model_request_at_a_time():
         pass  # released after the first finished
     with in_flight.hold(None), in_flight.hold(None):
         pass  # a visitor makes no model calls: not counted
+
+
+def test_the_turn_is_given_back_before_background_work_runs(client, monkeypatch):
+    """Passing a lesson starts a reassessment in the background; "Next lesson" mustn't
+    wait for it (feedback: "still working on your last request")."""
+    from app.api.deps import get_in_flight
+    from app.learning.jobs import JobKind, JobRunner
+
+    in_flight = InFlight(per_learner=1)
+    app.dependency_overrides[get_in_flight] = lambda: in_flight
+    held_during_job: list[bool] = []
+    original = JobRunner.run
+
+    def run(self, job):
+        if job.kind is JobKind.REASSESS:
+            held_during_job.append(sum(in_flight._running.values()) > 0)
+        return original(self, job)
+
+    monkeypatch.setattr(JobRunner, "run", run)
+    cid = start(client)
+    lesson = client.post(f"/api/curricula/{cid}/next").json()["lesson"]
+    for _ in range(2):  # two strong answers pass it (the fake lesson's two key points)
+        client.post(f"/api/lessons/{lesson['id']}/reply", json={"message": GOOD})
+    assert held_during_job and not any(held_during_job)
 
 
 def test_writes_per_address_are_limited_but_reads_are_not(client, monkeypatch):
