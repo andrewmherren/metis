@@ -34,7 +34,6 @@ jobs:
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
       TF_VAR_cognito_email_via_ses: ${{ vars.COGNITO_EMAIL_VIA_SES || 'false' }}
       # The legal documents' details (D67): optional, defaults in terraform/app/ecs.tf.
-      TF_VAR_legal_operator: ${{ vars.LEGAL_OPERATOR }}
       TF_VAR_privacy_email: ${{ vars.PRIVACY_EMAIL }}
       TF_VAR_legal_email: ${{ vars.LEGAL_EMAIL }}
       TF_VAR_governing_law: ${{ vars.GOVERNING_LAW }}

@@ -6,7 +6,7 @@
 #   secrets:   AWS_ACCOUNT_ID, ADMIN_EMAIL, ALERT_EMAIL (optional; default ADMIN_EMAIL)
 #   variables: APP_NAME, DOMAIN, AWS_REGION (optional; default us-east-1),
 #              COGNITO_EMAIL_VIA_SES (true once SES is out of its sandbox),
-#              LEGAL_OPERATOR, PRIVACY_EMAIL, LEGAL_EMAIL, GOVERNING_LAW (optional; the
+#              PRIVACY_EMAIL, LEGAL_EMAIL, GOVERNING_LAW (optional; the
 #              legal documents' details, D67)
 #
 # Building runs other people's code (npm and Python packages, base images), so it happens in
@@ -100,7 +100,6 @@ jobs:
       TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
       TF_VAR_cognito_email_via_ses: ${{ vars.COGNITO_EMAIL_VIA_SES || 'false' }}
       # The legal documents' details (D67): optional, defaults in terraform/app/ecs.tf.
-      TF_VAR_legal_operator: ${{ vars.LEGAL_OPERATOR }}
       TF_VAR_privacy_email: ${{ vars.PRIVACY_EMAIL }}
       TF_VAR_legal_email: ${{ vars.LEGAL_EMAIL }}
       TF_VAR_governing_law: ${{ vars.GOVERNING_LAW }}

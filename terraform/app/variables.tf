@@ -15,12 +15,6 @@ variable "app_name" {
 # The legal documents' details (TECH_SPEC D67; backend/app/legal/texts), from the
 # repository's variables of the same names (upper case). Empty means the default below, in
 # local.legal (ecs.tf): a workflow passes a variable that isn't set as "".
-variable "legal_operator" {
-  description = "Who runs the app, by name, in the terms and privacy policy. Empty: \"the individual developer of <app name>\"."
-  type        = string
-  default     = ""
-}
-
 variable "privacy_email" {
   description = "Where privacy questions and data requests go (PRIVACY_EMAIL)."
   type        = string

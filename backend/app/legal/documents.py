@@ -129,7 +129,8 @@ _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 def render(text: str, settings: Settings) -> str:
     values = {
         "app_name": settings.app_name,
-        "operator": settings.legal_operator or f"the individual developer of {settings.app_name}",
+        # Whom the terms are with. A company, if one is ever formed, goes here.
+        "operator": f"the individual developer of {settings.app_name}",
         "privacy_email": settings.privacy_email,
         "legal_email": settings.legal_email,
         "governing_law": settings.governing_law,

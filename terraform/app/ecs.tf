@@ -47,7 +47,6 @@ locals {
     SMTP_PORT           = "587"
     SMTP_STARTTLS       = "true"
     EMAIL_FROM          = "no-reply@${var.domain}"
-    LEGAL_OPERATOR      = var.legal_operator # empty is fine: "the individual developer"
     PRIVACY_EMAIL       = local.legal.privacy_email
     LEGAL_EMAIL         = local.legal.legal_email
     GOVERNING_LAW       = local.legal.governing_law
