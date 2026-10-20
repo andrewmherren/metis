@@ -14,7 +14,8 @@ from app.models import AgreementRow
 from .identity import signed_in
 from .test_learning_flow import TOPIC
 
-CURRENT = {"terms": "2026-10-20", "privacy": "2026-10-20"}
+# The versions in force, whatever they are: a policy edit shouldn't break these tests.
+CURRENT = {d.kind: d.version for d in documents() if d.active and d.requires_agreement}
 
 
 @pytest.fixture
@@ -80,21 +81,22 @@ def test_a_material_change_holds_the_app_until_agreed_but_not_their_data(real_ga
     agree(real_gate)
     cid = real_gate.post("/api/curricula", json={"topic": TOPIC}).json()["id"]
 
-    changed(monkeypatch, version="2026-12-01", agree_from="2026-12-01")
+    changed(monkeypatch, version="2099-12-01", agree_from="2099-12-01")
     me = real_gate.get("/api/me").json()
-    assert [(d["kind"], d["version"]) for d in me["agreements_needed"]] == [("terms", "2026-12-01")]
+    assert [(d["kind"], d["version"]) for d in me["agreements_needed"]] == [("terms", "2099-12-01")]
     assert real_gate.get(f"/api/curricula/{cid}").json()["code"] == "agreement_needed"
     # What they agreed to before stays readable.
-    assert real_gate.get("/api/me/agreements").json()[0]["version"] == "2026-10-20"
+    assert real_gate.get("/api/me/agreements").json()[0]["version"] in CURRENT.values()
 
-    [again] = agree(real_gate, {"terms": "2026-12-01"})
+    [again] = agree(real_gate, {"terms": "2099-12-01"})
     assert again["context"] == "update"
     assert real_gate.get(f"/api/curricula/{cid}").status_code == 200
 
 
 def test_a_small_fix_asks_no_one_again(real_gate, monkeypatch):
     agree(real_gate)
-    changed(monkeypatch, version="2026-11-05", agree_from="2026-10-20")  # a typo fixed
+    terms = CURRENT["terms"]
+    changed(monkeypatch, version="2099-01-01", agree_from=terms)  # a typo fixed
     assert real_gate.get("/api/me").json()["agreements_needed"] == []
 
 

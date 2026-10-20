@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
-version: 2026-10-20
-agree_from: 2026-10-20
+version: 2026-10-21
+agree_from: 2026-10-21
 ---
 *A plain-language draft for the alpha. It hasn't been reviewed by a lawyer yet.*
 
@@ -22,13 +22,14 @@ This explains what {{app_name}} keeps about you, why, who else handles it, and w
 - **The activity log:** only if you turn it on in your settings, and only at the level you choose. Kept for 14 days. It helps us find and fix problems.
 - **Feedback notes** you send, with only the context you choose to send with them.
 - **Usage:** how much your use cost in AI fees, for limits.
+- **How much you use it:** the minutes each day you're actively using {{app_name}}, counted while it's open in front of you and you've done something in the last few minutes. Nothing about what you did in those minutes. Kept for 25 months.
 - **Agreements:** which version of these documents you agreed to, and when.
 
 If you use {{app_name}} without an account, it keeps the same things under a random id in a cookie, and deletes them after 90 days unused.
 
 ## Why
 
-To teach you (lessons pitched at what you know, questions on what you've learned, a schedule for reviews); to keep your account secure; to look into problems you report; to keep costs within limits; and to keep a record of what you agreed to.
+To teach you (lessons pitched at what you know, questions on what you've learned, a schedule for reviews); to keep your account secure; to look into problems you report; to keep costs within limits; to keep a record of what you agreed to; and to understand how {{app_name}} is used and whether changes to it help. That last one only ever looks at totals and trends, such as how many people use it each day, for how long, and how many come back. No one's use is looked at on its own for it.
 
 ## Who else handles it
 
@@ -46,7 +47,7 @@ We don't sell your data or share it for advertising.
 ## How long
 
 - Your account data: until you delete your account. Database backups are kept for 7 days, so deleted data can take up to 7 days to leave them.
-- The security log: 365 days. The activity log: 14 days. Unused anonymous learners: 90 days.
+- The security log: 365 days. The activity log: 14 days. Unused anonymous learners: 90 days. Minutes of use per day: 25 months, to compare one year with the last.
 
 ## Your choices
 
