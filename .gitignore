@@ -7,7 +7,7 @@ NextSteps/
 
 # Copies of vendors' terms and DPAs, kept for the Art. 30 record (GDPR gap assessment G4):
 # their text isn't ours to republish, so they stay on this machine and its backups.
-legal/
+/legal/
 
 # Python
 __pycache__/
