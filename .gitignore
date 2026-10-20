@@ -54,3 +54,6 @@ terraform/app/.build/
 
 # Feedback exported from production for Claude to read (TECH_SPEC D47): learners' words
 feedback/
+
+# Ideas for the future
+idea/
