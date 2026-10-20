@@ -89,6 +89,7 @@ export default function LessonPanel({
             : { onAdvance, onMoveOn, nextHint, onPointAtNext }
         }
         onReply={onReply}
+        onRecheck={onContinue}
       />
       {lesson.finished && result && (
         <QuickCheckOutcome reason={lesson.reason} result={result} onContinue={onContinue} />

@@ -141,17 +141,21 @@ function setWaiting(change: 1 | -1) {
   if (before !== waiting > 0) updatingListeners.forEach((listener) => listener(waiting > 0));
 }
 
-/** Waits until the API answers its health check; false if it never does. */
+function healthy(): Promise<boolean> {
+  return fetch("/api/health", { cache: "no-store" })
+    .then((r) => r.ok)
+    .catch(() => false);
+}
+
+/** Waits, with the banner up, until the API answers its health check; false if it never
+ * does. */
 async function backAgain(): Promise<boolean> {
   setWaiting(1);
   try {
     const deadline = Date.now() + GIVE_UP_AFTER_MS;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, HEALTH_EVERY_MS));
-      const up = await fetch("/api/health", { cache: "no-store" })
-        .then((r) => r.ok)
-        .catch(() => false);
-      if (up) return true;
+      if (await healthy()) return true;
     }
     return false;
   } finally {
@@ -179,19 +183,26 @@ async function request<T>(
   if (token) headers.Authorization = `Bearer ${token}`;
   const read = method === "GET";
 
-  // Wait for the app, then send again if that's safe (see above).
-  async function afterTheUpdate(safeToResend: boolean): Promise<T> {
-    if (waits >= MAX_WAITS || !(await backAgain())) {
+  // Something between here and the API failed. If the API is down (an update), wait for
+  // it with the banner up; if it's fine, the connection dropped (a phone locking its
+  // screen mid-request, say): no banner, and nothing said about updates. Then send again
+  // if that's safe (see above).
+  async function afterTrouble(safeToResend: boolean): Promise<T> {
+    const down = waits >= MAX_WAITS || !(await healthy());
+    if (down && (waits >= MAX_WAITS || !(await backAgain()))) {
       throw new ApiError(
-        "The app is taking longer than usual to update. Please try again in a few minutes.",
+        `Can't reach ${import.meta.env.VITE_APP_NAME} right now. Please try again in a few ` +
+          "minutes.",
         503,
         "updating",
       );
     }
     if (safeToResend) return request<T>(method, path, body, waits + 1);
     throw new ApiError(
-      "The app updated while this was being sent. Check whether it went through; your " +
-        "text is still here if not.",
+      (down
+        ? "The app updated while this was being sent."
+        : "The connection dropped while this was being sent.") +
+        " Check whether it went through; your text is still here if not.",
       503,
       MAYBE_SENT,
     );
@@ -206,13 +217,13 @@ async function request<T>(
     });
   } catch {
     // Offline, or the connection dropped: a write may have arrived.
-    return afterTheUpdate(read);
+    return afterTrouble(read);
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     if (isUpdating(response.status, data)) {
       // Refused before reaching the API (502, 503) is safe to resend; a timeout may have run.
-      return afterTheUpdate(read || response.status !== 504);
+      return afterTrouble(read || response.status !== 504);
     }
     const detail = typeof data?.detail === "string" ? data.detail : null;
     const code = typeof data?.code === "string" ? data.code : null;

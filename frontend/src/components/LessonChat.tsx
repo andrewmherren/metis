@@ -1,6 +1,14 @@
 import { type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { api, type ChatMode, type Lesson, type Message, type ReplyResult } from "../api";
+import {
+  ApiError,
+  api,
+  type ChatMode,
+  type Lesson,
+  MAYBE_SENT,
+  type Message,
+  type ReplyResult,
+} from "../api";
 import { arrange } from "../lib/conversation";
 import { useDraft } from "../hooks/useDraft";
 import { CitedText } from "./Citations";
@@ -22,6 +30,7 @@ interface Props {
   // A finished lesson the learner came back to: questions only, no check (TECH_SPEC D34).
   askOnly?: boolean;
   onReply: (result: ReplyResult) => void;
+  onRecheck?: () => void; // reload the lesson from the server
 }
 
 const PLACEHOLDERS: Record<ChatMode, string> = {
@@ -30,7 +39,14 @@ const PLACEHOLDERS: Record<ChatMode, string> = {
 };
 
 /** One scrolling conversation with the tutor, in two modes: answer the check, or ask. */
-export default function LessonChat({ lesson, intro, controls, askOnly, onReply }: Props) {
+export default function LessonChat({
+  lesson,
+  intro,
+  controls,
+  askOnly,
+  onReply,
+  onRecheck,
+}: Props) {
   const [chosenMode, setMode] = useState<ChatMode>(askOnly ? "ask" : "answer");
   // Passed at 100%: no question is waiting until the learner asks for more (TECH_SPEC D34).
   const choosing = !!controls && !lesson.finished && !lesson.question_open;
@@ -38,6 +54,15 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
   const [sending, setSending] = useState<Message | null>(null); // shown until the reply lands
   const messages = sending ? [...lesson.messages, sending] : lesson.messages;
   const [draft, setDraft] = useDraft(`lesson:${lesson.id}`); // kept until sent (D66)
+
+  // A draft that's exactly the last thing sent did arrive: the connection dropped after
+  // sending it, and the lesson was reloaded to check (D66).
+  const lastSent = [...lesson.messages].reverse().find((m) => m.role === "learner")?.text;
+  useEffect(() => {
+    if (lastSent && draft && draft === lastSent) setDraft("");
+    // Only when the conversation changes, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastSent]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -115,6 +140,8 @@ export default function LessonChat({ lesson, intro, controls, askOnly, onReply }
     } catch (err) {
       setDraft(text);
       setError((err as Error).message);
+      // It may have arrived after all (D66): reload the lesson to show it if so.
+      if (err instanceof ApiError && err.code === MAYBE_SENT) onRecheck?.();
     } finally {
       setSending(null);
       setBusy(false);

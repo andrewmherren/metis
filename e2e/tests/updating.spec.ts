@@ -28,10 +28,35 @@ test("during an update, an answer waits with a banner and goes once the app is b
   const box = page.getByLabel("Your answer");
   await box.fill(GOOD);
   await box.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "is updating" })).toBeVisible();
+  const banner = page.getByRole("status").filter({ hasText: "probably updating" });
+  await expect(banner).toBeVisible();
   await expect(page.getByText("(Fake) Nicely explained")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("status").filter({ hasText: "is updating" })).toBeHidden();
+  await expect(banner).toBeHidden();
   expect(refused).toBe(2); // refused once, then sent again
+
+  await deleteMap(page, id);
+});
+
+test("a dropped connection isn't called an update, and an answer that arrived shows", async ({
+  page,
+}) => {
+  const id = await startMap(page, "e2e: dropped");
+  // The answer reaches the app, but the connection drops before the reply comes back.
+  let dropped = false;
+  await page.route("**/api/lessons/*/reply", async (route) => {
+    if (dropped) return route.continue();
+    dropped = true;
+    await route.fetch();
+    return route.abort("connectionreset");
+  });
+
+  const box = page.getByLabel("Your answer");
+  await box.fill(GOOD);
+  await box.press("Enter");
+  await expect(page.getByText(GOOD)).toBeVisible({ timeout: 15_000 }); // it did arrive
+  await expect(page.getByLabel("Your answer")).toHaveValue(""); // so it's not a draft
+  await expect(page.getByText("probably updating")).toHaveCount(0); // the app was up
+  await expect(page.getByText(/updated while/)).toHaveCount(0);
 
   await deleteMap(page, id);
 });
