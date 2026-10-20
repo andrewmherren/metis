@@ -167,6 +167,35 @@ def test_account_settings_are_saved_and_audit_changes_logged(client, session):
     assert change.details["audit_level"] == {"from": "off", "to": "full"}
 
 
+def test_turning_the_activity_log_down_deletes_what_it_recorded(client, session):
+    """GDPR gap assessment G6: withdrawing consent reaches what's already recorded."""
+    from datetime import UTC, datetime
+
+    from app.models import AuditEventRow
+
+    create(client)
+    client.put("/api/me/settings", json={"audit_level": "full"})
+    [change] = security(session, "settings_changed")
+    session.add(
+        AuditEventRow(
+            occurred_at=datetime.now(UTC),
+            kind="decision",
+            summary="x",
+            learner_id=change.learner_id,
+        )
+    )
+    session.commit()
+
+    def recorded() -> int:
+        session.expire_all()
+        return session.query(AuditEventRow).filter_by(learner_id=change.learner_id).count()
+
+    client.put("/api/me/settings", json={"theme": "dark"})
+    assert recorded() == 1  # other settings leave it alone
+    client.put("/api/me/settings", json={"audit_level": "standard"})
+    assert recorded() == 0
+
+
 def test_the_audit_trail_records_only_what_the_learner_allows(client, audit_events):
     cid = start(client)  # a new learner: audit off by default
     lesson(client, cid)

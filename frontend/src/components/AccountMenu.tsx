@@ -115,6 +115,7 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
         </summary>
         <p className="muted small">
           What we may record to troubleshoot problems you run into. Applies to all your maps.
+          Turning it down deletes what's been recorded so far.
         </p>
         <div className="mode-picker" role="radiogroup" aria-label="Activity log">
           {AUDIT_LEVELS.map((option) => (

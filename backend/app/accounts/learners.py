@@ -25,9 +25,13 @@ from app.accounts.dev_options import DEFAULTS, DevOptions
 from app.accounts.groups import ADMIN_GROUP, groups_of, join
 from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
+from app.audit.retention import forget_activity
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
 from app.errors import AppError, ErrorCode
 from app.models import AgreementRow, CurriculumRow, LearnerRow, SecurityEventRow
+
+# How much each activity-log level records, to tell turning it down from up.
+_DETAIL = {AuditLevel.OFF: 0, AuditLevel.STANDARD: 1, AuditLevel.FULL: 2}
 
 COOKIE = "learner"  # the anonymous learner's token
 # Over HTTPS the cookie is __Host-: only this exact host, over HTTPS, may set it, so a
@@ -219,6 +223,10 @@ class Learners:
                 self._clock(),
                 audit_level={"from": settings.audit_level.value, "to": audit_level.value},
             )
+            if _DETAIL[audit_level] < _DETAIL[settings.audit_level]:
+                # Consent withdrawn, or narrowed: what was recorded under it goes too (GDPR
+                # gap assessment G6), not just what would have been recorded next.
+                forget_activity(self._session, [row.id])
             settings = replace(settings, audit_level=audit_level)
         row.settings = settings.to_json()
         self._session.commit()
