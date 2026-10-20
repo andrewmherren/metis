@@ -35,6 +35,7 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites and membership (D51), user groups (D55), email sending, plan limits, metering and spend caps, the security log, and a learner's own data: exporting it and deleting the account (`export.py`, `removal.py`, D52). |
 | `privacy/` | Asking before personal information goes out (D62): `scanners.py` (layer 1, patterns; layer 2, Amazon Comprehend; redaction) and `guard.py` (`PersonalInfo.check`, called by every route that takes a learner's own words, and the security-log record of their answer). |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
+| `analytics/` | How the app is used, in aggregate (D70): `activity.py` records minutes of use per learner per day and each release's first start; `engagement.py` turns them into the dashboard's figures (pure); `report.py` reads the rows for it, without the admins. |
 | `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, users (D45), feedback review (D38), its Markdown export in a safe and a full level, and resolving many notes at once (D47, D49). |
 | `runtime.py` | Settings an admin can change while the app runs, over `.env`, including model keys; what's built from them is rebuilt when they change. |
 | `vault.py` | Encrypts the secrets entered in the dashboard, under `SECRETS_KEY` (D42). |
@@ -106,6 +107,12 @@ Things worth knowing from that trace:
 4. Raise `AppError` subclasses with an `ErrorCode`, and add the wording.
 5. `npm run gen:api`, then the frontend call in `src/api.ts`.
 6. Add the route to `tests/api/test_authorization.py`.
+
+**Add an engagement figure** (D70)
+1. Compute it in `analytics/engagement.py` from the data already passed in; it stays pure. A test in `tests/analytics/` with a small calendar and known answers.
+2. If it needs other rows, read them in `analytics/report.py`, leaving the admins out.
+3. Add it to `EngagementOut` in `api/admin.py`, `npm run gen:api`, and draw it in `components/admin/EngagementPanel.tsx` with a line on how to read it.
+4. New kinds of data about learners need the privacy policy updated first (a new version and `agree_from`, D67).
 
 **Add a migration**
 1. Change `models.py`.

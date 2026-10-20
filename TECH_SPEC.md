@@ -862,6 +862,30 @@ The gap assessment (docs/reviews/2026-10-19-gdpr-gap-assessment.md) left open wh
 - **Processor agreements** (G4): AWS's and Anthropic's are on file outside the repository (`legal/`, git-ignored: the vendors' text isn't ours to publish); production stays on Anthropic.
 - **Revisit** before opening sign-ups beyond invites, marketing outside the US, or when people in the EU or UK start using it. Option A's list is in the assessment's §6.
 
+### D70. Engagement analytics, first-party and in aggregate: **Decided** (2026-10-20)
+The admin dashboard's usage tables were costs and counts: they couldn't say whether more people were using the app, whether they came back, or whether a release changed that. Drew asked for figures to run a startup on.
+- **Measured: minutes of active use per learner per day** (`activity_days`).
+  - Once a minute the browser sends a heartbeat, but only while the app is visible and focused and the learner did something in the last 5 minutes. Reading a lesson counts; a forgotten tab doesn't.
+  - An atomic upsert counts at most one minute per 45 seconds, so two tabs don't double it.
+  - Nothing about *what* they did is sent.
+  - *Alternative considered:* estimating sessions from timestamps the app already had (messages, model calls). It needs no new collection, but it misses reading entirely.
+- **Days are in one time zone** (`ANALYTICS_TIME_ZONE`, America/Chicago), so "a day" and "Monday" mean one thing.
+- **Releases:** the API records when each build (`APP_VERSION`, the image tag) first starts; the charts draw them as markers.
+- **The figures** (`analytics/engagement.py`, pure):
+  - DAU, WAU and MAU, and stickiness (DAU/MAU).
+  - Growth accounting by week (new, retained, returning, lost; the quick ratio, after Sequoia's "Measuring product health").
+  - Retention by first week, at 1, 2, 4 and 8 weeks.
+  - Minutes per active learner as a median with a 5th–95th percentile band, because time spent is skewed and averages mislead.
+  - Weekday patterns.
+  - Activation (a lesson finished in the first 7 days) and lessons per active learner, so more time isn't read as success when it could be struggle.
+  - A week or day in progress is marked. Lost learners and time-dependent figures wait for their period to end.
+- **Who's counted:** learners who have agreed to the terms. Admins are left out, since their own use would swamp a small app's numbers. Admins see totals and trends only; there's no per-person activity view.
+- **Privacy:** a new kind of data and a new purpose, so the privacy policy says both and everyone agrees again (2026-10-21; D67).
+  - No opt-out: it's first-party, aggregate product analytics (legitimate interest), and an opt-out would bias the numbers.
+  - Rows go with the account, move to it at sign-in, appear in the data export, and expire after 25 months (`ACTIVITY_RETENTION_DAYS`, 760).
+- **Charts:** Recharts 3.10.1 (MIT) in an Engagement tab. Each chart has a line on how to read it, and benchmarks are given only as rough guides, since published ones disagree.
+- **Also (D67 follow-up):** the Users tab shows each learner's agreed versions, a count per document, and a filter for those yet to agree.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

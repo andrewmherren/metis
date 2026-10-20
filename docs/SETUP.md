@@ -73,6 +73,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 - **Cost:** `docker compose exec backend python -m app.accounts.usage_report --days 7`.
 - **Learning gauge report:** `docker compose exec backend python -m app.learning.load_report`.
 - Audit events are deleted after `AUDIT_RETENTION_DAYS` (default 14).
+- **Engagement** (Admin > Engagement, D70): minutes of use are counted while the app is open and in use, by days in `ANALYTICS_TIME_ZONE` (default America/Chicago), and kept for `ACTIVITY_RETENTION_DAYS` (default 760). In development there are no release markers: `APP_VERSION` is only set in production.
 
 ## Checks and tests
 
