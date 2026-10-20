@@ -5,6 +5,10 @@
 # Personal setup checklist (see CLAUDE.md > Next steps)
 NextSteps/
 
+# Copies of vendors' terms and DPAs, kept for the Art. 30 record (GDPR gap assessment G4):
+# their text isn't ours to republish, so they stay on this machine and its backups.
+legal/
+
 # Python
 __pycache__/
 *.py[cod]
