@@ -823,6 +823,21 @@ A deploy stops the old API before starting the new one (one server, D41), which 
   - *Layer 2:* an announced maintenance mode. The deploy, or an admin, sets a flag; learners see "Update in about 2 minutes"; new model calls are refused politely while the old ones drain.
   - *Layer 3:* zero downtime, old and new APIs side by side. That needs dynamic ports, more memory and migrations that work with both versions; not worth it for one server yet.
 
+### D67. Terms of service and privacy policy, agreed to and versioned: **Decided** (2026-10-20)
+Plain-language placeholders for the alpha (free, invite only, US, 18+, a side project; don't enter private information, since the AI providers have no negotiated terms and may train on it). Not yet reviewed by a lawyer.
+- **One Markdown file per document** in `backend/app/legal/texts/`, with git as the history. A header gives `version` (the date of the text) and `agree_from`. A typo fix bumps `version` alone; a material change bumps `agree_from` too, and everyone must agree again.
+- **A registry** (`app/legal/documents.py`) says which documents need agreeing to (terms, privacy) and which are part of them by reference (acceptable use, cookies and storage, sub-processors), and whom each applies to. A children's notice is drafted but inactive until accounts for children exist.
+- **The app's own details aren't hardcoded:** `{{app_name}}`, the operator, `privacy_email`, `legal_email` and `governing_law` (Tennessee) come from settings, and Terraform variables in production.
+- **Agreements are append-only rows** (`agreements`): learner, document, version, a hash of the file, when, and whether it was a first use or an update. Signing in moves an anonymous learner's agreements to the account; the data export includes them.
+- **The gate is in the API** (`get_member`): until a learner has agreed to every current document, the app refuses with `agreement_needed`. Reading the documents, agreeing, the account's own routes (download data, delete the account) and signing out stay open. A visitor agrees before their first map, which is when the app first keeps something of theirs (`POST /api/agreements` makes them an anonymous learner).
+- **The screens:**
+  - A visitor ticks a box on the home page before their first map.
+  - A learner with something to agree to sees the agreement screen in place of the app: "Before you continue", or "We've updated our terms" if they'd agreed before. The documents, the account page and finishing a sign-in stay reachable, and it says what they can still do without agreeing.
+  - A refusal mid-session (the terms changed while the app was open) reloads the learner, which brings up the screen. What they'd typed is kept (D66).
+  - `/legal` and `/legal/{kind}` show the documents to anyone, through a small Markdown renderer that never produces HTML. They're linked from the foot of every page but a lesson's, and from the account menu.
+  - **Account and security** has a Terms and privacy tab: each document, and which version they agreed to and when.
+- *Amended 2026-10-20:* the API gate shipped a deploy ahead of its screens, so signed-in learners were refused with nowhere to agree. The e2e tests had agreed through the API, so none of them needed a screen. Now the tests go through the screens (`e2e/tests/legal.spec.ts`; `startMap` ticks the home page box), and the API shortcut is only for tests that then use the API directly.
+
 ### D68. Feedback round: quick checks, grading, and the phone: **Decided** (2026-10-20)
 From notes 11–15.
 - **Quick checks can be asked about and reviewed.**
@@ -834,6 +849,7 @@ From notes 11–15.
 - **A learner's turn comes back before background work:** the one-model-request-at-a-time hold (review S2) lasted through a passed lesson's reassessment, so "Next lesson" was refused for several seconds. It's now function-scoped.
 - **A dropped connection isn't an update** (D66 follow-up): the API is checked at once; the banner shows only if it's really unreachable, and a lesson whose answer may have arrived is reloaded.
 - **The phone** (D64): Next lesson stays beside Answer / Ask; Sources, Resources and Review are icons; Feedback is an icon in the lesson bar; the app's top bar is hidden in the learn view, with a compact account menu in the lesson bar instead.
+- **Account and security in tabs** (2026-10-20): Sign-in, Recent activity, Invites (for those with the feature), Terms and privacy, Your data. The long activity log had pushed everything else down. The tab is in the address (`?tab=`), so the account menu and the agreement screen can link to one.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
