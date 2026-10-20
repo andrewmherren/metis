@@ -48,7 +48,7 @@ test("asking a question tucks the tutor's question aside until the learner answe
   await deleteMap(page, id);
 });
 
-test("a quick check can be asked about too", async ({ page }) => {
+test("a quick check can be asked about, and its lesson reviewed", async ({ page }) => {
   const id = await startMap(page, "e2e: how tides start");
   // A later idea: the tutor checks what it builds on first, with a single quick question.
   await page.locator(".map-panel").getByRole("button", { name: /^Key terms in/ }).click();
@@ -61,6 +61,11 @@ test("a quick check can be asked about too", async ({ page }) => {
   await expect(page.getByText("Your question")).toBeVisible();
   await page.getByRole("tab", { name: "Answer" }).click();
   await expect(page.getByLabel("Your answer")).toBeEnabled(); // the check still waits
+
+  // Never taught here (the probe comes first), so reviewing writes the lesson now (D68).
+  await page.getByRole("button", { name: "📖 Review the lesson" }).click();
+  await expect(page.locator(".lesson .explanation")).toContainText("(Fake lesson)");
+  await expect(page.getByRole("button", { name: "📖 Review the lesson" })).toHaveCount(0);
 
   await deleteMap(page, id);
 });

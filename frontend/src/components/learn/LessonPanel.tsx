@@ -60,6 +60,9 @@ export default function LessonPanel({
           )}
         </div>
         <div className="actions">
+          {lesson.is_quick_check && !lesson.explanation && !lesson.finished && (
+            <ReviewButton lessonId={lesson.id} onReply={onReply} />
+          )}
           <SourcesButton sources={lesson.sources} />
           {!lesson.is_quick_check && (
             <ResourcesButton
@@ -196,3 +199,41 @@ function RewriteOffer({
   );
 }
 
+/** A quick check asks with no lesson first: this brings the lesson on its idea back, above
+ * the conversation (TECH_SPEC D68). For an idea placement skipped, one is written now. */
+function ReviewButton({
+  lessonId,
+  onReply,
+}: {
+  lessonId: string;
+  onReply: (result: ReplyResult) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function review() {
+    setBusy(true);
+    setError(null);
+    try {
+      onReply(await api.reviewLesson(lessonId));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => void review()}
+        disabled={busy}
+        title="Look back at the lesson on this idea"
+      >
+        {busy ? "Finding the lesson…" : "📖 Review the lesson"}
+      </button>
+      {error && <span className="error small">{error}</span>}
+    </>
+  );
+}
