@@ -784,7 +784,7 @@ Drew found the stacked phone layout (map, then lesson, then chat, scrolling as o
 - **The chat fills the screen**, with the message box and Send side by side at the bottom, like a messaging app. The lesson's text was already the start of the chat log, so it scrolls with the messages.
 - **A bar above it** names the idea being learned and why it's here (New idea, Quick review), or the step the learner is on (Choose what's next, Brief assessment).
 - **☰ opens a drawer** from the left, closed by default: the map with its Outline and Graph tabs (D63), the course's tools (assessment, advisor, settings), what's next, the learning gauge, and Feedback. Choosing an idea or the assessment closes it, since what happens next happens in the conversation. Escape or the backdrop also closes it.
-- **The corner buttons** (theme, feedback) would cover Send, so they're hidden in the phone's learn view: the theme is in the account menu, and Feedback is in the drawer (`FeedbackLink`). On wider screens the learn view now leaves room for them.
+- **The corner buttons** (theme, feedback) would cover Send, so they're hidden in the phone's learn view: the theme is in the account menu, and Feedback is in the drawer (`FeedbackLink`). On wider screens the learn view now leaves room for them. *Changed by D68: Feedback is an icon in the bar, and the app's top bar is hidden, its account menu moving into the bar.*
 - Wide screens are unchanged: the two columns, side by side.
 
 ### D65. A lesson asks one question per key point: **Decided** (2026-10-19)
@@ -821,6 +821,18 @@ A deploy stops the old API before starting the new one (one server, D41), which 
 - **Later:**
   - *Layer 2:* an announced maintenance mode. The deploy, or an admin, sets a flag; learners see "Update in about 2 minutes"; new model calls are refused politely while the old ones drain.
   - *Layer 3:* zero downtime, old and new APIs side by side. That needs dynamic ports, more memory and migrations that work with both versions; not worth it for one server yet.
+
+### D68. Feedback round: quick checks, grading, and the phone: **Decided** (2026-10-20)
+From notes 11–15.
+- **Quick checks can be asked about and reviewed.**
+  - The Answer / Ask switch shows in refreshers, reviews, verifications and probes, as in lessons.
+  - **Review the lesson** (`POST /lessons/{id}/review`) gives a quick check the lesson on its idea: the latest one the learner had, or, for an idea placement skipped, one written then. It becomes the check's own lesson text, so it shows above the conversation and grading agrees with it (D53). It doesn't change the result; a quick check stays a quick check.
+- **Asking doesn't give the answer away:** the tutor answering a question mustn't use the waiting check question, its situation or its answer as an example or analogy; asked about it directly, it gives a hint.
+- **Grading credits the idea, however it's framed:** a different, valid framing isn't "corrected", and nuance comes as an aside after saying what was right. At hard level, a correct answer framed differently counts as complete.
+- **Quick checks on ideas never taught here** ask about the idea itself and are graded on understanding it, not on details only a lesson would give.
+- **A learner's turn comes back before background work:** the one-model-request-at-a-time hold (review S2) lasted through a passed lesson's reassessment, so "Next lesson" was refused for several seconds. It's now function-scoped.
+- **A dropped connection isn't an update** (D66 follow-up): the API is checked at once; the banner shows only if it's really unreachable, and a lesson whose answer may have arrived is reloaded.
+- **The phone** (D64): Next lesson stays beside Answer / Ask; Sources, Resources and Review are icons; Feedback is an icon in the lesson bar; the app's top bar is hidden in the learn view, with a compact account menu in the lesson bar instead.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
