@@ -23,6 +23,13 @@ How I (Drew) want to be worked with. This file is project-agnostic and reused ac
 - Prefix file names with numbers (`01-…`) when order matters. Put tasks for a later phase in a subfolder (e.g. `NextSteps/Stage2/`); those aren't due until that phase starts.
 - In chat, just say "created a step for X" and give a direct link.
 - I delete each file when the task is done. **Before starting new work, check `NextSteps/`.** If a file that's due still exists and the new work depends on it, or I'm moving to a new phase, remind me that step isn't finished.
+- I write answers and questions into these files, in brackets after the step. When checking the folder, read them: answer my questions in the file, and update the steps my answers change.
+- **If the main branch can't be deployed right now** (half a feature committed, a migration waiting on a manual step), create `NextSteps/00-do-not-deploy.md` straight away. Say why, and what has to happen first. Delete it yourself once the branch is deployable again. A warning only in chat is easy to miss.
+
+## Finishing what was asked
+
+- An interruption isn't the end of the request. If I stop you to ask for something else (say, "commit this"), do it, then carry on with the original work, unless I say to stop.
+- If you do stop partway, say what's left in Next and in a NextSteps file, so it's still visible once the chat has moved on. What I've already agreed to is still part of the job: don't ask me again whether to build it. If I give you something new before it's done, say up front that it's still open and whether the new work depends on it.
 
 ## Project view
 

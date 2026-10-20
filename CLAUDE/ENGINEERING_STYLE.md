@@ -29,6 +29,8 @@ How I (Drew) want software built. This file is project-agnostic and reused acros
 ## Version control
 
 - **Small, reviewable commits.** Organize work into small commits that each make one specific change and that a human can review and understand on their own. Don't bundle unrelated fixes or refactors together. Each commit message says what changed and why.
+- **Keep the main branch deployable after every commit.** Small commits mustn't mean half a feature goes live. When one part would break the running app without another that isn't built yet, keep it out of reach until the rest lands: behind a setting or feature flag that's off, or on a branch. Examples: a server-side gate before its screens; a required field before the form that fills it.
+- **Never make a failing test pass by working around what it found.** If a test fails because a feature is incomplete, leave it failing, or skip it with a reason that names what's missing. Don't add a shortcut that hides the gap. A test helper that skips a step through the API is fine only when another test covers that step through the UI.
 
 ## Environment
 
