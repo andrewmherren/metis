@@ -68,6 +68,7 @@ When Drew reports odd behavior or asks you to "check the notes" (the Feedback bu
 ## Git: local only
 
 - Local git work only: status, diff, add, commit, branch.
+- Feature branches (ENGINEERING_STYLE): create each from local `main` and set its upstream with `git config` (`branch.<name>.remote origin`, `branch.<name>.merge refs/heads/<name>`), never `git push -u`. Drew pushes and opens the pull request. Since you can't pull, if local `main` may be behind GitHub (a merged pull request, say), ask Drew to update it before branching.
 - **Never** push, pull, fetch, add or change remotes, or use `gh`. Drew manages GitHub manually. These commands are also denied in `.claude/settings.json`.
 
 ## Secrets (hard rule)
