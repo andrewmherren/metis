@@ -176,7 +176,7 @@ If that account is a consumer Pro or Max plan, the consumer terms apply, not the
 6. Appoint an EU/UK representative (G10).
 7. Low items when convenient.
 
-*Decided 2026-10-20 (TECH_SPEC D69): neither yet. The alpha doesn't offer its service in the EU or UK or monitor anyone there, so GDPR doesn't apply; items 2 and the G1/G2 terms are done anyway. Revisit before opening sign-ups or marketing abroad.*
+*Decided 2026-10-20 (TECH_SPEC D69): option B. The alpha doesn't target the EU or UK, but blocking them keeps the monitoring risk (Art. 3(2)(b)) at zero; items 2 and the G1/G2 terms are done anyway. Revisit before opening sign-ups or marketing abroad.*
 
 **Option B: keep the EU and UK out for now.** Use CloudFront geo restriction for EU/EEA and UK countries, a note in the terms, and no invites to people there.
 - Cheap, and reversible later.

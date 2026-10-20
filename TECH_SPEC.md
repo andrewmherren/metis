@@ -851,11 +851,11 @@ From notes 11–15.
 - **The phone** (D64): Next lesson stays beside Answer / Ask; Sources, Resources and Review are icons; Feedback is an icon in the lesson bar; the app's top bar is hidden in the learn view, with a compact account menu in the lesson bar instead.
 - **Account and security in tabs** (2026-10-20): Sign-in, Recent activity, Invites (for those with the feature), Terms and privacy, Your data. The long activity log had pushed everything else down. The tab is in the address (`?tab=`), so the account menu and the agreement screen can link to one.
 
-### D69. GDPR doesn't apply to the alpha yet: **Decided** (2026-10-20)
+### D69. GDPR: not targeted, and the EU, EEA and UK kept out: **Decided** (2026-10-20)
 The gap assessment (docs/reviews/2026-10-19-gdpr-gap-assessment.md) left open whether to comply (option A) or keep the EU and UK out (option B). Neither, for now: GDPR reaches a controller outside the EU only by offering it services there or monitoring people there (Art. 3(2)).
 - **Not offered there:** an English, US-only (D67), invite-only alpha with no marketing abroad doesn't target the EU or UK. A site people there can reach isn't enough (Recital 23).
 - **Not monitoring anyone there:** the learner model does profile how someone learns, which the EDPB counts as monitoring whether or not it's targeted (Art. 3(2)(b)). With invited US testers only, nobody in the EU is being profiled; that's the risk to watch.
-- **No geo block:** briefly added and reverted the same day. Blocking whole regions was more than that risk calls for.
+- **So the EU, EEA and UK are blocked anyway** (option B): CloudFront refuses visitors from there (`blocked_countries` in `terraform/app/variables.tf`; an empty list opens it). It's the cheap way to keep that monitoring risk at zero, especially with engagement analytics coming. (Removed for a few hours the same day, then put back.)
 - **Two fixes kept**, since they're cheap and US state privacy laws ask for much the same:
   - *G5:* deleting an account also deletes its feedback notes and activity log (no foreign key cascaded to them), and replaces its email in the security log, keeping the events.
   - *G6:* turning the activity log down deletes what it had recorded: withdrawing consent reaches the past, not only the future.
