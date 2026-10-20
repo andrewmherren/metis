@@ -4,6 +4,7 @@ The calendar: Monday 2026-03-02 and Monday 2026-03-09 are full weeks; today is M
 2026-03-16, so its week has only just begun.
 """
 
+from collections.abc import Hashable
 from datetime import date
 
 import pytest
@@ -34,7 +35,13 @@ USES = [
     Use("d", d(3, 5), 8),
     Use("e", d(3, 6), 3),
 ]
-FIRST = {"a": d(3, 3), "b": d(3, 10), "c": d(2, 20), "d": d(2, 23), "e": d(3, 6)}
+FIRST: dict[Hashable, date] = {
+    "a": d(3, 3),
+    "b": d(3, 10),
+    "c": d(2, 20),
+    "d": d(2, 23),
+    "e": d(3, 6),
+}
 LESSONS = [("a", d(3, 5)), ("b", d(3, 15)), ("a", d(3, 12))]
 
 
