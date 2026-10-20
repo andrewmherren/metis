@@ -38,6 +38,10 @@ locals {
     SMTP_PORT           = "587"
     SMTP_STARTTLS       = "true"
     EMAIL_FROM          = "no-reply@${var.domain}"
+    LEGAL_OPERATOR      = var.legal_operator
+    PRIVACY_EMAIL       = var.privacy_email
+    LEGAL_EMAIL         = var.legal_email
+    GOVERNING_LAW       = var.governing_law
     # Layer 2 of the personal-info check (D62): runs only for learners with its flag.
     PERSONAL_INFO_DEEP_CHECK = "comprehend"
     AWS_REGION               = data.aws_region.current.region # where boto3 calls Comprehend

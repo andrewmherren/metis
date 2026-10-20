@@ -97,6 +97,12 @@ class Settings(BaseSettings):
     admin_email: str = ""
     app_url: str = "http://localhost:5173"  # for links in emails
 
+    # --- the legal documents' details (TECH_SPEC D67; app/legal/texts) ---
+    legal_operator: str = ""  # who runs the app, by name; empty: "the individual developer"
+    privacy_email: str = "privacy@example.com"
+    legal_email: str = "legal@example.com"
+    governing_law: str = "Tennessee"  # the US state whose law governs the terms
+
     # --- email (invites, verification): Mailpit in development, SES in production ---
     smtp_host: str = ""  # empty: emails are only logged
     smtp_port: int = 1025

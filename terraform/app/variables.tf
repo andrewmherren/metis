@@ -12,6 +12,32 @@ variable "app_name" {
   type        = string
 }
 
+# The legal documents' details (TECH_SPEC D67; backend/app/legal/texts). Change them here
+# when the name or the addresses change after the alpha.
+variable "legal_operator" {
+  description = "Who runs the app, by name, in the terms and privacy policy. Empty: \"the individual developer of <app name>\"."
+  type        = string
+  default     = ""
+}
+
+variable "privacy_email" {
+  description = "Where privacy questions and data requests go (PRIVACY_EMAIL)."
+  type        = string
+  default     = "privacy@liminalspark.com"
+}
+
+variable "legal_email" {
+  description = "Where questions about the terms go (LEGAL_EMAIL)."
+  type        = string
+  default     = "legal@liminalspark.com"
+}
+
+variable "governing_law" {
+  description = "The US state whose law governs the terms (GOVERNING_LAW)."
+  type        = string
+  default     = "Tennessee"
+}
+
 variable "admin_email" {
   description = "The first admin (ADMIN_EMAIL): this account becomes an admin once Cognito has verified its email."
   type        = string
