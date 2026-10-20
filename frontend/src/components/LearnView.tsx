@@ -100,6 +100,8 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           {heading.eyebrow && <span className="eyebrow">{heading.eyebrow}</span>}
           <span className="learn-bar-heading">{heading.title}</span>
         </div>
+        {/* On the main screen, not in the drawer (feedback note). */}
+        <FeedbackLink />
       </div>
 
       <div
@@ -108,7 +110,6 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
         aria-label="Map and course tools"
       >
         <div className="learn-side-bar">
-          <FeedbackLink onOpen={() => setDrawer(false)} />
           <button type="button" className="secondary" onClick={() => setDrawer(false)}>
             Close ✕
           </button>

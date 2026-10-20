@@ -41,19 +41,19 @@ function useCanSendFeedback(): boolean {
   return !(account.canSignIn && !account.me?.signed_in);
 }
 
-/** A plain button that opens the feedback form; nothing when feedback isn't available. */
-export function FeedbackLink({ onOpen }: { onOpen?: () => void }) {
+/** An icon button that opens the feedback form, for where the corner button is hidden;
+ * nothing when feedback isn't available. */
+export function FeedbackLink() {
   if (!useCanSendFeedback()) return null;
   return (
     <button
       type="button"
-      className="secondary"
-      onClick={() => {
-        onOpen?.();
-        window.dispatchEvent(new Event(OPEN_EVENT));
-      }}
+      className="secondary icon"
+      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      aria-label="Feedback"
+      title="Tell us what went well or could be better"
     >
-      💬 Feedback
+      💬
     </button>
   );
 }
