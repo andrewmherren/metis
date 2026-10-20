@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, lessons, upNextText } from "./wording";
+import { ago, lessons, longDate, upNextText } from "./wording";
 
 const titles = new Map([
   ["a", "Emergency fund"],
@@ -43,5 +43,16 @@ describe("ago (TECH_SPEC D39)", () => {
     expect(ago("2026-10-17T10:00:00Z", now)).toBe("yesterday");
     expect(ago("2026-10-08T12:00:00Z", now)).toBe("10 days ago");
     expect(ago("2026-09-20T12:00:00Z", now)).toBe("4 weeks ago");
+  });
+});
+
+describe("longDate", () => {
+  it("names the day itself, wherever the learner is", () => {
+    // Parsed as UTC midnight, it would be October 19 anywhere west of Greenwich.
+    expect(longDate("2026-10-20")).toBe("October 20, 2026");
+  });
+
+  it("leaves anything else as it is", () => {
+    expect(longDate("soon")).toBe("soon");
   });
 });

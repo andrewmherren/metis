@@ -48,6 +48,10 @@ export type Share = Schemas["ShareOut"]; // a course offered by email (D60)
 export type FeedbackNote = Schemas["FeedbackNoteOut"];
 export type FeedbackSender = Schemas["FeedbackSenderOut"];
 export type TimelineEvent = Schemas["TimelineEventOut"];
+export type LegalSummary = Schemas["DocumentSummaryOut"]; // a document in force (D67)
+export type LegalDocument = Schemas["DocumentOut"];
+export type DocumentRef = Schemas["DocumentRefOut"]; // one still to agree to
+export type Agreed = Schemas["AgreedOut"];
 
 interface FeedbackFilter {
   includeResolved: boolean;
@@ -331,6 +335,13 @@ export const api = {
   securityLog: () => request<Schemas["SecurityEntryOut"][]>("GET", "/me/security"),
   deleteAccount: (email: string) => request<void>("DELETE", "/me", { email }),
   exportMyData: () => request<Record<string, unknown>>("GET", "/me/export"),
+  // The terms, privacy policy and the rest, and agreeing to them (TECH_SPEC D67).
+  legal: () => request<LegalSummary[]>("GET", "/legal"),
+  legalDocument: (kind: string) =>
+    request<LegalDocument>("GET", `/legal/${encodeURIComponent(kind)}`),
+  agree: (versions: Record<string, string>) =>
+    request<Agreed[]>("POST", "/agreements", { versions }),
+  myAgreements: () => request<Agreed[]>("GET", "/me/agreements"),
   // Dev settings, for those the flag is on for (TECH_SPEC D57).
   setDevOptions: (change: Schemas["DevOptionsChange"]) =>
     request<Schemas["DevOptionsOut"]>("PUT", "/me/dev-options", change),

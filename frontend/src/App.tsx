@@ -11,6 +11,7 @@ import DevSettingsPage from "./pages/DevSettingsPage";
 import AdminPage from "./pages/AdminPage";
 import CoursesPage from "./pages/CoursesPage";
 import HomePage from "./pages/HomePage";
+import { LegalDocumentPage, LegalIndexPage } from "./pages/LegalPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 export default function App() {
@@ -32,11 +33,17 @@ export default function App() {
           <Route path="/courses" element={<CoursesPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/dev-settings" element={<DevSettingsPage />} />
+          <Route path="/legal" element={<LegalIndexPage />} />
+          <Route path="/legal/:kind" element={<LegalDocumentPage />} />
           {/* The sign-in provider returns here; the account layer finishes and moves on. */}
           <Route path="/auth/callback" element={<p className="muted">Signing you in…</p>} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
+      <footer className="app-footer small">
+        <Link to="/legal/terms">Terms</Link>
+        <Link to="/legal/privacy">Privacy</Link>
+      </footer>
       <ThemeSwitch />
       <FeedbackButton />
       <PersonalInfoDialog />

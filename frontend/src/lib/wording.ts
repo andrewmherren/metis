@@ -44,6 +44,18 @@ export function ago(when: string | Date, now: Date = new Date()): string {
   return `${Math.floor(days / 30)} months ago`;
 }
 
+/** "October 20, 2026" for a date like "2026-10-20" (a document's version, TECH_SPEC D67),
+ * read as that day where the learner is, not as midnight UTC. */
+export function longDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 
 /** Why a lesson or quick check is on screen, as its eyebrow says it. */
 export const REASON_LABELS: Record<Lesson["reason"], string> = {

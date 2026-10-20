@@ -1,0 +1,53 @@
+/* --- the terms, privacy policy and agreeing to them (TECH_SPEC D67) --- */
+
+.legal {
+  max-width: 46rem;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.legal h2 {
+  margin-top: 1.75rem;
+}
+
+.legal li {
+  margin: 0.3rem 0;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.legal table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.legal th,
+.legal td {
+  border: 1px solid var(--border);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.document-list {
+  list-style: none;
+  padding: 0;
+}
+
+.document-list li {
+  margin: 0.5rem 0;
+}
+
+/* The links at the foot of every page but a lesson's. */
+.app-footer {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 0 1rem 1.5rem;
+}
+
+.app:has(.learn) .app-footer {
+  display: none;
+}
