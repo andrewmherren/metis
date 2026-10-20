@@ -440,8 +440,13 @@
   }
 
   .learn-main > .lesson .lesson-header .actions button {
-    padding: 0.3rem 0.7rem;
+    padding: 0.3rem 0.6rem;
     font-size: 0.85rem;
+  }
+
+  /* Sources, Resources and Review as icons: their names are in aria-label and title. */
+  .learn-main > .lesson .lesson-header .button-label {
+    display: none;
   }
 
   .learn-main .chat-form textarea {

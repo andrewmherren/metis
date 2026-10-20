@@ -63,9 +63,9 @@ test("a quick check can be asked about, and its lesson reviewed", async ({ page 
   await expect(page.getByLabel("Your answer")).toBeEnabled(); // the check still waits
 
   // Never taught here (the probe comes first), so reviewing writes the lesson now (D68).
-  await page.getByRole("button", { name: "📖 Review the lesson" }).click();
+  await page.getByRole("button", { name: "Review the lesson" }).click();
   await expect(page.locator(".lesson .explanation")).toContainText("(Fake lesson)");
-  await expect(page.getByRole("button", { name: "📖 Review the lesson" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review the lesson" })).toHaveCount(0);
 
   await deleteMap(page, id);
 });

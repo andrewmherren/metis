@@ -229,9 +229,10 @@ function ReviewButton({
         className="secondary"
         onClick={() => void review()}
         disabled={busy}
+        aria-label="Review the lesson"
         title="Look back at the lesson on this idea"
       >
-        {busy ? "Finding the lesson…" : "📖 Review the lesson"}
+        📖<span className="button-label">{busy ? " Finding the lesson…" : " Review the lesson"}</span>
       </button>
       {error && <span className="error small">{error}</span>}
     </>

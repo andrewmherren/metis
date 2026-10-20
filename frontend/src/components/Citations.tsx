@@ -85,9 +85,10 @@ export function SourcesButton({ sources }: { sources: Source[] }) {
         className="secondary"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
+        aria-label={`Sources (${sources.length})`}
         title="Where this lesson's facts come from"
       >
-        🔗 Sources ({sources.length})
+        🔗<span className="button-label"> Sources</span> ({sources.length})
       </button>
       {open && (
         <div className="flyout card resources-panel" role="dialog" aria-label="Sources">

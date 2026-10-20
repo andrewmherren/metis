@@ -43,8 +43,10 @@ export default function ResourcesButton({
           setSeen(true);
         }}
         aria-expanded={open}
+        aria-label="Resources"
+        title="Practice ideas and links to read more"
       >
-        📚 Resources
+        📚<span className="button-label"> Resources</span>
       </button>
       {open && (
         <div className="flyout card resources-panel">
