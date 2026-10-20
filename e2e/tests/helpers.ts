@@ -4,8 +4,22 @@ import { expect, type Page } from "@playwright/test";
 export const GOOD =
   "a long and thoughtful answer that clearly explains the idea in my own words here";
 
+/** Agree to the current terms as a visitor (TECH_SPEC D67), which makes them an anonymous
+ * learner: what the agreement screen does, for tests about something else. */
+export async function agreeToTerms(page: Page): Promise<void> {
+  const documents: { kind: string; version: string; requires_agreement: boolean }[] = await (
+    await page.request.get("/api/legal")
+  ).json();
+  const versions = Object.fromEntries(
+    documents.filter((d) => d.requires_agreement).map((d) => [d.kind, d.version]),
+  );
+  const response = await page.request.post("/api/agreements", { data: { versions } });
+  expect(response.ok()).toBe(true);
+}
+
 /** Create a map, wait for it to be drawn, start from the beginning. Returns its id. */
 export async function startMap(page: Page, topic: string): Promise<string> {
+  await agreeToTerms(page);
   await page.goto("/");
   await page.getByLabel("Topic").fill(topic);
   await page.getByRole("button", { name: "Start", exact: true }).click();

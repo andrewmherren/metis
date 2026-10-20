@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { deleteMap } from "./helpers";
+import { agreeToTerms, deleteMap } from "./helpers";
 
 // Asking before personal information goes out (TECH_SPEC D62).
 test("a topic with an email asks first; cancel keeps it, or send it without", async ({ page }) => {
+  await agreeToTerms(page);
   await page.goto("/");
   const topic = page.getByLabel("Topic");
   await topic.fill("e2e: write to jo@example.com about fractions");

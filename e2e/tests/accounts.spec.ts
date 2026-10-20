@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { deleteMap } from "./helpers";
+import { agreeToTerms, deleteMap } from "./helpers";
 
 // Anonymous learners may make two maps (TECH_SPEC D27); the third asks them to sign up.
 test("an anonymous learner is asked to create an account for a third map", async ({ page }) => {
+  await agreeToTerms(page);
   const made: string[] = [];
   for (const topic of ["e2e: one", "e2e: two"]) {
     const response = await page.request.post("/api/curricula", { data: { topic } });
