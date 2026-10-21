@@ -4,7 +4,10 @@ from typing import Any
 import pytest
 
 from app.engine import (
+    AllAtOnce,
+    BetweenLessons,
     Choice,
+    ConceptState,
     EveryForkPolicy,
     EveryNthLesson,
     EveryNthOrWhenTiring,
@@ -15,6 +18,7 @@ from app.engine import (
     PathPolicies,
     PickerState,
     Reason,
+    Rest,
     Standing,
     Zone,
     apply_probe,
@@ -25,6 +29,7 @@ from app.engine import (
 from .conftest import T0
 
 DAY = timedelta(days=1)
+MONTH = 30 * DAY  # long enough for any first review to be due
 FORK = EveryForkPolicy()
 
 
@@ -38,8 +43,11 @@ def pick(graph, learner, now: datetime = T0, **state: Any) -> Any:
     """pick_next_concept with picker state and policies as keyword arguments."""
     policy = state.pop("policy", None)
     cadence = state.pop("cadence", None)
+    reviews = state.pop("reviews", None)
     policies = PathPolicies(
-        branch=policy or NamedBranchPolicy(), cadence=cadence or EveryNthLesson()
+        branch=policy or NamedBranchPolicy(),
+        cadence=cadence or EveryNthLesson(),
+        reviews=reviews or BetweenLessons(),
     )
     return pick_next_concept(graph, learner, now, PickerState(**state), policies)
 
@@ -133,18 +141,21 @@ def test_locked_focus_probes_prerequisites_then_is_taught_anyway(investing):
 # --- reviews and verification ---
 
 
-def test_due_review_comes_before_unfinished_work(investing):
+def test_due_review_comes_before_unfinished_work_after_a_lesson(investing):
     learner = LearnerModel()
     learn(learner, "shares")
     learner.record_lesson_answer("markets", 0.5, T0)
-    assert pick(investing, learner, T0 + DAY) == NextStep("shares", Reason.REVIEW)
+    later = T0 + MONTH
+    assert pick(investing, learner, later, last_reason=Reason.NEW) == NextStep(
+        "shares", Reason.REVIEW
+    )
 
 
-def test_most_overdue_review_comes_first(investing):
+def test_the_review_likeliest_forgotten_comes_first(investing):
     learner = LearnerModel()
     learn(learner, "shares", now=T0 + DAY)
-    learn(learner, "markets", now=T0)
-    assert pick(investing, learner, T0 + 3 * DAY) == NextStep("markets", Reason.REVIEW)
+    learn(learner, "markets", now=T0)  # a day longer without a review
+    assert pick(investing, learner, T0 + MONTH) == NextStep("markets", Reason.REVIEW)
 
 
 def test_skipped_concepts_are_verified_every_nth_lesson_foundations_first(investing):
@@ -169,9 +180,17 @@ def test_passing_verification_turns_a_skipped_concept_passed(investing):
     assert step == NextStep("markets", Reason.VERIFY)
 
 
-def test_returns_none_when_everything_is_passed_and_nothing_is_due(investing):
+def test_rests_until_the_next_review_once_everything_is_learned(investing):
     learner = LearnerModel()
     learn(learner, *investing.order)
+    soonest = min(learner.state(c).next_review for c in investing.order)  # type: ignore[type-var]
+    assert pick(investing, learner) == Rest(limit_reached=False, next_review=soonest)
+
+
+def test_returns_none_when_nothing_is_left_now_or_later(investing):
+    learner = LearnerModel()
+    for cid in investing.order:  # passed, with no review schedule (as before reviews existed)
+        learner.restore(cid, ConceptState(standing=Standing.PASSED))
     assert pick(investing, learner) is None
 
 
@@ -185,7 +204,7 @@ def test_simulated_learner_covers_the_curriculum_in_prerequisite_order(investing
 
     for _ in range(100):
         step = pick(investing, learner, now, focus_concept=focus)
-        if step is None:
+        if step is None or isinstance(step, Rest):
             break
         if isinstance(step, Choice):
             focus = step.options[0]
@@ -196,7 +215,7 @@ def test_simulated_learner_covers_the_curriculum_in_prerequisite_order(investing
         learner.record_lesson_answer(step.concept_id, 1.0, now)
         now += timedelta(minutes=10)
 
-    assert step is None, "picker never finished"
+    assert isinstance(step, Rest), "picker never finished"
     assert sorted(introduced) == sorted(investing.order)
     for cid in introduced:
         for prereq in investing.prerequisites_of(cid):
@@ -261,7 +280,7 @@ def test_peek_ends_the_focus_on_the_concept_being_left(investing):
     assert step == NextStep("earnings", Reason.NEW)
 
 
-# --- retrieval checks (TECH_SPEC D26) ---
+# --- early reviews (TECH_SPEC D26, D73) ---
 
 
 def test_a_retrieval_check_is_woven_in_every_few_lessons(investing):
@@ -302,3 +321,104 @@ def test_never_a_retrieval_check_on_what_was_just_learned(investing):
 def test_retrieval_policy_validates():
     with pytest.raises(ValueError):
         EveryNthOrWhenTiring(n=0)
+
+
+def test_an_early_review_never_comes_while_a_review_is_due(investing):
+    learner = LearnerModel()
+    learn(learner, "shares", "markets")
+    step = pick(
+        investing,
+        learner,
+        T0 + MONTH,
+        lessons_since_retrieval=9,
+        path=PathContext(last_concept="markets"),
+        policy=FORK,
+    )
+    assert step.reason is Reason.REVIEW  # the due review, not an early one on top
+
+
+# --- spreading due reviews (TECH_SPEC D73) ---
+
+
+def is_review(step: Any) -> bool:
+    return isinstance(step, NextStep) and step.reason in (Reason.REVIEW, Reason.RETRIEVAL)
+
+
+def due_tomorrow_learner() -> LearnerModel:
+    """Shares and markets learned, both due; price and earnings ready to learn."""
+    learner = LearnerModel()
+    learn(learner, "shares", "markets")
+    return learner
+
+
+def test_between_lessons_a_review_follows_a_lesson_and_a_lesson_follows_a_review(investing):
+    learner = due_tomorrow_learner()
+    after_lesson = pick(investing, learner, T0 + MONTH, last_reason=Reason.NEW, policy=FORK)
+    assert after_lesson.reason is Reason.REVIEW
+    after_review = pick(investing, learner, T0 + MONTH, last_reason=Reason.REVIEW, policy=FORK)
+    assert not is_review(after_review)
+
+
+def test_between_lessons_reviews_run_back_to_back_when_no_lesson_is_waiting(investing):
+    learner = LearnerModel()
+    learn(learner, *investing.order)
+    step = pick(investing, learner, T0 + MONTH, last_reason=Reason.REVIEW)
+    assert step.reason is Reason.REVIEW
+
+
+def test_all_at_once_reviews_come_back_to_back(investing):
+    learner = due_tomorrow_learner()
+    step = pick(investing, learner, T0 + MONTH, last_reason=Reason.REVIEW, reviews=AllAtOnce(5))
+    assert step.reason is Reason.REVIEW
+
+
+def test_after_the_daily_limit_lessons_carry_on_without_reviews(investing):
+    learner = due_tomorrow_learner()
+    step = pick(
+        investing, learner, T0 + MONTH, last_reason=Reason.NEW, reviews_today=5, policy=FORK
+    )
+    assert not is_review(step)
+
+
+def test_after_the_daily_limit_with_nothing_to_learn_the_course_rests(investing):
+    learner = LearnerModel()
+    learn(learner, *investing.order)
+    step = pick(investing, learner, T0 + MONTH, reviews_today=3, reviews=BetweenLessons(3))
+    assert step == Rest(limit_reached=True, next_review=None)
+
+
+def test_no_limit_means_no_rest_while_reviews_are_due(investing):
+    learner = LearnerModel()
+    learn(learner, *investing.order)
+    step = pick(investing, learner, T0 + MONTH, reviews_today=50, reviews=BetweenLessons(None))
+    assert step.reason is Reason.REVIEW
+
+
+def test_early_reviews_count_toward_the_limit_too(investing):
+    learner = LearnerModel()
+    learn(learner, "shares", "markets")
+    step = pick(
+        investing,
+        learner,
+        lessons_since_retrieval=9,
+        reviews_today=5,
+        path=PathContext(last_concept="markets"),
+        policy=FORK,
+    )
+    assert not is_review(step)  # new material, no early review
+
+
+def test_a_review_held_back_yesterday_comes_before_one_first_due_today(investing):
+    learner = LearnerModel()
+    learner.record_check("shares", 0.8, T0)
+    learner.record_check("markets", 0.8, T0 + DAY)
+    shares_due = learner.state("shares").next_review
+    markets_due = learner.state("markets").next_review
+    assert shares_due is not None and markets_due is not None
+    today = markets_due  # shares has been due a day longer
+    assert pick(investing, learner, today) == NextStep("shares", Reason.REVIEW)
+
+
+def test_review_distributions_validate_their_limit():
+    with pytest.raises(ValueError):
+        BetweenLessons(0)

@@ -9,7 +9,7 @@ import sys
 from datetime import UTC, datetime
 
 from app.config import ConfigError, get_settings
-from app.engine import Choice, LearnerModel, PickerState, pick_next_concept
+from app.engine import Choice, LearnerModel, PickerState, Rest, pick_next_concept
 from app.llm.factory import tier_models
 from app.tutor import Turn
 from app.tutor.factory import build_tutor
@@ -46,6 +46,8 @@ def main(topic: str) -> None:
                 print(f"  {i}. {option.title}  [{option.area}]")
             focus = options[int(input("Choose: ") or 1) - 1].id
             continue
+        if isinstance(step, Rest):
+            break  # only reviews are left, and none is due yet
 
         concept = graph[step.concept_id]
         print(f"\n=== {concept.title} [{step.reason}] ===")

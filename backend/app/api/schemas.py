@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api import wording
 from app.domain import ChatMode, Complexity, ConceptStatus, CurriculumStatus, LinkSource, Role
 from app.domain import Message as DomainMessage
-from app.engine import BranchMode, LoadReading, Reason, RouteTag
+from app.engine import BranchMode, LoadReading, Reason, ReviewMode, RouteTag
 from app.learning import (
     AssessmentView,
     ChoiceView,
@@ -27,6 +27,7 @@ from app.learning import (
     PastSession,
     QuestionResult,
     ReplyResult,
+    RestView,
     RevisitView,
     SessionView,
     UpNext,
@@ -74,6 +75,8 @@ class SettingsRequest(BaseModel):
     branch_mode: BranchMode | None = None
     resource_links: LinkSource | None = None
     complexity: Complexity | None = None  # how demanding lessons are (D28)
+    review_mode: ReviewMode | None = None  # how due reviews are spread (D73)
+    review_limit: Literal[0, 3, 5, 10] | None = None  # reviews a day; 0: no limit
 
 
 class ConceptKeyRequest(BaseModel):
@@ -174,6 +177,8 @@ class CurriculumOut(CurriculumSummary):
     branch_mode: BranchMode
     resource_links: LinkSource
     complexity: Complexity
+    review_mode: ReviewMode  # how due reviews are spread (D73)
+    review_limit: int  # reviews a day; 0: no limit
     focus_concept: str | None
     current_concept: str | None
     lessons_to_goal: int | None  # fewest lessons to an idea serving the learner's goal
@@ -192,6 +197,8 @@ class CurriculumOut(CurriculumSummary):
             branch_mode=view.branch_mode,
             resource_links=view.resource_links,
             complexity=view.complexity,
+            review_mode=view.review_mode,
+            review_limit=view.review_limit or 0,
             focus_concept=view.focus_concept,
             current_concept=view.current_concept,
             lessons_to_goal=view.lessons_to_goal,
@@ -213,7 +220,7 @@ class Message(Out):
 class UpNextOut(Out):
     """A preview of where leaving the lesson leads (a hint; the real pick happens then)."""
 
-    kind: Literal["lesson", "choice", "done"]
+    kind: Literal["lesson", "choice", "rest", "done"]
     concept_key: str | None
     reason: Reason | None
     options: list[str]
@@ -321,18 +328,23 @@ class LessonOut(Out):
 
 
 class NextOut(Out):
-    """What happens next: a session, a choice of direction, or everything is done."""
+    """What happens next: a session, a choice of direction, a rest until later (today's
+    reviews are done, or the next is due later: D73), or everything is done."""
 
-    kind: Literal["lesson", "choice", "done"]
+    kind: Literal["lesson", "choice", "rest", "done"]
     lesson: LessonOut | None = None
     options: list[ConceptOut] = []
     suggested: str | None = None  # at a choice: the recommended option ("Suggest a path")
     suggestion_reason: str | None = None
+    limit_reached: bool = False  # rest: today's reviews are done
+    next_at: datetime | None = None  # rest: when there's something to do again
 
     @classmethod
     def of(cls, result: NextResult) -> "NextOut":
         if result is None:
             return cls(kind="done")
+        if isinstance(result, RestView):
+            return cls(kind="rest", limit_reached=result.limit_reached, next_at=result.next_at)
         if isinstance(result, ChoiceView):
             return cls(
                 kind="choice",
@@ -381,7 +393,7 @@ class RevisitOut(Out):
     """A learned concept as the learner left it. No lesson: offer a practice check."""
 
     lesson: LessonOut | None
-    earlier: list[PastSessionOut]  # refreshers and other sessions on it, oldest first
+    earlier: list[PastSessionOut]  # reviews and other sessions on it, oldest first
 
     @classmethod
     def of(cls, view: RevisitView) -> "RevisitOut":

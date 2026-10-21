@@ -4,8 +4,8 @@ A session is one sitting on one concept, of a kind given by its `Reason`:
 - Lessons (new, continue) teach, then run check rounds for as long as the learner stays. Each
   graded round updates mastery; once the concept is passed, further rounds are practice and
   can't lower the standing. The learner leaves with "advance" (once passed) or "move on".
-- Quick checks (review, verify, probe, retrieval) are a single graded round that finishes
-  the session.
+- Quick checks (review, early review, verify, probe) are a single graded round that
+  finishes the session.
 
 The service asks this policy instead of deciding itself, and the API passes the answers on
 (`is_quick_check`, `can_advance`, `can_move_on`) so the UI never keeps its own copy.
@@ -69,7 +69,7 @@ class SessionPolicy:
             case Reason.PROBE:
                 probe_known = apply_probe(graph, learner, concept_id, score, now)
             case Reason.RETRIEVAL:
-                learner.record_retrieval(concept_id, score, now)
+                learner.record_early_review(concept_id, score, now)
             case Reason.REVIEW | Reason.VERIFY:
                 learner.record_check(concept_id, score, now)
             case _:

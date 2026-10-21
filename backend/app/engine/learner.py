@@ -11,15 +11,18 @@ lesson on something built on a SKIPPED concept: that's evidence it's known (`con
 TECH_SPEC D37).
 
 Single checks (placement, review, verification) pass or fail on one graded conversation.
-PASSED concepts get spaced reviews with a doubling interval (Leitner-style).
+PASSED concepts come back for review when their `Memory` says they're due: a
+`ReviewScheduler` (FSRS by default, TECH_SPEC D73) sets that from how well each answer went.
 
-All tuning lives in `MasteryPolicy`; the picker only uses the public queries, so the
-estimator could be swapped (e.g. BKT or FSRS) without touching it.
+All tuning lives in `MasteryPolicy` and the scheduler; the picker only uses the public
+queries, so either could be swapped without touching it.
 """
 
-from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
+
+from app.engine.memory import FsrsScheduler, Grade, GradeBands, Memory, ReviewScheduler
 
 
 class Standing(StrEnum):
@@ -44,17 +47,19 @@ class MasteryPolicy:
     # Two strong answers (~0.9 each, typical of a real grader) reach 0.756; two "mostly right"
     # answers (0.7) reach only 0.588, so they need more practice.
     mastery_threshold: float = 0.75  # lesson mastery at or above this → PASSED
-    passing_score: float = 0.7  # a single check scoring at least this passes
-    first_review_interval: timedelta = timedelta(days=1)
-    max_review_interval: timedelta = timedelta(days=60)
+    # How a score grades a review; its lowest band is also the pass mark for a single check.
+    grades: GradeBands = field(default_factory=GradeBands)
 
     def __post_init__(self) -> None:
-        for name in ("learning_rate", "mastery_threshold", "passing_score"):
+        for name in ("learning_rate", "mastery_threshold"):
             value = getattr(self, name)
             if not 0 < value <= 1:
                 raise ValueError(f"{name} must be in (0, 1], got {value}")
-        if self.first_review_interval > self.max_review_interval:
-            raise ValueError("first_review_interval cannot exceed max_review_interval")
+
+    @property
+    def passing_score(self) -> float:
+        """A single check scoring at least this passes."""
+        return self.grades.hard
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,16 +68,27 @@ class ConceptState:
     mastery: float = 0.0
     attempts: int = 0
     last_seen: datetime | None = None
-    review_interval: timedelta | None = None  # set only while PASSED
-    next_review: datetime | None = None  # set only while PASSED
+    # The review schedule's memory of it, from the first time it was learned. Kept while
+    # UNPROVEN too, so passing again builds on its history.
+    memory: Memory | None = None
     # How much this concept matters to this learner relative to the map's scores, e.g. up
     # for interest, far down if they already have most of what it offers (TECH_SPEC D24).
     priority_adjustment: float = 1.0
 
+    @property
+    def next_review(self) -> datetime | None:
+        """When it's due for review: only learned (PASSED) concepts have one."""
+        if self.standing is Standing.PASSED and self.memory is not None:
+            return self.memory.due
+        return None
+
 
 class LearnerModel:
-    def __init__(self, policy: MasteryPolicy | None = None) -> None:
+    def __init__(
+        self, policy: MasteryPolicy | None = None, scheduler: ReviewScheduler | None = None
+    ) -> None:
         self.policy = policy or MasteryPolicy()
+        self.scheduler: ReviewScheduler = scheduler or FsrsScheduler()
         self._states: dict[str, ConceptState] = {}
 
     # --- queries ---
@@ -98,6 +114,11 @@ class LearnerModel:
         next_review = self.state(concept_id).next_review
         return next_review is not None and next_review <= now
 
+    def recall(self, concept_id: str, now: datetime) -> float:
+        """The chance the learner still recalls a learned concept (1.0 without a memory)."""
+        memory = self.state(concept_id).memory
+        return 1.0 if memory is None else self.scheduler.recall(memory, now)
+
     # --- updates ---
 
     def restore(self, concept_id: str, state: ConceptState) -> None:
@@ -120,10 +141,10 @@ class LearnerModel:
         mastery = self.average_after(concept_id, score)
         state = replace(previous, mastery=mastery, attempts=previous.attempts + 1, last_seen=now)
         if previous.standing is Standing.PASSED:
-            return self._set(concept_id, self._check_result(state, previous, score, now))
+            return self._set(concept_id, self._check_result(state, score, now))
         if passes if passes is not None else mastery >= self.policy.mastery_threshold:
             state = replace(state, mastery=max(mastery, self.policy.mastery_threshold))
-            return self._set(concept_id, self._pass(state, previous, now))
+            return self._set(concept_id, self._pass(state, score, now))
         # Still working on it. An UNPROVEN concept stays cleared while it's being re-taught.
         standing = (
             Standing.UNPROVEN if previous.standing in NEEDS_VERIFICATION else Standing.LEARNING
@@ -136,20 +157,20 @@ class LearnerModel:
         previous = self.state(concept_id)
         mastery = previous.mastery + self.policy.learning_rate * (score - previous.mastery)
         state = replace(previous, mastery=mastery, attempts=previous.attempts + 1, last_seen=now)
-        return self._set(concept_id, self._check_result(state, previous, score, now))
+        return self._set(concept_id, self._check_result(state, score, now))
 
-    def record_retrieval(self, concept_id: str, score: float, now: datetime) -> ConceptState:
-        """A quick refresher on a passed concept, woven in before it's due (TECH_SPEC D26).
+    def record_early_review(self, concept_id: str, score: float, now: datetime) -> ConceptState:
+        """A review of a learned concept before it's due (TECH_SPEC D73, once D26's refresher).
 
-        It never changes the standing: it often comes when the learner is tiring, and a tired
-        miss shouldn't undo what they learned. A miss brings the next review forward to now;
-        a pass leaves the schedule as it was.
+        It counts as a review for the schedule, but never changes the standing: it often
+        comes when the learner is tiring, and a tired miss shouldn't undo what they learned.
+        A miss just brings the next review closer, as the scheduler decides.
         """
         _check_unit_interval("score", score)
         previous = self.state(concept_id)
         state = replace(previous, attempts=previous.attempts + 1, last_seen=now)
-        if score < self.policy.passing_score and previous.standing is Standing.PASSED:
-            state = replace(state, next_review=now)
+        if previous.standing is Standing.PASSED:
+            state = replace(state, memory=self._remember(previous.memory, score, now))
         return self._set(concept_id, state)
 
     def skip(self, concept_id: str) -> None:
@@ -159,12 +180,12 @@ class LearnerModel:
 
     def confirm(self, concept_id: str, now: datetime) -> bool:
         """A skipped concept shown known by passing something built on it: now PASSED, with
-        its first review scheduled. Returns whether it changed."""
+        its first review scheduled as for a good answer. Returns whether it changed."""
         previous = self.state(concept_id)
         if previous.standing is not Standing.SKIPPED:
             return False
         state = replace(previous, mastery=max(previous.mastery, self.policy.mastery_threshold))
-        self._set(concept_id, self._pass(state, previous, now))
+        self._set(concept_id, self._pass(state, self.policy.grades.good, now))
         return True
 
     def adjust_priority(self, concept_id: str, factor: float) -> None:
@@ -183,25 +204,22 @@ class LearnerModel:
 
     # --- internals ---
 
-    def _check_result(
-        self, state: ConceptState, previous: ConceptState, score: float, now: datetime
-    ) -> ConceptState:
+    def _check_result(self, state: ConceptState, score: float, now: datetime) -> ConceptState:
         if score >= self.policy.passing_score:
-            return self._pass(
-                replace(state, mastery=max(state.mastery, self.policy.mastery_threshold)),
-                previous,
-                now,
-            )
-        return replace(state, standing=Standing.UNPROVEN, review_interval=None, next_review=None)
+            mastery = max(state.mastery, self.policy.mastery_threshold)
+            return self._pass(replace(state, mastery=mastery), score, now)
+        # Missed: "keep practicing". A learned concept's memory takes the lapse, so passing
+        # again later starts from a shorter gap.
+        memory = state.memory and self._remember(state.memory, score, now)
+        return replace(state, standing=Standing.UNPROVEN, memory=memory)
 
-    def _pass(self, state: ConceptState, previous: ConceptState, now: datetime) -> ConceptState:
-        if previous.standing is Standing.PASSED and previous.review_interval is not None:
-            interval = min(previous.review_interval * 2, self.policy.max_review_interval)
-        else:
-            interval = self.policy.first_review_interval
-        return replace(
-            state, standing=Standing.PASSED, review_interval=interval, next_review=now + interval
-        )
+    def _pass(self, state: ConceptState, score: float, now: datetime) -> ConceptState:
+        memory = self._remember(state.memory, score, now)
+        return replace(state, standing=Standing.PASSED, memory=memory)
+
+    def _remember(self, memory: Memory | None, score: float, now: datetime) -> Memory:
+        grade: Grade = self.policy.grades.grade(score)
+        return self.scheduler.remember(memory, grade, now)
 
     def _set(self, concept_id: str, state: ConceptState) -> ConceptState:
         self._states[concept_id] = state

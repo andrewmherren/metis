@@ -113,7 +113,12 @@ def update_settings(
 ) -> CurriculumOut:
     return CurriculumOut.of_view(
         curricula.update_settings(
-            curriculum_id, body.branch_mode, body.resource_links, body.complexity
+            curriculum_id,
+            body.branch_mode,
+            body.resource_links,
+            body.complexity,
+            body.review_mode,
+            body.review_limit,
         )
     )
 

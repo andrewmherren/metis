@@ -318,6 +318,12 @@ class CurriculumRow(Base):
     # How demanding lessons are (TECH_SPEC D28): domain.Complexity
     # New maps start at medium (feedback, TECH_SPEC D53); the learner changes it per map.
     complexity: Mapped[str] = mapped_column(String(8), default="medium", server_default="medium")
+    # How due reviews are spread (TECH_SPEC D73): engine.ReviewMode, and at most this many a
+    # day (null: no limit). The learner chooses both in the map's settings.
+    review_mode: Mapped[str] = mapped_column(
+        String(20), default="between_lessons", server_default="between_lessons"
+    )
+    review_limit: Mapped[int | None] = mapped_column(default=5, server_default="5")
     focus_concept: Mapped[str | None] = mapped_column(String(100))
     focus_area: Mapped[str | None] = mapped_column(String(100))
     # Prerequisites probed before teaching the focus concept: key -> known? (TECH_SPEC D19)
@@ -359,8 +365,12 @@ class ConceptStateRow(Base):
     mastery: Mapped[float] = mapped_column(Float)
     attempts: Mapped[int]
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    review_interval_seconds: Mapped[float | None]
+    # The review schedule's memory of it (engine.Memory, TECH_SPEC D73): all set once it's
+    # been learned, all null before.
     next_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_stability: Mapped[float | None]  # FSRS: days until recall falls to 90%
+    review_difficulty: Mapped[float | None]  # FSRS: 1 (easy) to 10
     priority_adjustment: Mapped[float] = mapped_column(Float, default=1.0)
 
 

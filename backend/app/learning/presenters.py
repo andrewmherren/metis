@@ -8,6 +8,7 @@ from app.engine import (
     ConceptGraph,
     LearnerModel,
     Reason,
+    ReviewMode,
     SessionPolicy,
     Standing,
     is_quick_check,
@@ -97,6 +98,8 @@ def curriculum_view(
         branch_mode=curriculum.branch_mode,  # type: ignore[arg-type]
         resource_links=curriculum.resource_links,  # type: ignore[arg-type]
         complexity=Complexity(curriculum.complexity),
+        review_mode=ReviewMode(curriculum.review_mode),
+        review_limit=curriculum.review_limit,
         focus_concept=curriculum.focus_concept,
         current_concept=current_concept,
         concepts=concepts,

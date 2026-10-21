@@ -24,6 +24,13 @@ from app.engine.policies import (
     verification_cadence,
 )
 from app.engine.probing import FrontierProbe, ProbeStrategy, probe_strategy
+from app.engine.reviews import (
+    DEFAULT_REVIEW_LIMIT,
+    BetweenLessons,
+    ReviewDistribution,
+    ReviewMode,
+    review_distribution,
+)
 
 
 class _Always:
@@ -40,13 +47,28 @@ class Reason(StrEnum):
     REVIEW = "review"  # passed earlier, now due for spaced review
     VERIFY = "verify"  # skipped or unproven; check whether it's really known
     PROBE = "probe"  # a quick question on a prerequisite, before teaching the learner's pick
-    RETRIEVAL = "retrieval"  # a quick refresher on something passed, before it's due (D26)
+    # A review before it's due, every few lessons when none is due (D26's refresher; an early
+    # review since D73). The stored value keeps its old name.
+    RETRIEVAL = "retrieval"
+
+
+LESSONS = frozenset({Reason.NEW, Reason.CONTINUE})
+REVIEWS = frozenset({Reason.REVIEW, Reason.RETRIEVAL})  # count toward the daily limit (D73)
 
 
 @dataclass(frozen=True, slots=True)
 class NextStep:
     concept_id: str
     reason: Reason
+
+
+@dataclass(frozen=True, slots=True)
+class Rest:
+    """Nothing to do in this course right now (TECH_SPEC D73): today's reviews are done
+    (`limit_reached`) or everything is learned and the next review is later."""
+
+    limit_reached: bool
+    next_review: datetime | None  # the earliest one waiting; the caller says when a day ends
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,26 +79,38 @@ class PickerState:
     # Prerequisites already probed for the focus concept: concept -> known?
     probe_results: Mapping[str, bool] = field(default_factory=dict)
     path: PathContext = PathContext()
-    lessons_since_verification: int = 0
+    lessons_since_verification: int = 0  # lessons (new, continue) only, since D73
     lessons_since_retrieval: int = 0
     load_zone: Zone = Zone.GREEN  # from the learning gauge (TECH_SPEC D26)
+    last_reason: Reason | None = None  # the session finished last; None: none yet
+    reviews_today: int = 0  # reviews finished today, early ones included (D73)
 
 
 @dataclass(frozen=True, slots=True)
 class PathPolicies:
     """Every swappable rule the picker uses, chosen together from settings (`path_policies`).
 
-    The branch policy is per curriculum (the learner picks it), so it's swapped in with
-    `for_branch_mode`; the rest come from app configuration.
+    The branch policy and the review distribution are per curriculum (the learner picks
+    them), so they're swapped in with `for_course`; the rest come from app configuration.
     """
 
     branch: BranchPolicy = NamedBranchPolicy()
     cadence: VerificationCadence = EveryNthLesson()
     probes: ProbeStrategy = FrontierProbe()
     retrieval: RetrievalPolicy = EveryNthOrWhenTiring()
+    reviews: ReviewDistribution = BetweenLessons()
 
-    def for_branch_mode(self, mode: BranchMode) -> "PathPolicies":
-        return replace(self, branch=branch_policy(mode))
+    def for_course(
+        self,
+        branch_mode: BranchMode,
+        review_mode: ReviewMode = ReviewMode.BETWEEN_LESSONS,
+        review_limit: int | None = DEFAULT_REVIEW_LIMIT,
+    ) -> "PathPolicies":
+        return replace(
+            self,
+            branch=branch_policy(branch_mode),
+            reviews=review_distribution(review_mode, review_limit),
+        )
 
 
 def path_policies(
@@ -95,34 +129,43 @@ def pick_next_concept(
     now: datetime,
     state: PickerState | None = None,
     policies: PathPolicies | None = None,
-) -> NextStep | Choice | None:
-    """Choose what to teach next, ask the learner to choose, or None when nothing is left.
+) -> NextStep | Choice | Rest | None:
+    """Choose what to teach next, ask the learner to choose, rest, or None when nothing at
+    all is left (no lesson and no review, now or later).
 
     Priority:
     1. The learner's focus concept, until it's passed: they asked for it. Taught even if
        its prerequisites aren't covered, after probing only the ones needed to pitch it.
     2. A verification check, every Nth lesson: confirm skipped/unproven concepts,
        foundations first.
-    2b. A retrieval check every few lessons, sooner when the learning gauge leaves green:
-       a quick refresher on a passed concept, the one closest to its review first.
-    3. Due spaced reviews, most overdue first: protect what's been learned.
+    3. A due review, if the course's review distribution allows one now (between lessons,
+       within the day's limit): the one the learner is likeliest to have forgotten first.
+       With none due, an early review every few lessons (sooner when the gauge leaves
+       green), on the learned idea closest to being due.
     4. Concepts being learned, weakest first: close gaps before adding material.
     5. New concepts whose prerequisites are cleared, chosen by the branch policy.
     6. Anything still skipped or unproven, so nothing stays unverified once the rest is done.
+    7. Otherwise rest: today's reviews are done, or the next one is later.
     Ties fall back to teaching order, so the same state always gives the same answer.
     """
     state = state or PickerState()
     policies = policies or PathPolicies()
     picker = _Picker(graph, learner, now)
-    return (
-        picker.focus(state.focus_concept, policies.probes, state.probe_results)
-        or picker.verification(policies.cadence, state.lessons_since_verification)
-        or picker.retrieval(policies.retrieval, state)
-        or picker.due_review()
-        or picker.continue_learning()
-        or picker.new(policies.branch, state.path)
-        or picker.verification(_ALWAYS, 0)
+    first = picker.focus(state.focus_concept, policies.probes, state.probe_results) or (
+        picker.verification(policies.cadence, state.lessons_since_verification)
     )
+    if first is not None:
+        return first
+
+    lesson = picker.continue_learning() or picker.new(policies.branch, state.path)
+    after_lesson = state.last_reason is None or state.last_reason in LESSONS
+    may_review = policies.reviews.allows(state.reviews_today, after_lesson, lesson is not None)
+    due = picker.due_reviews()
+    if may_review and due:
+        return NextStep(due[0], Reason.REVIEW)
+    if may_review and not due and (early := picker.early_review(policies.retrieval, state)):
+        return early
+    return lesson or picker.verification(_ALWAYS, 0) or picker.rest(due)
 
 
 def peek_after(
@@ -132,7 +175,7 @@ def peek_after(
     concept_id: str,
     state: PickerState | None = None,
     policies: PathPolicies | None = None,
-) -> NextStep | Choice | None:
+) -> NextStep | Choice | Rest | None:
     """What comes after the learner leaves the lesson on `concept_id`, changing nothing.
 
     Leaving (advancing, or moving on) clears the concept, finishes a lesson and ends any
@@ -150,6 +193,7 @@ def peek_after(
         path=replace(state.path, last_concept=concept_id),
         lessons_since_verification=state.lessons_since_verification + 1,
         lessons_since_retrieval=state.lessons_since_retrieval + 1,
+        last_reason=Reason.CONTINUE,  # leaving a lesson
     )
     return pick_next_concept(graph, after, now, state, policies)
 
@@ -186,35 +230,39 @@ class _Picker:
         to_verify = self._unlocked(lambda s: s in NEEDS_VERIFICATION)
         return NextStep(to_verify[0], Reason.VERIFY) if to_verify else None
 
-    def retrieval(self, policy: RetrievalPolicy, state: PickerState) -> NextStep | None:
-        if not policy.is_due(state.lessons_since_retrieval, state.load_zone):
-            return None
-        learned = [
-            cid
-            for cid in self._unlocked(lambda s: s is Standing.PASSED)
-            if cid != state.path.last_concept  # not what they've only just learned
-        ]
-        if not learned:
-            return None
-        rank = self.graph.rank
-
-        def closest_to_review(cid: str):
-            due = self.learner.state(cid).next_review
-            return (due is None, due or self.now, rank(cid))
-
-        return NextStep(min(learned, key=closest_to_review), Reason.RETRIEVAL)
-
-    def due_review(self) -> NextStep | None:
+    def due_reviews(self) -> list[str]:
+        """Learned concepts due for review, likeliest forgotten first: one held back
+        yesterday ranks above one first due today (D73)."""
         due = [
             cid
             for cid in self._unlocked(lambda s: s is Standing.PASSED)
             if self.learner.is_due_for_review(cid, self.now)
         ]
-        if not due:
+        rank = self.graph.rank
+        return sorted(
+            due,
+            key=lambda c: (
+                self.learner.recall(c, self.now),
+                self.learner.state(c).next_review,
+                rank(c),
+            ),
+        )
+
+    def early_review(self, policy: RetrievalPolicy, state: PickerState) -> NextStep | None:
+        """A learned idea that isn't due yet, the one closest to being due; never the one
+        just learned."""
+        if not policy.is_due(state.lessons_since_retrieval, state.load_zone):
+            return None
+        learned = [
+            cid
+            for cid in self._unlocked(lambda s: s is Standing.PASSED)
+            if cid != state.path.last_concept and self.learner.state(cid).next_review is not None
+        ]
+        if not learned:
             return None
         rank = self.graph.rank
-        most_overdue = min(due, key=lambda c: (self.learner.state(c).next_review, rank(c)))
-        return NextStep(most_overdue, Reason.REVIEW)
+        soonest = min(learned, key=lambda c: (self.learner.state(c).next_review, rank(c)))
+        return NextStep(soonest, Reason.RETRIEVAL)
 
     def continue_learning(self) -> NextStep | None:
         learning = self._unlocked(lambda s: s is Standing.LEARNING)
@@ -230,3 +278,13 @@ class _Picker:
             return None
         choice = policy.choose(self.graph, new, path)
         return choice if isinstance(choice, Choice) else NextStep(choice, Reason.NEW)
+
+    def rest(self, due: list[str]) -> Rest | None:
+        if due:  # due, but the day's limit is reached
+            return Rest(limit_reached=True, next_review=None)
+        waiting = [
+            review
+            for cid in self.learner.passed()
+            if (review := self.learner.state(cid).next_review) is not None
+        ]
+        return Rest(limit_reached=False, next_review=min(waiting)) if waiting else None

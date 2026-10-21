@@ -11,7 +11,7 @@ def test_a_review_shows_the_lesson_the_learner_had(client, clock):
     cid = start(client)
     first = lesson(client, cid)  # foundations, taught
     pass_concept(client, cid, "foundations")
-    clock.advance(days=1)
+    clock.advance(days=30)  # past the first review (FSRS, D73)
     check = pass_concept(client, cid, "key_terms")["lesson"]
     assert (check["reason"], check["explanation"]) == ("review", None)  # a question only
 

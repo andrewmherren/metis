@@ -1,8 +1,6 @@
 """Row <-> domain mapping, so the engine never sees SQLAlchemy objects."""
 
-from datetime import timedelta
-
-from app.engine import Concept, ConceptGraph, ConceptState, LearnerModel, Standing
+from app.engine import Concept, ConceptGraph, ConceptState, LearnerModel, Memory, Standing
 from app.models import ConceptRow, ConceptStateRow, CurriculumRow
 
 
@@ -44,7 +42,6 @@ def concept_rows(graph: ConceptGraph) -> list[ConceptRow]:
 def learner_from_rows(rows: list[ConceptStateRow]) -> LearnerModel:
     learner = LearnerModel()
     for row in rows:
-        interval = row.review_interval_seconds
         learner.restore(
             row.concept_key,
             ConceptState(
@@ -52,12 +49,22 @@ def learner_from_rows(rows: list[ConceptStateRow]) -> LearnerModel:
                 mastery=row.mastery,
                 attempts=row.attempts,
                 last_seen=row.last_seen,
-                review_interval=timedelta(seconds=interval) if interval is not None else None,
-                next_review=row.next_review,
+                memory=_memory(row),
                 priority_adjustment=row.priority_adjustment,
             ),
         )
     return learner
+
+
+def _memory(row: ConceptStateRow) -> Memory | None:
+    if (
+        row.next_review is None
+        or row.last_review is None
+        or row.review_stability is None
+        or row.review_difficulty is None
+    ):
+        return None
+    return Memory(row.next_review, row.last_review, row.review_stability, row.review_difficulty)
 
 
 def apply_state(row: ConceptStateRow, state: ConceptState) -> None:
@@ -65,8 +72,9 @@ def apply_state(row: ConceptStateRow, state: ConceptState) -> None:
     row.mastery = state.mastery
     row.attempts = state.attempts
     row.last_seen = state.last_seen
-    row.review_interval_seconds = (
-        state.review_interval.total_seconds() if state.review_interval is not None else None
-    )
-    row.next_review = state.next_review
+    memory = state.memory
+    row.next_review = memory.due if memory else None
+    row.last_review = memory.last_review if memory else None
+    row.review_stability = memory.stability if memory else None
+    row.review_difficulty = memory.difficulty if memory else None
     row.priority_adjustment = state.priority_adjustment
