@@ -21,13 +21,13 @@
       "Bash(gh pr list*)",
       "Bash(gh pr view *)",
       "Bash(gh pr diff *)",
+      "Bash(git fetch origin)",
       "Bash(gh api repos/andrewmherren/teacher/pulls*)",
       "Bash(gh api repos/andrewmherren/teacher/actions/runs*)"
     ],
     "deny": [
       "Bash(git push*)",
       "Bash(git pull*)",
-      "Bash(git fetch*)",
       "Bash(git remote add*)",
       "Bash(git remote set-url*)",
       "Bash(gh auth*)",
