@@ -183,8 +183,8 @@ KNOBS: tuple[Knob, ...] = (
     Knob(
         "retrieve_every_n_lessons",
         "Teaching",
-        "Refresher every N lessons",
-        "While the learning gauge is green.",
+        "Early review every N lessons",
+        "When no review is due, while the learning gauge is green (D73).",
         "int",
     ),
     Knob("max_check_follow_ups", "Teaching", "Follow-up questions", "Per check round.", "int"),
