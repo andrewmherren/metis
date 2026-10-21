@@ -1,5 +1,5 @@
 # Deploys main to AWS, when started by hand (Actions > Deploy > Run workflow). TECH_SPEC D43,
-# D44; docs/DEPLOY.md. The work is deploy/deploy.sh, the same script you can run locally. To
+# D44; docs/cloud. The work is deploy/deploy.sh, the same script you can run locally. To
 # see what would change first, run the Plan workflow.
 #
 # Repository settings (Settings > Secrets and variables > Actions):

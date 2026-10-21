@@ -1,5 +1,5 @@
 # The site's own hosted zone. The parent domain (in another account) delegates to it with
-# one NS record: the only manual DNS step (docs/DEPLOY.md). Everything else is created here.
+# one NS record: the only manual DNS step (docs/cloud, first deployment). Everything else is created here.
 
 locals {
   origin_domain = "origin.${var.domain}" # the server, behind CloudFront

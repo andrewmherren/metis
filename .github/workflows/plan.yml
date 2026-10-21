@@ -1,5 +1,5 @@
 # Shows what a deploy would change in AWS, changing nothing (Actions > Plan > Run workflow).
-# TECH_SPEC D43, D44; docs/DEPLOY.md. Uses the read-only teacher-plan role, which only this
+# TECH_SPEC D43, D44; docs/cloud. Uses the read-only teacher-plan role, which only this
 # workflow file on main may assume.
 #
 # Every action is pinned to a commit, with its version alongside; Dependabot keeps them

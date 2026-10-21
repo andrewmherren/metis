@@ -1,9 +1,9 @@
 # The Deploy workflow sets these from the repository's variables and secrets (TECH_SPEC D43,
-# docs/DEPLOY.md). For a run from your machine, put them in terraform.tfvars (gitignored).
+# docs/cloud). For a run from your machine, put them in terraform.tfvars (gitignored).
 # Everything the app does once it's running is set in its admin dashboard, not here.
 
 variable "domain" {
-  description = "The site's address, e.g. tutor.example.com. A hosted zone for it is created here; delegate it from the parent domain (docs/DEPLOY.md)."
+  description = "The site's address, e.g. tutor.example.com. A hosted zone for it is created here; delegate it from the parent domain (docs/cloud, first deployment step 9)."
   type        = string
 }
 
@@ -82,7 +82,7 @@ variable "monthly_budget_usd" {
 }
 
 variable "cognito_email_via_ses" {
-  description = "Send Cognito's sign-up and reset codes through SES as the site's domain. Turn on once SES production access is granted (docs/DEPLOY.md)."
+  description = "Send Cognito's sign-up and reset codes through SES as the site's domain. Turn on once SES production access is granted (docs/cloud)."
   type        = bool
   default     = false
 }

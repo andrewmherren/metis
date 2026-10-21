@@ -437,7 +437,7 @@ For Drew and a few friends, with cost the main concern and a path to more when n
 - **Shape:**
   - CloudFront in front: the built web app from a private S3 bucket, and `/api/*` to the server, so it's one origin (no CORS, first-party cookies).
   - One t4g.small as an ECS container instance runs three services in host networking: Caddy, the API and Postgres. Postgres's data lives on its own encrypted disk with daily snapshots.
-  - About $21/month (docs/DEPLOY.md).
+  - About $21/month (docs/cloud/README.md; about $24 with D44's monitoring).
 - **Why ECS on EC2:** the task definitions, images, logs and rollbacks are already ECS. Growing means moving Postgres to RDS and the API to Fargate behind a load balancer; neither changes the app or its images.
 - **The origin is closed to everyone but CloudFront:** its security group admits only CloudFront's address ranges on 443, and Caddy refuses requests without a secret header CloudFront adds.
   - CloudFront to origin is HTTPS: Caddy gets a Let's Encrypt certificate for `origin.<domain>`, with port 80 open for the challenge.
