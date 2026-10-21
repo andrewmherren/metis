@@ -38,18 +38,21 @@ If a lesson builds on ideas you haven't covered, it says so and explains enough 
 
 ## Questions without a lesson
 
-Every few lessons, the tutor mixes in a quick question with no lesson:
-- **Refreshers and reviews:** on something you've learned, so it sticks. Reviews come back a day later, then further apart each time you remember.
+Between lessons, the tutor mixes in a quick question with no lesson:
+- **Reviews:** on something you've learned, just as it starts to fade, so it sticks. The better you remember it, the longer until the next one: a few days at first, then weeks, then months. If you miss one, it comes back the next day. Now and then one comes a little early, when nothing else is due.
 - **Checks:** on an idea you skipped ahead of, to make sure it's solid.
 - **Before a lesson:** if you chose an idea, a question or two on what it builds on, so the lesson starts at the right level. Not sure? Just say so.
 
 **Review the lesson** brings back the lesson on that idea, if you'd like to look before answering.
+
+When you've done today's reviews and there's nothing new to learn, the course says so and when more will come. Pick up another course meanwhile, or change how reviews come (below).
 
 ## Changing how it teaches
 
 **⚙ Settings** on the map, for this course:
 - **Choosing your path:** one branch at a time, or ask at every fork.
 - **Lesson depth:** Easy (plain words, short lessons), Medium (the subject's real terms, more detail), Hard (university level). New courses start at Medium. A lesson you're in offers to be rewritten at the new level.
+- **Reviews:** **Between lessons** (one review, then a lesson, then the next) or **All at once** (every review that's due first), and at most 3, 5, 10 or no limit a day. New courses start between lessons, 5 a day. The ones you're likeliest to have forgotten come first.
 - **Links in Resources:** search links (always work) or suggested articles (more direct, but sometimes out of date).
 
 ## The brief assessment
@@ -68,7 +71,7 @@ Click an idea you've learned to see its lesson and your conversation, and ask mo
 
 The gauge under the map watches for signs you're past your best for now: more mistakes on ideas you knew, slower starts to answers than usual, and how long you've studied today.
 - **Green:** carry on.
-- **Yellow:** the tutor mixes in a refresher to reset your focus. Switching topics helps too.
+- **Yellow:** the tutor mixes in a quick review to reset your focus. Switching topics helps too.
 - **Red:** a 10-minute break will help more than pushing on, or after a long day, stopping until tomorrow. Sleep is when new learning settles in.
 
 It's advice, never a limit.

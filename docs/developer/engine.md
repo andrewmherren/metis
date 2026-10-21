@@ -5,9 +5,11 @@
 | Module | Holds | Decisions |
 |---|---|---|
 | `graph.py` | `ConceptGraph`: an immutable DAG of concepts. Rejects duplicate ids, self-loops, unknown prerequisites and cycles. Teaching order is a topological sort, ties broken by the author's order | D13 |
-| `learner.py` | `LearnerModel`: each concept's standing, mastery, attempts and review schedule; `MasteryPolicy` holds the numbers | D13, D17 |
-| `picker.py` | `pick_next_concept`: the next step, or a choice for the learner. `peek_after`: the same, as if the learner had just left a lesson (for "Up next") | D19, D25 |
-| `policies.py` | Branch policies (`NamedBranchPolicy`, `EveryForkPolicy`), verification cadence, retrieval policy | D17, D26 |
+| `learner.py` | `LearnerModel`: each concept's standing, mastery, attempts and review memory; `MasteryPolicy` holds the numbers and the grade bands | D13, D17 |
+| `memory.py` | `ReviewScheduler`: when a learned idea is due, and how likely it's still recalled. `FsrsScheduler` (default), `DoublingScheduler`; `GradeBands` turn scores into Again/Hard/Good/Easy | D73 |
+| `reviews.py` | `ReviewDistribution`: which due reviews happen now. `BetweenLessons` (default) or `AllAtOnce`, each with a daily limit; chosen per course | D73 |
+| `picker.py` | `pick_next_concept`: the next step, a choice for the learner, or `Rest`. `peek_after`: the same, as if the learner had just left a lesson (for "Up next") | D19, D25 |
+| `policies.py` | Branch policies (`NamedBranchPolicy`, `EveryForkPolicy`), verification cadence, early-review cadence (`RetrievalPolicy`) | D17, D26, D73 |
 | `probing.py` | `FrontierProbe`: which prerequisites to ask about before teaching a chosen idea; `gaps` | D19 |
 | `session.py` | `SessionPolicy`: follow-up limits, grading a round, confidence, when Next lesson and Move on are open | D31, D34 |
 | `checks.py` | `CheckPolicy`: how many questions a lesson asks and when it's passed (`key_points`, `moving_average`) | D65 |
@@ -33,13 +35,14 @@ stateDiagram-v2
     learning --> unproven: Move on anyway
     skipped --> unproven: verify check missed
     unproven --> passed: verify check or lesson passed
-    passed --> unproven: spaced review missed
-    passed --> passed: review passed (interval doubles, max 60 days)
+    passed --> unproven: review missed
+    passed --> passed: review passed (FSRS sets the next one)
 ```
 
 - **Lesson mastery** is a moving average of grades (weight 0.6). Under `key_points` (the default) the lesson passes when every key point has a round graded 0.7 or more, and the average is raised to the 0.75 threshold so reviews carry on.
 - **A single check** (verify, review, probe) passes at 0.7.
-- **A retrieval check** (a refresher) never changes the standing. A miss only brings the next review forward: a tired miss isn't forgetting (D26).
+- **Reviews** are scheduled by FSRS (D73). Each answer is graded Again (under 0.7), Hard (under 0.8), Good (under 0.95) or Easy, and FSRS updates the idea's memory: the stronger the answer, the longer until it's due. A missed review marks it "Keep practicing", and the memory keeps the lapse, so passing again starts from a shorter gap.
+- **An early review** (stored as `retrieval`, once D26's refresher) counts as a review, but a miss never changes the standing: a tired miss isn't forgetting. It lapses the memory, so the next review comes sooner.
 - **Placement never downgrades** a cleared idea.
 
 ## Picking the next step
@@ -54,26 +57,30 @@ flowchart TD
     P -- no --> FT["teach the focus<br/>(gaps bridged)"]
     F -- no --> V{"verification due<br/>(every 3rd lesson)?"}
     V -- "yes, and something skipped/unproven" --> VR["verify it, foundations first"]
-    V -- no --> R{"retrieval due<br/>(every 4th; 2nd off green)?"}
-    R -- yes --> RR["refresher on the passed idea<br/>closest to its review"]
-    R -- no --> D{"a review due?"}
-    D -- yes --> DR["most overdue first"]
-    D -- no --> L{"anything learning?"}
+    V -- no --> M{"distribution allows<br/>a review now?"}
+    M -- yes --> D{"a review due?"}
+    D -- yes --> DR["likeliest forgotten first"]
+    D -- no --> R{"early review due<br/>(every 4th; 2nd off green)?"}
+    R -- yes --> RR["the learned idea<br/>closest to due"]
+    R -- no --> L
+    M -- no --> L{"anything learning?"}
     L -- yes --> LR["weakest first"]
     L -- no --> N{"new ideas unlocked?"}
     N -- yes --> B["branch policy:<br/>pick one, or ask the learner"]
     N -- no --> A{"anything still<br/>skipped/unproven?"}
     A -- yes --> VR
-    A -- no --> E([nothing left])
+    A -- no --> E(["rest: today's limit reached,<br/>or the next review is later"])
 ```
 
 - **Focus:** the idea the learner clicked or chose at a fork. It's taught even if prerequisites are missing; the lesson gets the gaps and bridges them (D19).
 - **Probes:** `FrontierProbe` asks about the nearest uncovered prerequisite, most advanced first, and goes deeper only past ones the learner doesn't know. At most 4 (`MAX_PROBES`). A known probe passes the idea and skips its ancestors; an unknown one is just a gap.
+- **Review distribution** (per course, D73): *between lessons* (default) allows a review only after a lesson, unless there's no lesson to give; *all at once* allows them back to back. Both stop at the day's limit (3, 5 by default, 10 or none), counted in `PickerState.reviews_today` over a calendar day in the app's time zone. Early reviews count too, and come only when no review is due.
+- **Cadences** (`lessons_since_verification`, `lessons_since_retrieval`) count lessons only, so quick checks never set each other off.
 - **Branch policy:** `branch` (default) asks only when new material spans two or more named areas, then stays in the chosen one. `fork` asks whenever an idea unlocks two or more. Maps with fewer than two areas fall back to `fork` (D21).
 
 ## A session, start to finish
 
-A session is a lesson (new or continue: teach, then check) or a quick check (probe, verify, review, retrieval: one question, no lesson). One may be open per map (a partial unique index).
+A session is a lesson (new or continue: teach, then check) or a quick check (probe, verify, review, early review: one question, no lesson). One may be open per map (a partial unique index).
 
 ```mermaid
 sequenceDiagram
@@ -83,7 +90,7 @@ sequenceDiagram
     participant T as Tutor
     L->>UC: Next (or click an idea)
     UC->>E: pick_next_concept
-    E-->>UC: NextStep(concept, reason) or Choice
+    E-->>UC: NextStep(concept, reason), Choice or Rest
     UC->>T: write_lesson (or write_check_question)
     loop each round
         L->>UC: answer
@@ -106,7 +113,7 @@ Asking a question (Ask mode) goes to `Tutor.discuss` and is never graded. A ques
 - **Secondary:** time to start answering drifting slower or erratic (alone it can reach yellow, never red).
 - **Daily reserve:** active minutes against 180; a 6-hour gap (sleep) refills it.
 
-Green below 75, yellow from 75, red at 100. It's advice only: yellow brings refreshers sooner, red suggests a break. `python -m app.learning.load_report` checks whether green really retains better.
+Green below 75, yellow from 75, red at 100. It's advice only: off green, early reviews come every 2 lessons instead of 4; red suggests a break. `python -m app.learning.load_report` checks whether green really retains better.
 
 ## Changing the engine
 

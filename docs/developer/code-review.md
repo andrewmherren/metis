@@ -24,7 +24,7 @@ Earlier reviews, with their findings and what was fixed: [docs/reviews/](../revi
 - [ ] Deterministic: the same state always gives the same pick; ties broken by teaching order.
 - [ ] Standings: every transition in the diagram has a test; nothing writes a standing outside `LearnerModel`.
 - [ ] Policies behind Protocols, built in one place (`learning/policies.py`).
-- **Known:** a learner who keeps failing one idea loops on it (D13, "stuck" detection deferred). Mastery is a moving average, not BKT or FSRS (§6 open question).
+- **Known:** a learner who keeps failing one idea loops on it (D13, "stuck" detection deferred). Lesson mastery is a moving average, not BKT (§6 open question); reviews are FSRS (D73).
 
 ## 3. The request path (`app/api`, `app/learning`)
 

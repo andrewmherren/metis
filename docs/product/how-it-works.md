@@ -37,12 +37,12 @@ After each idea learned, the app quietly does the same with the learner's recent
 **The app decides, by fixed rules, in this order:**
 1. **The idea the learner chose**, if they clicked one. Before teaching it, the app may ask up to 4 quick questions about what it builds on, so the lesson starts at the right level. If they don't know something, the lesson covers enough of it, and links it.
 2. **A check on a skipped idea**, every 3rd lesson, foundations first.
-3. **A refresher** on something learned, every 4th lesson, or every 2nd when the learning load is up.
-4. **A review that's due**, most overdue first.
-5. **An idea being learned** but not finished.
-6. **A new idea** whose foundations are covered. At a fork, the learner picks, with tags ("Most important next", "Shortest path to your goal", "Elective") and an optional "Suggest a path".
+3. **A review that's due**, if the course's review settings allow one now: by default one after each lesson, up to 5 a day. The idea likeliest to be forgotten comes first, so one held back yesterday comes before one first due today. With none due, an early review every 4th lesson (every 2nd when the learning load is up).
+4. **An idea being learned** but not finished.
+5. **A new idea** whose foundations are covered. At a fork, the learner picks, with tags ("Most important next", "Shortest path to your goal", "Elective") and an optional "Suggest a path".
+6. **Otherwise, rest:** today's reviews are done and nothing new is left, or everything's learned and the next review is later. The course says when more come.
 
-The map always shows **Up next**, and how many lessons remain to the learner's goal.
+"Every 3rd/4th lesson" counts lessons only. The map always shows **Up next**, and how many lessons remain to the learner's goal.
 
 ## 4. A lesson
 
@@ -58,14 +58,15 @@ At any time the learner can switch to **Ask a question**. Answers come in the le
 
 ## 5. Coming back
 
-- **Reviews** are spaced: a day after learning, then twice as long each time it's remembered, up to 60 days. A missed review marks the idea "Keep practicing".
-- **Refreshers** are quick and never undo a pass: a tired miss isn't forgetting. A miss just brings the review forward.
+- **Reviews** come as an idea starts to fade. FSRS, the open scheduling method behind Anki, estimates how strong each memory is from every answer: a clear answer waits longer (for a good one, roughly 2 days, then 11, then 46), a shaky one comes back sooner, and a missed one comes back the next day and marks the idea "Keep practicing".
+- **Review settings**, per course (⚙ Settings): between lessons or all at once, and at most 3, 5, 10 or unlimited a day.
+- **Early reviews** come only when nothing is due, and count as the idea's review. A miss never undoes the pass, since it's often a tired miss; it just brings the next review sooner.
 - **Looking back:** clicking a learned idea opens its lesson as it was left, ready for questions, with "Quiz me on this".
 - Quick checks can bring their idea's lesson back with **Review the lesson**.
 
 ## 6. The learning load
 
-A gauge watches signs of diminishing returns: mistakes on ideas already mastered, slower starts to answers than usual, and time studied today. Green, yellow from 75%, red at 100%. Yellow mixes in refreshers sooner; red suggests a 10-minute break, or stopping for the day. It's advice only and never stops the learner.
+A gauge watches signs of diminishing returns: mistakes on ideas already mastered, slower starts to answers than usual, and time studied today. Green, yellow from 75%, red at 100%. Off green, early reviews come sooner, as a focus reset; red suggests a 10-minute break, or stopping for the day. It's advice only and never stops the learner.
 
 ## Who decides what
 

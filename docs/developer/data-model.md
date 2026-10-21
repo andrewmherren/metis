@@ -19,9 +19,9 @@ erDiagram
 
 | Table | One row per | Notes |
 |---|---|---|
-| `curricula` | map | `status`: generating → draft → active, or failed. Holds the path state: focus, probe results, branch mode, level (`complexity`), resource-link source. `generation_heartbeat_at` lets a restart find interrupted maps (D66) |
+| `curricula` | map | `status`: generating → draft → active, or failed. Holds the path state: focus, probe results, branch mode, level (`complexity`), resource-link source, and how reviews are spread (`review_mode`, `review_limit`: null for no limit, D73). `generation_heartbeat_at` lets a restart find interrupted maps (D66) |
 | `concepts` | idea in a map | Keyed by `(curriculum_id, key)`; `key` is stable so progress could survive a new map version (D15). `prerequisites` is a JSON list of keys. `importance` and `goal_relevance` from generation (D24) |
-| `concept_states` | idea the learner has touched | `engine.ConceptState`: standing, mastery, attempts, review schedule, priority adjustment |
+| `concept_states` | idea the learner has touched | `engine.ConceptState`: standing, mastery, attempts, priority adjustment, and the review memory (`engine.Memory`: `next_review`, `last_review`, `review_stability`, `review_difficulty`, all null until it's first learned, D73) |
 | `lessons` | session (lesson or quick check) | `reason` says which. The whole conversation is `messages` (JSON), with `version` for optimistic locking (D31). `check_progress` holds key points and graded rounds (D65); `sources` the citations (D33). At most one open per map (partial unique index) |
 | `parked_questions` | out-of-order question | Released into the lesson for its idea |
 | `assessments` | placement conversation | At most one open per map |

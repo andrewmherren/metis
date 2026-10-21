@@ -53,6 +53,8 @@ Find the message or symptom, then the likely cause and what to do. The messages 
 | A banner: the app is updating | A deploy (a minute or two) | Wait: requests are resent when it's back, and typed text stays |
 | "...Check whether it went through; your text is still here if not." | The connection dropped mid-send | Look at the conversation; resend if it's not there |
 | "Can't reach the app right now." | The API has been down more than 10 minutes | Check the server: [cloud/operations.md](../cloud/operations.md#looking-at-it) |
+| "That's today's reviews done" or "All caught up" | The course's daily review limit is reached with nothing new to learn, or everything's learned and the next review is later (D73) | Expected. The learner can raise the limit or switch to "All at once" in ⚙ Settings on the map |
+| Reviews feel too many, or too few | The course's review settings: between lessons or all at once, at most 3, 5, 10 or unlimited a day | ⚙ Settings on the map > Reviews. Spacing between reviews comes from FSRS and how well each went; it isn't adjustable |
 | Lessons too easy or hard | The course's level | Settings (on the map) > Lesson depth; the open lesson offers a rewrite |
 | A wrong fact, or grading that seems unfair | The AI | Ask for a Feedback note with Full context |
 | The learning load is red | Mistakes on mastered ideas, slow starts, or a long day | It's advice. A break or sleep resets it |

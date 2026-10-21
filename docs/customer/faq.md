@@ -4,7 +4,7 @@
 
 **Is it free?** Yes, while it's being tested.
 
-**Who decides what I learn next?** The app does, by fixed rules: the idea you chose, then checks and refreshers when they're due, then the next idea whose basics you've covered. The AI writes the lessons and grades your answers, but doesn't choose the order. That's why it doesn't skip foundations or forget where you were.
+**Who decides what I learn next?** The app does, by fixed rules: the idea you chose, then checks and reviews when they're due (one between lessons, by default), then the next idea whose basics you've covered. The AI writes the lessons and grades your answers, but doesn't choose the order. That's why it doesn't skip foundations or forget where you were.
 
 **Can I trust what it teaches?** Lessons are written from web sources found for each one, and cite them by number, so you can check. The AI can still make mistakes. It's for learning, not professional advice (financial, medical, legal or otherwise).
 
@@ -12,7 +12,7 @@
 
 **Why did it skip ideas?** The brief assessment, or a good answer on a harder idea, showed you probably know them. They're marked "Skipped ahead" and checked now and then.
 
-**Why is it asking about something I've already learned?** That's a refresher or a review: recalling something a little later is what makes it stick. Missing one doesn't undo what you learned.
+**Why is it asking about something I've already learned?** That's a review: recalling something just as it starts to fade is what makes it stick. The better you remember it, the longer until the next one. You can change how reviews come, and how many a day, in ⚙ Settings.
 
 **What does "Keep practicing" mean?** You moved on before mastering that idea. It's still open for what builds on it, and it'll come back.
 
@@ -31,6 +31,7 @@
 | "This looks like personal information" | Choose **Cancel**, send it **without** that part, or **Send anyway** if it's fine (a number that's an answer, say) |
 | A banner saying the app is updating | Wait a minute or two: what you sent goes through when it's back, and your typing is kept |
 | "...Check whether it went through" | Your connection dropped. Look at the conversation, and send again if it's not there |
+| "That's today's reviews done" | You've done this course's reviews for today and there's nothing new to learn yet. More come when it says; raise the daily limit in ⚙ Settings if you'd like more |
 | "Still working on your last request." | Wait for the tutor to finish, then try again |
 | "Something went wrong drawing the map." | Discard it and try again, or reword the topic |
 | "The AI service failed." | Try again in a moment |
