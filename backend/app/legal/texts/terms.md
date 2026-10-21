@@ -1,16 +1,16 @@
 ---
 title: Terms of Service
-version: 2026-10-20
-agree_from: 2026-10-20
+version: 2026-10-21
+agree_from: 2026-10-21
 ---
 *A plain-language draft for the alpha. It hasn't been reviewed by a lawyer yet.*
 
-These terms are an agreement between you and {{operator}} ("we") about your use of {{app_name}}. Please read them, and the [Privacy Policy](/legal/privacy) that goes with them.
+These terms are an agreement between you and {{operator}}, a Tennessee limited liability company ("we"), about your use of {{app_name}}. Please read them, and the [Privacy Policy](/legal/privacy) that goes with them.
 
 ## What {{app_name}} is, for now
 
 - {{app_name}} is an **alpha**: an early, experimental version that's still being built.
-- It's a **side project, not a product**. It's offered by one person, without a company, a support team or any promise that it will keep running.
+- It's a **side project, not a released product**: there's no support team, and no promise that it will keep running or become a product.
 - It's **free of charge**. During the alpha you can use it only if you were **invited**.
 - Things will break, change or disappear, possibly without notice, and that includes your maps, your progress and your account. We'll try to give notice before big changes, but we can't promise to.
 
@@ -50,6 +50,13 @@ By using {{app_name}} you confirm that:
 
 - When we change these terms in a way that matters, you'll be asked to agree to the new version the next time you use {{app_name}}. Until you do, you can't keep using it, but you can still download your data or delete your account.
 - Small fixes, like typos, change the date at the top without asking you again.
+
+## General
+
+- **If one part doesn't hold:** if a court finds any part of these terms unenforceable, that part is limited or removed only as far as needed, and the rest stays in effect.
+- **The whole agreement:** these terms, with the [Privacy Policy](/legal/privacy) and the [Acceptable Use Policy](/legal/acceptable-use), are the whole agreement between you and us about {{app_name}}.
+- **No waiver:** if we don't enforce part of these terms at some point, we can still enforce it later.
+- **Transfer:** we may transfer these terms to another company, for example if {{app_name}} or {{operator}} is reorganized or sold. You can't transfer them to someone else.
 
 ## The law that applies
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from app.config import Settings
 
 TEXTS = Path(__file__).parent / "texts"
+OPERATOR = "Liminal Spark LLC"  # a Tennessee limited liability company
 
 
 class Audience(StrEnum):
@@ -129,8 +130,9 @@ _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 def render(text: str, settings: Settings) -> str:
     values = {
         "app_name": settings.app_name,
-        # Whom the terms are with. A company, if one is ever formed, goes here.
-        "operator": f"the individual developer of {settings.app_name}",
+        # Whom the terms are with: the company that builds and pays for the app. Changing it
+        # is a material change to the terms (a new version and agree_from).
+        "operator": OPERATOR,
         "privacy_email": settings.privacy_email,
         "legal_email": settings.legal_email,
         "governing_law": settings.governing_law,

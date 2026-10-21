@@ -5,7 +5,7 @@ agree_from: 2026-10-21
 ---
 *A plain-language draft for the alpha. It hasn't been reviewed by a lawyer yet.*
 
-This explains what {{app_name}} keeps about you, why, who else handles it, and what you can do about it. {{app_name}} is run by {{operator}} ("we"), as a free side project in alpha (see the [Terms of Service](/legal/terms)). It's meant for adults in the United States.
+This explains what {{app_name}} keeps about you, why, who else handles it, and what you can do about it. {{app_name}} is run by {{operator}}, a Tennessee limited liability company ("we"), as a free side project in alpha (see the [Terms of Service](/legal/terms)). It's meant for adults in the United States.
 
 ## The short version
 
@@ -29,7 +29,7 @@ If you use {{app_name}} without an account, it keeps the same things under a ran
 
 ## Why
 
-To teach you (lessons pitched at what you know, questions on what you've learned, a schedule for reviews); to keep your account secure; to look into problems you report; to keep costs within limits; to keep a record of what you agreed to; and to understand how {{app_name}} is used and whether changes to it help. That last one only ever looks at totals and trends, such as how many people use it each day, for how long, and how many come back. No one's use is looked at on its own for it.
+To teach you (lessons pitched at what you know, questions on what you've learned, a schedule for reviews); to keep your account secure; to look into problems you report; to keep costs within limits; to keep a record of what you agreed to; to send you the emails described below; and to understand how {{app_name}} is used and whether changes to it help. That last one only ever looks at totals and trends, such as how many people use it each day, for how long, and how many come back. No one's use is looked at on its own for it.
 
 ## Who else handles it
 
@@ -38,7 +38,14 @@ To teach you (lessons pitched at what you know, questions on what you've learned
 - **Amazon Web Services:** hosting, the database, sign-in (Amazon Cognito) and email. Data is stored in the United States.
 - **AI providers:** what you type, with the lesson it belongs to, is sent to them to write lessons, ask and grade questions, and answer you. **We haven't negotiated special terms with them**, so we can't promise how they keep or use it, including for training their models.
 
+- **Looking into problems:** feedback notes you send, with the context you chose to include, may be read with the help of AI tools from these providers, to find and fix what went wrong.
+
 We don't sell your data or share it for advertising.
+
+## Emails
+
+- **About your account:** sign-in and security, invitations, and changes to these documents. These come as long as you have an account.
+- **News about {{app_name}}:** we may also email you about it, such as when it launches, its prices, and offers. Every one of these has a way to stop them, and stopping them doesn't affect your account.
 
 ## Cookies and storage in your browser
 
