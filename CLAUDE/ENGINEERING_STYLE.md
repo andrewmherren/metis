@@ -1,6 +1,6 @@
 # Engineering Style
 
-How I (Drew) want software built. This file is project-agnostic and reused across projects; each project's CLAUDE.md adds its specifics (stack, which modules are "core", and so on).
+How I (Drew) want software built. This file is project-agnostic and reused across projects; each project's CLAUDE.md, or the project file it loads, adds its specifics (stack, which modules are "core", and so on).
 
 **Who follows this:** every agent that writes or changes code, including subagents.
 
@@ -23,7 +23,7 @@ How I (Drew) want software built. This file is project-agnostic and reused acros
   - **Full:** a persisted audit trail of decisions, external calls (e.g. LLM prompts and output) and errors, linked by request or session id, plus a review command the agent can run.
 - **Dev notes.** In development, include a way to flag odd behavior the moment it happens: a button that captures a short note with a snapshot of the current state and a timestamp.
 - **Detail levels and retention are configuration.** Record everything in development. Default to a reduced level that keeps decisions but not user-entered text or other sensitive content, so production is safe by default. Expire old records after a configurable retention period. Recording must never break the feature it observes.
-- Each project's CLAUDE.md says which variant it uses and how an agent reads it.
+- Each project's own rules say which variant it uses and how an agent reads it.
 - **Acting on dev notes:** if a note is ambiguous (unclear intent, or several reasonable ways to address it), don't act on it yet. Ask the user the clarifying questions first, with options and a recommendation, and act only on the notes that are clear.
 
 ## Version control
