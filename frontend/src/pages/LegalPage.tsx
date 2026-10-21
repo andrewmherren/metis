@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { api, type LegalDocument, type LegalSummary } from "../api";
 import Markdown from "../components/legal/Markdown";
@@ -51,11 +51,26 @@ export function LegalDocumentPage() {
     );
   }, [kind]);
 
+  const navigate = useNavigate();
+  // Back where you came from, if you came from somewhere in the app; else the list.
+  const cameFromApp = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   const doc = loaded?.kind === kind ? loaded.doc : null;
   return (
     <article className="legal">
       <p className="small">
-        <Link to="/legal">← Terms and privacy</Link>
+        {cameFromApp ? (
+          <a
+            href="/legal"
+            onClick={(e) => {
+              e.preventDefault();
+              void navigate(-1);
+            }}
+          >
+            ← Back
+          </a>
+        ) : (
+          <Link to="/legal">← Terms and privacy</Link>
+        )}
       </p>
       {error?.kind === kind && <p className="error">{error.message}</p>}
       {doc && (

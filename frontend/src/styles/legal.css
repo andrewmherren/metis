@@ -85,3 +85,43 @@
   max-width: 34rem;
   justify-content: center;
 }
+
+/* Reading a document over the agreement screen or the home page's box. */
+.document-reader {
+  margin: auto;
+  width: min(46rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  color: inherit;
+  background: var(--surface);
+}
+
+.document-reader:not([open]) {
+  display: none;
+}
+
+.document-reader::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.document-reader .reader-text {
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  text-align: left; /* not the home page's centring */
+}
+
+.document-reader .reader-text h1 {
+  margin-top: 0;
+  font-size: 1.4rem;
+}
+
+.document-reader .reader-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+}

@@ -10,12 +10,20 @@ test("a visitor agrees to the terms before their first map", async ({ page }) =>
   const start = page.getByRole("button", { name: "Start", exact: true });
   await expect(start).toBeDisabled(); // not until they agree
   const box = page.getByRole("checkbox", { name: /I agree to the/ });
-  await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
-    "href",
-    "/legal/terms",
-  );
-
   await box.check();
+
+  // Reading a document opens it over the page, and Back returns to the box as it was.
+  await page.getByRole("link", { name: "Terms of Service" }).click();
+  const reader = page.getByRole("dialog");
+  await expect(reader.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
+  await reader.getByRole("link", { name: "Privacy Policy" }).first().click();
+  await expect(reader.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
+  await reader.getByRole("button", { name: "← Back" }).click();
+  await expect(reader.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
+  await reader.getByRole("button", { name: "Back to the agreement" }).click();
+  await expect(reader).toBeHidden();
+  await expect(box).toBeChecked();
+
   await start.click();
   await expect(page.getByRole("button", { name: "Start from the beginning" })).toBeVisible({
     timeout: 30_000,
@@ -38,6 +46,11 @@ test("anyone can read the documents, and they link to each other", async ({ page
 
   await page.getByRole("link", { name: "Terms of Service" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
+  await expect(page.getByText("Liminal Spark LLC").first()).toBeVisible();
+  await page.getByRole("link", { name: "← Back" }).click(); // to where they came from
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
+
+  await page.goto("/legal/terms"); // arriving here directly: back means the list
   await page.getByRole("link", { name: "← Terms and privacy" }).click();
   await expect(page.getByRole("link", { name: "Sub-processors" })).toBeVisible();
 });

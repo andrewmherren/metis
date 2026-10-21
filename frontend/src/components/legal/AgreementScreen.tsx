@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 import { useAccount } from "../../account";
 import { api, ApiError, type DocumentRef } from "../../api";
 import { andList, longDate } from "../../lib/wording";
+import { ReaderLink } from "./DocumentReader";
 import "../../styles/legal.css";
 
 // Pages that stay open while an agreement is pending: reading the documents, the account's
@@ -71,9 +72,7 @@ function AgreementScreen({ needed }: { needed: DocumentRef[] }) {
       <ul className="document-list">
         {needed.map((doc) => (
           <li key={doc.kind}>
-            <Link to={`/legal/${doc.kind}`} target="_blank">
-              {doc.title}
-            </Link>{" "}
+            <ReaderLink kind={doc.kind} title={doc.title} />{" "}
             <span className="muted small">updated {longDate(doc.version)}</span>
           </li>
         ))}

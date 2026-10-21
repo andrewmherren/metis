@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 
 import { useAccount } from "../account";
 import BrainCanvas from "../components/BrainCanvas";
+import { ReaderLink } from "../components/legal/DocumentReader";
 import { api, ApiError, type CurriculumSummary } from "../api";
 import { useTypewriter } from "../lib/typewriter";
 import { mapName } from "../lib/wording";
@@ -135,9 +136,7 @@ export default function HomePage() {
               {toAgree.map((doc, i) => (
                 <span key={doc.kind}>
                   {i > 0 && (i === toAgree.length - 1 ? " and " : ", ")}
-                  <Link to={`/legal/${doc.kind}`} target="_blank">
-                    {doc.title}
-                  </Link>
+                  <ReaderLink kind={doc.kind} title={doc.title} />
                 </span>
               ))}
               , and I'm 18 or older and in the United States.
