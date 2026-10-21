@@ -153,7 +153,11 @@ services:
     image: hashicorp/terraform:1.14.3
     working_dir: /work/terraform/app
     environment:
-      - AWS_PROFILE # from .env; unset until you add it (docs/DEPLOY.md, step 6)
+      # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a
+      # profile it doesn't have breaks its AWS client (docs/DEPLOY.md, step 6).
+      AWS_PROFILE: ${DEPLOY_AWS_PROFILE:-}
+    # Empty means a profile named "", which doesn't exist: unset it then, for the defaults.
+    entrypoint: ["sh", "-c", '[ -n "$$AWS_PROFILE" ] || unset AWS_PROFILE; exec terraform "$$@"', "terraform"]
     volumes:
       - .:/work
       - ~/.aws:/root/.aws
@@ -163,7 +167,11 @@ services:
     image: amazon/aws-cli:2.31.0
     working_dir: /work
     environment:
-      - AWS_PROFILE # from .env; unset until you add it (docs/DEPLOY.md, step 6)
+      # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a
+      # profile it doesn't have breaks its AWS client (docs/DEPLOY.md, step 6).
+      AWS_PROFILE: ${DEPLOY_AWS_PROFILE:-}
+    # Empty means a profile named "", which doesn't exist: unset it then, for the defaults.
+    entrypoint: ["sh", "-c", '[ -n "$$AWS_PROFILE" ] || unset AWS_PROFILE; exec aws "$$@"', "aws"]
     volumes:
       - .:/work
       - ~/.aws:/root/.aws
