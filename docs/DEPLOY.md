@@ -1,6 +1,6 @@
 # Deploying to AWS
 
-How the app runs on AWS, how to set it up the first time, and how to run it. *Why* it's built this way is in [TECH_SPEC.md](../TECH_SPEC.md) D41 (hosting), D42 (model keys in the dashboard), D43 (deploys from GitHub) and D44 (the security review's fixes). Local development is in [SETUP.md](SETUP.md).
+How the app runs on AWS, how to set it up the first time, and how to run it. *Why* it's built this way is in [TECH_SPEC.md](../TECH_SPEC.md) D41 (hosting), D42 (model keys in the dashboard), D43 (deploys from GitHub) and D44 (the security review's fixes). Local development is in [setup.md](developer/setup.md).
 
 ## What runs where
 

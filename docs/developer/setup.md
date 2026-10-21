@@ -1,6 +1,6 @@
 # Setup and Maintenance
 
-How to run the app locally and keep it healthy. Everything runs in Docker; nothing is installed on the host except Docker and git. Running it on AWS: [DEPLOY.md](DEPLOY.md).
+How to run the app locally and keep it healthy. Everything runs in Docker; nothing is installed on the host except Docker and git. Running it on AWS: [DEPLOY.md](../DEPLOY.md).
 
 ## First-time setup
 

@@ -42,8 +42,8 @@ Rules below are specific to this project and take precedence where they're more 
   - UI flows: the e2e suite (`docker compose --profile e2e run --rm e2e`; its own fake-model stack, `e2e/README.md`)
   - Terraform: `terraform fmt -check -recursive` and `terraform validate` (in the `terraform` compose service). Never run `apply`, `destroy` or anything else that changes AWS: Drew runs those.
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
-- How the code fits together, with checklists for common changes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Keep it current when the structure changes.
-- Setup, configuration and routine maintenance: [docs/SETUP.md](docs/SETUP.md). Keep it current when setup steps or settings change.
+- How the code fits together, with checklists for common changes: [docs/developer/architecture.md](docs/developer/architecture.md). Keep it current when the structure changes.
+- Setup, configuration and routine maintenance: [docs/developer/setup.md](docs/developer/setup.md). Keep it current when setup steps or settings change.
 - Host shell is Windows (PowerShell / Git Bash).
 
 ## Investigating odd behavior

@@ -381,7 +381,7 @@ Fixes from [docs/reviews/2026-10-18-architecture-security-review.md](docs/review
   - CI (`.github/workflows/ci.yml`): every check, coverage with an 85% floor, pip-audit and npm audit, then e2e (A1, A10).
   - A pre-commit hook (`.githooks`).
   - Frontend split into hooks (`useLearnFlow`, `useCurriculum`) and components, with styles per component (A7).
-  - `docs/ARCHITECTURE.md`; comments cite decisions instead of note numbers (A8).
+  - `docs/ARCHITECTURE.md` (now `docs/developer/architecture.md`); comments cite decisions instead of note numbers (A8).
 - **Deferred to the first deployment** (`NextSteps/Deployment/`): multi-stage non-root images and a migration task (S13, A9); CloudFront/WAF headers and the web app's CSP (S3); limits shared across instances and behind the proxy's forwarded address; Dependabot; a billing alarm; Cognito with verified email and refresh-token rotation; the SQS worker.
 
 ### D36. Moderating model output: **Open**

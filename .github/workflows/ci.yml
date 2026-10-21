@@ -1,5 +1,5 @@
 # Every check, on every push and pull request (review A1): the same Docker commands as
-# local development (docs/SETUP.md), so CI and a laptop can't disagree.
+# local development (docs/developer/setup.md), so CI and a laptop can't disagree.
 name: CI
 
 on:

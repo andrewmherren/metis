@@ -1,6 +1,6 @@
 # Architecture
 
-How the code is laid out and how a request flows through it. [TECH_SPEC.md](../TECH_SPEC.md) records *why* each decision was made (cited below as D-numbers); this is the *how*. To run the app, see [SETUP.md](SETUP.md).
+How the code is laid out and how a request flows through it. [TECH_SPEC.md](../../TECH_SPEC.md) records *why* each decision was made (cited below as D-numbers); this is the *how*. To run the app, see [SETUP.md](SETUP.md).
 
 ## The one rule
 
@@ -120,7 +120,7 @@ Things worth knowing from that trace:
 
 ## Deployment
 
-`terraform/bootstrap` holds Terraform's state bucket and the role GitHub deploys with; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app; the manual **Plan** and **Deploy** workflows run it, each with its own AWS role (D43, D44). How it fits together and how to run it: [DEPLOY.md](DEPLOY.md) (D41).
+`terraform/bootstrap` holds Terraform's state bucket and the role GitHub deploys with; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app; the manual **Plan** and **Deploy** workflows run it, each with its own AWS role (D43, D44). How it fits together and how to run it: [DEPLOY.md](../DEPLOY.md) (D41).
 
 ## Glossary
 
