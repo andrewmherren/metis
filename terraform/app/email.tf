@@ -2,7 +2,7 @@
 # SES's SMTP endpoint (the app speaks SMTP everywhere; Mailpit in development).
 #
 # New SES accounts start in the sandbox (mail only to verified addresses). Request
-# production access once, by hand: docs/DEPLOY.md.
+# production access once, by hand: docs/cloud, first deployment.
 
 resource "aws_sesv2_email_identity" "site" {
   email_identity = var.domain
@@ -45,7 +45,7 @@ resource "aws_sesv2_email_identity_policy" "cognito" {
 # SMTP credentials are an IAM user's access key, converted (the SMTP password is derived
 # from the secret key). The user may only send, only as no-reply@ this domain, and only from
 # the server's address, so a leaked key is no use elsewhere (pentest S34). The key never
-# expires: replace it yearly (docs/DEPLOY.md).
+# expires: replace it yearly (docs/cloud/operations.md).
 resource "aws_iam_user" "smtp" {
   name                 = "${var.name}-smtp"
   permissions_boundary = local.deploy_boundary

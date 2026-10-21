@@ -184,7 +184,7 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
 
 ## Suggested order
 
-1. Manual, today: TOTP on the admin account, a branch ruleset and 2FA on GitHub ([DEPLOY.md > First deployment, part A](../DEPLOY.md#a-github-10-minutes-in-the-browser-and-one-command)).
+1. Manual, today: TOTP on the admin account, a branch ruleset and 2FA on GitHub ([First deployment, part A](../cloud/first-deployment.md#a-github-10-minutes-in-the-browser-and-one-command)).
 2. S16 and S17 together: split the web-app build into its own job, pin actions to SHAs, add the `production` environment, and pin the OIDC trust to `deploy.yml`.
 3. S19 and S22: non-root Caddy and the log filter, one proxy change. Then rotate the origin secret.
 4. S18: take `openai_base_url` out of the dashboard, and enforce MFA for admins.

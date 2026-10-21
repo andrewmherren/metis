@@ -3,7 +3,7 @@
 # lets in only CloudFront and Let's Encrypt (server.tf).
 #
 # One subnet means one availability zone: the server and its data disk live there. Moving to
-# RDS and several tasks later (docs/DEPLOY.md) adds subnets in other zones.
+# RDS and several tasks later (docs/cloud) adds subnets in other zones.
 
 data "aws_availability_zones" "available" {
   state = "available"

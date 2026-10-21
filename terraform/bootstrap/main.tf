@@ -116,7 +116,7 @@ resource "aws_s3_bucket_policy" "state" {
 #
 # The trust names the workflow file, which GitHub only puts in the token's subject once the
 # repository's OIDC subject template includes job_workflow_ref (a one-time setting:
-# docs/DEPLOY.md). Without it, nothing can assume either role.
+# docs/cloud, first deployment step 3). Without it, nothing can assume either role.
 
 variable "github_repository" {
   description = "owner/name of the repository whose workflows may plan and deploy."

@@ -1,6 +1,6 @@
 # Architecture
 
-How the code is laid out and how a request flows through it. [TECH_SPEC.md](../TECH_SPEC.md) records *why* each decision was made (cited below as D-numbers); this is the *how*. To run the app, see [SETUP.md](SETUP.md).
+How the code is laid out and how a request flows through it. [TECH_SPEC.md](../../TECH_SPEC.md) records *why* each decision was made (cited below as D-numbers); this is the *how*. To run the app, see [setup.md](setup.md). Each area has a page of its own: [README.md](README.md).
 
 ## The one rule
 
@@ -32,8 +32,9 @@ Dependencies point one way: `api → learning → engine / tutor → llm`. Nothi
 | `learning/` | One class per use case (`Curricula`, `Path`, `Lessons`, `Assessments`, `Tangents`, `LearningGauge`, `Feedback`, the course `Advisor` (D59), `Sharing` (D60)) over an owner-scoped `Repository`. They return plain views (`views.py`), never ORM rows. Background work (`background.py`) runs through a `JobQueue` (`jobs.py`). |
 | `tutor/` | Every model task (`Tutor`): writing maps, lessons and questions, grading, discussion, placement, research. Prompts, output schemas, citation numbering, and a fake model for tests and e2e. |
 | `llm/` | Provider connectors behind `StructuredLLM` and `Researcher`; model profiles (which model per task, D32); prices. |
-| `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites and membership (D51), user groups (D55), email sending, plan limits, metering and spend caps, the security log, and a learner's own data: exporting it and deleting the account (`export.py`, `removal.py`, D52). |
+| `accounts/` | Sign-in (`IdentityProvider`), two-step sign-in (`TwoStep`, required for admins), the provider's accounts (`AccountDirectory`, for deleting one), learners and their settings, admins, proven emails, invites and admission (D51, D61), locking, user groups (D55), feature flags (D56), email sending, plan limits, metering and spend caps, the security log, and a learner's own data: exporting it and deleting the account (`export.py`, `removal.py`, D52). |
 | `privacy/` | Asking before personal information goes out (D62): `scanners.py` (layer 1, patterns; layer 2, Amazon Comprehend; redaction) and `guard.py` (`PersonalInfo.check`, called by every route that takes a learner's own words, and the security-log record of their answer). |
+| `legal/` | The terms, privacy policy and the documents they include (`texts/`, Markdown with a version header), the registry of which need agreeing to (`documents.py`), and the agreements themselves (`agreements.py`, D67). |
 | `audit/` | The audit trail (D20), its retention, and the review CLI. |
 | `analytics/` | How the app is used, in aggregate (D70): `activity.py` records minutes of use per learner per day and each release's first start; `engagement.py` turns them into the dashboard's figures (pure); `report.py` reads the rows for it, without the admins. |
 | `admin/` | The admin dashboard's use cases: runtime settings, usage, invites, users (D45), feedback review (D38), its Markdown export in a safe and a full level, and resolving many notes at once (D47, D49). |
@@ -120,7 +121,7 @@ Things worth knowing from that trace:
 
 ## Deployment
 
-`terraform/bootstrap` holds Terraform's state bucket and the role GitHub deploys with; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app; the manual **Plan** and **Deploy** workflows run it, each with its own AWS role (D43, D44). How it fits together and how to run it: [DEPLOY.md](DEPLOY.md) (D41).
+`terraform/bootstrap` holds Terraform's state bucket and the role GitHub deploys with; `terraform/app` is everything else (CloudFront, S3, the ECS server, Cognito, SES, SSM). `deploy/deploy.sh` builds the production images (`backend/Dockerfile.prod`, `deploy/proxy`), applies Terraform and uploads the web app; the manual **Plan** and **Deploy** workflows run it, each with its own AWS role (D43, D44). How it fits together and how to run it: [cloud/](../cloud/README.md) (D41).
 
 ## Glossary
 

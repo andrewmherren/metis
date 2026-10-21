@@ -146,15 +146,15 @@ services:
     depends_on:
       - frontend-e2e
 
-  # Deploying to AWS (docs/DEPLOY.md, TECH_SPEC D41): Terraform and the AWS CLI, with your
-  # AWS profile from ~/.aws (set up in docs/DEPLOY.md, step 6).
+  # Deploying to AWS (docs/cloud, TECH_SPEC D41): Terraform and the AWS CLI, with your AWS
+  # profile from ~/.aws (set up in docs/cloud/first-deployment.md, step 6).
   terraform:
     profiles: ["deploy"]
     image: hashicorp/terraform:1.14.3
     working_dir: /work/terraform/app
     environment:
       # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a
-      # profile it doesn't have breaks its AWS client (docs/DEPLOY.md, step 6).
+      # profile it doesn't have breaks its AWS client (docs/cloud, first deployment step 6).
       AWS_PROFILE: ${DEPLOY_AWS_PROFILE:-}
     # Empty means a profile named "", which doesn't exist: unset it then, for the defaults.
     entrypoint: ["sh", "-c", '[ -n "$$AWS_PROFILE" ] || unset AWS_PROFILE; exec terraform "$$@"', "terraform"]
@@ -168,7 +168,7 @@ services:
     working_dir: /work
     environment:
       # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a
-      # profile it doesn't have breaks its AWS client (docs/DEPLOY.md, step 6).
+      # profile it doesn't have breaks its AWS client (docs/cloud, first deployment step 6).
       AWS_PROFILE: ${DEPLOY_AWS_PROFILE:-}
     # Empty means a profile named "", which doesn't exist: unset it then, for the defaults.
     entrypoint: ["sh", "-c", '[ -n "$$AWS_PROFILE" ] || unset AWS_PROFILE; exec aws "$$@"', "aws"]

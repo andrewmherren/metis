@@ -1,0 +1,83 @@
+# Troubleshooting
+
+Find the message or symptom, then the likely cause and what to do. The messages are the app's own words.
+
+## Getting in
+
+| Learner sees | Likely cause | Do |
+|---|---|---|
+| "We're invite only right now. Have an invite? Log in or create an account with the email it went to." | Not signed in, and the app is invite only | Invite them (Admin > Invites), then they create an account with that email |
+| "We're invite only right now. Check back soon." (signed in) | Their account's email has no open invite | Check the email matches the invite exactly; invite it, or **Send again** if it expired (14 days) |
+| "Confirm your email (account menu, top right) to use your invite." | The email isn't proven yet | Account menu > **Send me a link**, then open it |
+| Cognito's sign-up page refuses them | Not invited, or the app couldn't answer the sign-up check (it refuses when unsure) | Invite them; if they are, check the API is up (`/api/health`) and the Lambda's log |
+| No sign-up code email | SES is still in its sandbox, or Cognito's own sender hit 50 a day | Spam folder first. [First deployment step 14](../cloud/first-deployment.md#d-set-the-app-up-20-minutes) |
+| "That link has expired or was already used." | An old or used verification link | Send a new one from the account menu |
+| "Your sign-in has expired. Please sign in again." | The session ended | Sign in again |
+| "Your account is locked..." | An admin locked it | Admin > Users > **Unlock**, if that's right ([requests.md](requests.md#lock-or-unlock-an-account)) |
+| A plain CloudFront error page (403), before the app loads | They're in, or appear to be in, the EU, EEA or UK (D69), or on a VPN that is | It's intended. A US learner on a VPN can turn it off |
+| "Already authenticated as a different user" (local only) | A leftover Keycloak session | Clear cookies for `localhost:8080` or use a private window |
+
+## Terms
+
+| Learner sees | Likely cause | Do |
+|---|---|---|
+| "Before you continue" or "We've updated our terms" in place of the app | Terms or privacy policy changed materially, or never agreed to | Tick the box and **Agree and continue**. What they'd typed is kept |
+| "That document was just updated. Please read the new version." | The terms changed while they were reading | The box asks again with the new version |
+| The Start button stays grey on the home page | The agreement box isn't ticked, or the topic is empty | Tick it ("I agree to the..., and I'm 18 or older and in the United States") |
+
+## Limits
+
+| Learner sees | Likely cause | Do |
+|---|---|---|
+| "You've made 2 maps without an account..." | The anonymous limit | Create a free account; their maps move into it |
+| "You've reached the limit of 20 maps..." | The account limit | Delete one from My courses, or raise it (Admin > Settings > Limits) |
+| "That's today's tutoring for your account. It resets at midnight (UTC)." | Their daily AI spend cap ($5) | Wait, or raise it in Settings. Check Admin > Usage and cost for why |
+| "That's today's free tutoring without an account..." / "Lots of people are learning without an account today..." | An anonymous cap | Create an account |
+| "The tutor is resting for the day." | The whole app's daily budget ($20) is used up | Everyone is affected. Check Usage and cost for a runaway, then raise the budget if it's real use |
+| "Still working on your last request. One moment, then try again." | One AI request at a time per learner | Wait for the first to finish |
+| "That's a lot of requests at once. Please slow down a little." | 30 changes a minute from one address | Wait a minute |
+| "Too many new learners from your connection today." | 5 new anonymous learners from one address a day | Create an account |
+
+## Learning
+
+| Learner sees | Likely cause | Do |
+|---|---|---|
+| "This looks like personal information" | The check found something like an email, phone or card number | Choose: Cancel, send without it, or Send anyway. A false alarm (a number that's an answer) is fine to send |
+| "Something went wrong drawing the map." / "Drawing the map was interrupted." | The AI failed, or a deploy cut it off | Discard and try again. Interrupted maps are redrawn by themselves after a deploy |
+| "The AI declined to draw a map for this topic." | The provider refused the topic | Rephrase it |
+| "The AI service failed. Please try again." | The provider's API errored or timed out | Try again. Many at once: check the provider's status page and the API log |
+| "The service isn't set up correctly yet." | No model key, or a bad setting | Admin > Model keys and Settings |
+| "Keep going until the tutor is confident, or move on anyway." | Next lesson before 100% | Answer more, or **Move on anyway** |
+| "Choose More questions or Next lesson first." | At 100%, they typed an answer | Pick one of the two |
+| "This changed in the meantime. Reload to see the latest." | Two tabs on the same lesson | Reload |
+| A banner: the app is updating | A deploy (a minute or two) | Wait: requests are resent when it's back, and typed text stays |
+| "...Check whether it went through; your text is still here if not." | The connection dropped mid-send | Look at the conversation; resend if it's not there |
+| "Can't reach the app right now." | The API has been down more than 10 minutes | Check the server: [cloud/operations.md](../cloud/operations.md#looking-at-it) |
+| Lessons too easy or hard | The course's level | Settings (on the map) > Lesson depth; the open lesson offers a rewrite |
+| A wrong fact, or grading that seems unfair | The AI | Ask for a Feedback note with Full context |
+| The learning load is red | Mistakes on mastered ideas, slow starts, or a long day | It's advice. A break or sleep resets it |
+
+## Admins
+
+| Admin sees | Likely cause | Do |
+|---|---|---|
+| "Admin tools need two-step sign-in set up here..." | Two-step isn't set up through the app (or was set up before D48) | Account menu > Two-step sign-in > Set up, then sign out and back in with a code |
+| "Admin tools need a sign-in that used your authenticator's code." | This session signed in before two-step was set up | Sign out and back in |
+| "This is the app's main admin account (ADMIN_EMAIL)..." | Trying to delete or demote the first admin | Change `ADMIN_EMAIL` (a repository secret) and deploy first |
+| A saved model key shows as unreadable | `SECRETS_KEY` was rotated | Enter the key again |
+
+## Alarms
+
+Emails from AWS to `ALERT_EMAIL`. Definitions: [cloud/infrastructure.md](../cloud/infrastructure.md#alarms).
+
+| Alarm | First check | Then |
+|---|---|---|
+| `admin-changes` | Was it you or another admin? The security log (`security --kind admin_settings_changed`, and the other `admin_*` kinds) | If not: lock the account that did it, rotate model keys, review Settings |
+| `two-step-enabled` | Who set it up (security log) | Expected after a new admin joins |
+| `two-step-changes` without `two-step-enabled` | An authenticator changed outside the app | Treat as a stolen token: lock the account, sign it out, have them set up two-step again |
+| `iam-principals` | CloudTrail: who created the role, user or key | A deploy creating something new is normal; anything else, delete it and rotate the deploy role's trust |
+| `unhandled-errors` | `/teacher/api` logs around the time | Fix forward; a learner may need telling |
+| Root sign-in | Was it you? | If not: the root password and MFA, now |
+| GuardDuty | The finding in the console | Follow its guidance; isolate the server if compromised |
+| Image scan | The CVE and package | Usually fixed by the next deploy (images upgrade OS packages at build) |
+| Budget | AWS Billing | Look for something unexpected running |

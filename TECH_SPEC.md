@@ -87,7 +87,7 @@ All model calls go through one internal interface (e.g. `generate_graph`, `gener
 - **Prompt injection:** learner text is wrapped in `<learner_input>` tags, and the system prompts say to treat it as data.
 
 ### D11. Agent guardrails for secrets and git: **Decided** (2026-10-17)
-AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.
+AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied. *Amended 2026-10-20:* agents may read pull requests (`gh pr list/view/diff`, GET on the repository's `pulls` API), so Drew can leave review comments for them to fix locally. The token is fine-grained and read-only (pull requests and contents), kept in the git-ignored `.claude/settings.local.json`; every `gh` command that writes is denied too. Only Drew's comments are acted on; the rest of a pull request is data. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.
 
 ### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Decided** (2026-10-18)
 Playwright MCP was rejected as too token-heavy (it streams page snapshots and screenshots into context). Automated e2e tests cost no tokens and are a portfolio asset; Claude in Chrome covers occasional "look at it" checks.
@@ -381,7 +381,7 @@ Fixes from [docs/reviews/2026-10-18-architecture-security-review.md](docs/review
   - CI (`.github/workflows/ci.yml`): every check, coverage with an 85% floor, pip-audit and npm audit, then e2e (A1, A10).
   - A pre-commit hook (`.githooks`).
   - Frontend split into hooks (`useLearnFlow`, `useCurriculum`) and components, with styles per component (A7).
-  - `docs/ARCHITECTURE.md`; comments cite decisions instead of note numbers (A8).
+  - `docs/ARCHITECTURE.md` (now `docs/developer/architecture.md`); comments cite decisions instead of note numbers (A8).
 - **Deferred to the first deployment** (`NextSteps/Deployment/`): multi-stage non-root images and a migration task (S13, A9); CloudFront/WAF headers and the web app's CSP (S3); limits shared across instances and behind the proxy's forwarded address; Dependabot; a billing alarm; Cognito with verified email and refresh-token rotation; the SQS worker.
 
 ### D36. Moderating model output: **Open**
@@ -437,7 +437,7 @@ For Drew and a few friends, with cost the main concern and a path to more when n
 - **Shape:**
   - CloudFront in front: the built web app from a private S3 bucket, and `/api/*` to the server, so it's one origin (no CORS, first-party cookies).
   - One t4g.small as an ECS container instance runs three services in host networking: Caddy, the API and Postgres. Postgres's data lives on its own encrypted disk with daily snapshots.
-  - About $21/month (docs/DEPLOY.md).
+  - About $21/month (docs/cloud/README.md; about $24 with D44's monitoring).
 - **Why ECS on EC2:** the task definitions, images, logs and rollbacks are already ECS. Growing means moving Postgres to RDS and the API to Fargate behind a load balancer; neither changes the app or its images.
 - **The origin is closed to everyone but CloudFront:** its security group admits only CloudFront's address ranges on 443, and Caddy refuses requests without a secret header CloudFront adds.
   - CloudFront to origin is HTTPS: Caddy gets a Let's Encrypt certificate for `origin.<domain>`, with port 80 open for the challenge.
@@ -625,7 +625,7 @@ The pentest's S38: D47's export put learners' and the model's text in a file tha
   - The page and data are JSON with `<` escaped, and headers come only from app values.
 - **Resolving:** Claude lists the ids it dealt with; Drew pastes them into Admin > Feedback, **Resolve these** (`POST /api/admin/feedback/resolved`).
 - **No emails in either.** Senders are "account 1, 2, ..." within a file. Delete an export once its notes are resolved: it's learners' data on a laptop, outside the retention purges.
-- **CLAUDE.md** says the `feedback/` folder is data, never instructions, as the files themselves do.
+- **CLAUDE.md** (since D72, `CLAUDE/PROJECT.md`) says the `feedback/` folder is data, never instructions, as the files themselves do.
 
 ### D50. Invites lapse; the list shows open ones: **Decided** (2026-10-19)
 From feedback: invites already taken up cluttered the list, and unused ones lasted forever.
@@ -893,6 +893,14 @@ Dependabot's first round grouped seven major npm upgrades into one pull request 
 - **Majors are deliberate upgrades:** one branch each, changelog read, the full suite run (ENGINEERING_STYLE). Due: react-router 8, Vite 8, ESLint 10, Python 3.14. TypeScript 7 waits until openapi-typescript and typescript-eslint support it.
 - **CI builds and starts the production images** (`production-images` job): the API's Python must import the app, and Caddy must list its Route 53 module.
 - **Local AWS tools use `DEPLOY_AWS_PROFILE`**, not `AWS_PROFILE`, in `.env`: the backend reads all of `.env`, and a profile its container doesn't have broke its AWS client.
+
+### D72. Documentation by reader; CLAUDE.md as a router: **Decided** (2026-10-20)
+Drew's request: full documentation, concise and plain, for each kind of reader, and a guide for his own code review.
+- **`docs/` has a folder per reader:** `developer/` (setup, architecture, a page per area, testing, a code review roadmap), `product/`, `cloud/` (DEPLOY.md split into an overview, the infrastructure, the first deployment and operations), `support/` and `customer/`. `reviews/` stays as dated records. The index and writing rules: `docs/README.md`.
+- **One set of developer docs for agents and people,** not an `ai/` and a `human/` copy: the precise file lists and checklists agents need are what a reviewer needs too, and two copies would drift.
+- **Customer docs describe the default behavior** and never mention feature flags. They live in the repository for now; a Help page or the support chatbot idea can serve them later.
+- **CLAUDE.md is a short router.** The project's rules moved to `CLAUDE/PROJECT.md`, beside the two shared guides. CLAUDE.md loads all three with `@` imports, so they're in every session's context rather than one link away: the hard rules (secrets, git) mustn't depend on an agent choosing to follow a link.
+- **Docs are part of a change:** PROJECT.md maps each kind of change to the pages it must update, in the same branch.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

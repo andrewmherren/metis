@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the app to AWS (docs/DEPLOY.md, TECH_SPEC D41, D43, D44). The Plan and Deploy
+# Deploys the app to AWS (docs/cloud, TECH_SPEC D41, D43, D44). The Plan and Deploy
 # workflows (.github/workflows/) run it; it also runs from your machine, in Git Bash:
 #
 #   deploy/deploy.sh prepare  first time only: the DNS zone and image registries; prints the
