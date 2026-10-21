@@ -5,6 +5,12 @@
 # Security updates still come at once.
 #
 # Not covered: the Postgres image in terraform/app/ecs.tf (bump it with the others by hand).
+#
+# Major versions aren't proposed: they break things on purpose, and grouped together they
+# arrived as seven breaking upgrades in one pull request that couldn't even install. Each is
+# done by hand on its own branch, changelog read (CLAUDE/ENGINEERING_STYLE.md). The same goes
+# for a new Python in the images: the build stage's image can't be bumped with it, and a
+# mismatch stops the API from starting.
 
 version: 2
 updates:
@@ -14,6 +20,9 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: [/backend, /deploy/proxy]
@@ -21,6 +30,9 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       images: { patterns: ["*"] }
+    ignore: # same-version patches and digests only (security fixes)
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: uv
     directory: /backend
@@ -28,6 +40,9 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       python: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directories: [/frontend, /e2e]
@@ -35,6 +50,11 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       npm: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node" # follows the Node the images run: 22
+        versions: [">=23"]
 
   - package-ecosystem: terraform
     directories: [/terraform/app, /terraform/bootstrap]
@@ -42,3 +62,6 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       terraform: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

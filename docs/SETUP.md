@@ -101,4 +101,5 @@ docker compose --profile e2e stop              # optional, afterwards
 ## Updating dependencies
 
 - Backend: edit `backend/pyproject.toml`, run `docker compose exec backend uv lock`, then `docker compose build backend && docker compose up -d backend`.
-- Frontend: `docker compose exec frontend npm install <package>@<version>`, then `docker compose build frontend && docker compose up -d -V frontend` (`-V` refreshes the `node_modules` volume).
+- Frontend: `docker compose exec frontend npm install <package>@<version>`, then `docker compose build frontend && docker compose up -d -V frontend` (`-V` refreshes the `node_modules` volume). The e2e stack has its own: `docker compose --profile e2e up -d --build -V frontend-e2e`.
+- Dependabot opens monthly pull requests for patch and minor updates; merge them once CI passes. It never proposes major versions or a new Python for the images (TECH_SPEC D71): do those by hand, one branch each, after reading the changelog.

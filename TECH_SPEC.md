@@ -886,6 +886,13 @@ The admin dashboard's usage tables were costs and counts: they couldn't say whet
 - **Charts:** Recharts 3.10.1 (MIT) in an Engagement tab. Each chart has a line on how to read it, and benchmarks are given only as rough guides, since published ones disagree.
 - **Also (D67 follow-up):** the Users tab shows each learner's agreed versions, a count per document, and a filter for those yet to agree.
 
+### D71. Dependency updates: patches automatic, majors by hand: **Decided** (2026-10-20)
+Dependabot's first round grouped seven major npm upgrades into one pull request whose lockfile couldn't install (TypeScript 7 against openapi-typescript, which needs 5). It also moved the API's runtime image to Python 3.14 while the build stage stayed on 3.12. That image can't import FastAPI, so the API wouldn't start, yet CI was green: CI only built the development images.
+- **Dependabot proposes no major versions** (`.github/dependabot.yml`). For images it proposes only same-version patches and digests, since moving Python means moving both build stages and the tool settings together. `@types/node` stays on Node 22, which the images run.
+- **Majors are deliberate upgrades:** one branch each, changelog read, the full suite run (ENGINEERING_STYLE). Due: react-router 8, Vite 8, ESLint 10, Python 3.14. TypeScript 7 waits until openapi-typescript and typescript-eslint support it.
+- **CI builds and starts the production images** (`production-images` job): the API's Python must import the app, and Caddy must list its Route 53 module.
+- **Local AWS tools use `DEPLOY_AWS_PROFILE`**, not `AWS_PROFILE`, in `.env`: the backend reads all of `.env`, and a profile its container doesn't have broke its AWS client.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

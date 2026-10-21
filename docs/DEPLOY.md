@@ -112,9 +112,9 @@ Your organization signs in through IAM Identity Center, which lives in the **man
    | CLI default output format | `json` |
    | Profile name | `teacher` |
 
-   Then add this line to `.env`, so the Docker tools use the profile:
+   Then add this line to `.env`, so the Docker tools use the profile. It's named `DEPLOY_AWS_PROFILE`, not `AWS_PROFILE`, because the backend reads all of `.env` and would look for a profile it doesn't have. Only these tools use it; the GitHub workflows don't read `.env`.
    ```
-   AWS_PROFILE=teacher
+   DEPLOY_AWS_PROFILE=teacher
    ```
    Check it. The `Account` it shows must be the new account's id, not the management account's:
    ```bash
