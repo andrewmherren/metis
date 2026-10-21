@@ -432,10 +432,11 @@ def test_parked_question_is_answered_briefly_and_parked(client):
     assert body["short_answer"]
 
 
-def test_reviews_come_due_after_a_day(client, clock):
+def test_reviews_come_due_when_the_schedule_says(client, clock):
     cid = start(client)
     pass_concept(client, cid, "foundations")
-    clock.advance(days=1)
+    assert not curriculum(client, cid)["concepts"][0]["review_due"]
+    clock.advance(days=30)  # past any first review (FSRS, D73)
     concepts = {c["key"]: c for c in curriculum(client, cid)["concepts"]}
     assert concepts["foundations"]["review_due"]
     # Finishing the lesson already open (key_terms), the due review comes before new material.

@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.engine import LearnerModel, MasteryPolicy, Standing
+from app.engine import FsrsScheduler, Grade, GradeBands, LearnerModel, MasteryPolicy, Standing
 
 from .conftest import T0
 
@@ -48,12 +48,13 @@ def test_lesson_answers_track_attempts_and_last_seen():
     assert (state.attempts, state.last_seen) == (1, T0 + DAY)
 
 
-def test_passing_schedules_the_first_review():
+def test_passing_schedules_the_first_review_by_how_well_it_went():
     learner = LearnerModel()
-    learn(learner, "shares")
-    assert learner.state("shares").next_review == T0 + DAY
-    assert not learner.is_due_for_review("shares", T0 + DAY - timedelta(seconds=1))
-    assert learner.is_due_for_review("shares", T0 + DAY)
+    learn(learner, "shares")  # two answers at 1.0: easy
+    due = FsrsScheduler().remember(None, Grade.EASY, T0).due
+    assert learner.state("shares").next_review == due
+    assert not learner.is_due_for_review("shares", due - timedelta(seconds=1))
+    assert learner.is_due_for_review("shares", due)
 
 
 def test_reteaching_an_unproven_concept_keeps_it_cleared_until_passed():
@@ -86,23 +87,44 @@ def test_a_failed_check_is_unproven_but_still_cleared():
     assert learner.passed() == frozenset()
 
 
-def test_passed_reviews_double_the_interval_up_to_the_cap():
-    learner = LearnerModel(MasteryPolicy(max_review_interval=timedelta(days=5)))
-    learn(learner, "shares")
-    intervals = []
+def test_a_stronger_answer_puts_the_next_review_further_out():
+    gaps = []
+    for score in (0.7, 0.8, 1.0):  # hard, good, easy
+        due = LearnerModel().record_check("shares", score, T0).next_review
+        assert due is not None
+        gaps.append(due - T0)
+    assert gaps == sorted(gaps) and len(set(gaps)) == 3
+
+
+def test_each_remembered_review_comes_back_later_than_the_last():
+    learner = LearnerModel()
+    learner.record_check("shares", 0.8, T0)
+    gaps = []
     for _ in range(4):
         now = learner.state("shares").next_review
         assert now is not None
-        intervals.append(learner.record_check("shares", 1.0, now).review_interval)
-    assert intervals == [2 * DAY, 4 * DAY, 5 * DAY, 5 * DAY]
+        due = learner.record_check("shares", 0.8, now).next_review
+        assert due is not None
+        gaps.append(due - now)
+    assert gaps == sorted(gaps) and gaps[0] < gaps[-1]
+    assert gaps[-1] <= timedelta(days=FsrsScheduler().maximum_interval_days)
 
 
-def test_failed_review_becomes_unproven_not_relearning():
+def test_failed_review_becomes_unproven_and_its_memory_takes_the_lapse():
     learner = LearnerModel()
-    learn(learner, "shares")
-    state = learner.record_check("shares", 0.0, T0 + DAY)
+    learner.record_check("shares", 0.8, T0)
+    due = learner.state("shares").next_review
+    assert due is not None
+    state = learner.record_check("shares", 0.0, due)
     assert state.standing is Standing.UNPROVEN
     assert "shares" in learner.cleared()
+    assert state.next_review is None  # no reviews while "keep practicing": verification
+    assert state.memory is not None and state.memory.last_review == due
+
+    passed_again = learner.record_check("shares", 0.8, due + DAY).next_review
+    fresh = LearnerModel().record_check("other", 0.8, due + DAY).next_review
+    assert passed_again is not None and fresh is not None
+    assert passed_again - (due + DAY) <= fresh - (due + DAY)  # a lapse isn't forgotten
 
 
 def test_practicing_a_passed_concept_counts_as_a_check():
@@ -163,7 +185,6 @@ def test_scores_outside_zero_to_one_are_rejected(score):
     [
         {"learning_rate": 0},
         {"mastery_threshold": 1.5},
-        {"first_review_interval": timedelta(days=90)},
     ],
 )
 def test_invalid_policies_are_rejected(kwargs):
@@ -171,15 +192,47 @@ def test_invalid_policies_are_rejected(kwargs):
         MasteryPolicy(**kwargs)
 
 
-def test_a_missed_retrieval_check_brings_the_review_forward_without_undoing_the_pass():
+def test_the_check_pass_mark_is_the_lowest_review_grade():
+    policy = MasteryPolicy(grades=GradeBands(hard=0.6, good=0.8, easy=0.95))
+    assert policy.passing_score == 0.6
+    assert LearnerModel(policy).record_check("shares", 0.65, T0).standing is Standing.PASSED
+
+
+def test_an_early_review_counts_as_a_review_but_a_miss_never_undoes_the_pass():
     learner = LearnerModel()
-    learner.record_check("shares", 1.0, T0)
+    learner.record_check("shares", 0.8, T0)
     scheduled = learner.state("shares").next_review
+    assert scheduled is not None
 
-    learner.record_retrieval("shares", 0.9, T0 + timedelta(hours=1))
-    assert learner.state("shares").next_review == scheduled  # a pass changes nothing
+    early = T0 + timedelta(hours=20)
+    learner.record_early_review("shares", 0.9, early)
+    passed_due = learner.state("shares").next_review
+    assert passed_due is not None and passed_due > scheduled  # it counted as a review
 
-    later = T0 + timedelta(hours=2)
-    learner.record_retrieval("shares", 0.2, later)
-    assert learner.standing("shares") is Standing.PASSED
-    assert learner.state("shares").next_review == later
+    missed = LearnerModel()
+    missed.record_check("shares", 0.8, T0)
+    missed.record_early_review("shares", 0.2, early)
+    assert missed.standing("shares") is Standing.PASSED  # tired, not forgotten
+    missed_due = missed.state("shares").next_review
+    assert missed_due is not None and missed_due < passed_due  # but it comes back sooner
+
+
+def test_an_early_review_of_something_not_learned_changes_no_schedule():
+    learner = LearnerModel()
+    state = learner.record_early_review("shares", 0.9, T0)
+    assert (state.standing, state.memory, state.attempts) == (Standing.NEW, None, 1)
+
+
+def test_confirming_a_skipped_concept_schedules_its_first_review():
+    learner = LearnerModel()
+    learner.skip("shares")
+    assert learner.confirm("shares", T0)
+    assert learner.state("shares").next_review == FsrsScheduler().remember(None, Grade.GOOD, T0).due
+    assert not learner.confirm("shares", T0)  # only skipped ones
+
+
+def test_recall_fades_after_a_review_and_is_certain_without_a_memory():
+    learner = LearnerModel()
+    assert learner.recall("shares", T0) == 1.0
+    learner.record_check("shares", 0.8, T0)
+    assert learner.recall("shares", T0 + 30 * DAY) < learner.recall("shares", T0 + DAY)

@@ -10,7 +10,9 @@ from app.accounts import SecurityKind, record_security
 from app.audit.context import set_ids
 from app.domain import Complexity, CurriculumStatus, LinkSource
 from app.engine import (
+    REVIEW_LIMITS,
     BranchMode,
+    ReviewMode,
     Standing,
     lessons_to_goal,
     priorities,
@@ -136,8 +138,19 @@ class Curricula(UseCase):
         branch_mode: str | None = None,
         resource_links: str | None = None,
         complexity: str | None = None,
+        review_mode: str | None = None,
+        review_limit: int | None = None,  # 0: no limit; None: unchanged
     ) -> CurriculumView:
         curriculum = self._map(curriculum_id, active=False).curriculum
+        if review_mode is not None:
+            if review_mode not in set(ReviewMode):
+                raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="reviews")
+            curriculum.review_mode = review_mode
+        if review_limit is not None:
+            limit = review_limit or None
+            if limit not in REVIEW_LIMITS:
+                raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="reviews a day")
+            curriculum.review_limit = limit
         if branch_mode is not None:
             curriculum.branch_mode = branch_mode_of(branch_mode)
         if resource_links is not None:
@@ -171,6 +184,8 @@ class Curricula(UseCase):
             "topic": curriculum.topic,
             "status": curriculum.status.value,
             "branch_mode": curriculum.branch_mode,
+            "review_mode": curriculum.review_mode,
+            "review_limit": curriculum.review_limit,
             "focus": curriculum.focus_concept,
             "focus_area": curriculum.focus_area,
             "probe_results": curriculum.probe_results,

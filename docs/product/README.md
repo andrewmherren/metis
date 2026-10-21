@@ -49,9 +49,8 @@ Planned next stages: [TECH_SPEC.md §3](../../TECH_SPEC.md#3-staged-plan).
 | **Idea** | One concept on the map. Each has a short summary and why it matters |
 | **Area** | A branch of the map, such as "Taxes" in a course on investing |
 | **Lesson** | A short explanation of one idea with an example, then questions on it |
-| **Quick check** | One question with no lesson: a refresher, a review, or a question before a lesson |
-| **Refresher** | A quick question on something already learned, mixed in every few lessons |
-| **Review** | A refresher that's due: spaced further apart each time it's remembered |
+| **Quick check** | One question with no lesson: a review, a check on a skipped idea, or a question before a lesson |
+| **Review** | A question on something already learned, as it starts to fade. The better it's remembered, the longer until the next. Sometimes one comes a little early, between due ones |
 | **Learned / Skipped ahead / Keep practicing** | Where the learner is with an idea. "Skipped ahead" means they showed they know something harder, so this one's assumed. "Keep practicing" means they moved on before mastering it |
 | **Your understanding** | The meter in a lesson: 100% means the idea is learned |
 | **Learning load** | A gauge of how close the learner is to diminishing returns today |

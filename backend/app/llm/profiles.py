@@ -26,7 +26,7 @@ class Task(StrEnum):
     MAP = "map"  # drawing a topic's concept map
     SCORING = "scoring"  # importance scores for maps made before scores existed
     LESSON = "lesson"  # writing a lesson
-    QUESTION = "question"  # a standalone check question: refreshers, reviews, "More questions"
+    QUESTION = "question"  # a standalone check question: reviews, checks, "More questions"
     GRADING = "grading"  # grading answers in a check conversation
     DISCUSSION = "discussion"  # answering the learner's own questions during a lesson
     PLACEMENT = "placement"  # the brief placement assessment

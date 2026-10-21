@@ -5,7 +5,7 @@ A tutor for any subject. Tell it what you want to learn, and it maps the subject
 | Page | Read it for |
 |---|---|
 | This page | Your first course, in five minutes |
-| [learning.md](learning.md) | Lessons, questions, the map, refreshers, and getting help along the way |
+| [learning.md](learning.md) | Lessons, questions, the map, reviews, and getting help along the way |
 | [courses.md](courses.md) | Your courses: continuing, sharing and deleting them |
 | [account.md](account.md) | Signing in, two-step sign-in, your settings, your data |
 | [faq.md](faq.md) | Common questions, and what to do when something's not right |

@@ -368,7 +368,7 @@ function LessonBar({
 }
 
 /** Answer the check, or ask the tutor something. Lessons have it in their bar; quick checks
- * have it on its own (feedback: asking during a refresher). */
+ * have it on its own (feedback: asking during a review). */
 function ModeSwitch({
   lesson,
   mode,

@@ -5,49 +5,19 @@ from datetime import timedelta
 
 import pytest
 
-from app.accounts import Learners
 from app.domain import CurriculumStatus
 from app.learning import (
     Conflict,
     Curricula,
     CurriculumGenerator,
     CurriculumScorer,
-    LearningPolicies,
     Lessons,
     Path,
 )
 from app.learning.background import STALE_AFTER, resume_interrupted_generation
-from app.llm.profiles import PROFILES, TaskModels, TierModels
 from app.models import ConceptRow, CurriculumRow, LessonRow
-from app.tutor import Tutor
 
 GOOD = "a long and thoughtful answer that clearly explains the idea in my own words here"
-
-
-@pytest.fixture
-def tutor(llm) -> Tutor:
-    return Tutor(llm, TaskModels(PROFILES["mixed"], TierModels("s", "f")))
-
-
-@pytest.fixture
-def principal(session, clock):
-    return Learners(session, clock, None).create_anonymous()[0]
-
-
-@pytest.fixture
-def make(session, tutor, clock, principal):
-    def make(cls):
-        return cls(session, tutor, clock, LearningPolicies(), principal)
-
-    return make
-
-
-@pytest.fixture
-def curriculum_id(session, tutor, clock, make):
-    view = make(Curricula).start("stock investing")
-    CurriculumGenerator(lambda: nullcontext(session), tutor, clock).run(view.id)
-    make(Curricula).approve(view.id, "branch")
-    return view.id
 
 
 def test_no_transaction_is_open_while_the_tutor_writes(session, tutor, make, curriculum_id):

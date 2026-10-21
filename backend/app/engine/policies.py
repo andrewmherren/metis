@@ -111,7 +111,7 @@ def verification_cadence(every_n_lessons: int = 3) -> VerificationCadence:
 
 class RetrievalPolicy(Protocol):
     def is_due(self, lessons_since_last_retrieval: int, zone: Zone) -> bool:
-        """Whether to weave in a quick refresher on something already learned."""
+        """Whether to weave in an early review of something already learned (D73)."""
         ...
 
 

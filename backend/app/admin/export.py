@@ -38,6 +38,7 @@ from app.domain import ConceptStatus, CurriculumStatus, FeedbackContext
 from app.engine.learner import Standing
 from app.engine.load import Zone
 from app.engine.picker import Reason
+from app.engine.reviews import ReviewMode
 from app.llm.research import Source
 from app.tutor import resources as tutor_resources
 from app.tutor import schemas as tutor_schemas
@@ -190,7 +191,8 @@ _FIELDS = frozenset(
         # what `sensitive` holds (a length marker below "full"; text at "full")
         *("system", "prompt", "output", "message", "traceback", "topic", "question", "answer"),
         *("short_answer", "follow_up", "round", "feedback", "misconceptions", "conversation"),
-        *("level", "note"),
+        *("level", "note", "last_reason", "reviews_today", "next_at", "review_mode"),
+        "review_limit",
         # feedback context: the browser's and the map's
         *("client", "curriculumId", "lessonId", "phase", "lastAction", "viewport"),
         *("snapshot", "open_session", "lesson_id", "messages", "role", "text", "mode"),
@@ -213,6 +215,7 @@ _APP_VALUES = frozenset(
     {
         *("status", "error", "code", "task", "provider", "model", "effort", "reason"),
         *("branch_mode", "load_zone", "standing", "before", "after", "role", "mode"),
+        *("last_reason", "review_mode"),
         "standing_changes",  # "learning → passed"
     }
 )
@@ -221,13 +224,16 @@ _APP_VALUES = frozenset(
 _ENUM_VALUES = frozenset(
     {
         *get_args(ConceptStatus),
-        *(e.value for enum in (CurriculumStatus, Standing, Zone, Reason) for e in enum),
+        *(e.value for enum in (CurriculumStatus, Standing, Zone, Reason, ReviewMode) for e in enum),
     }
 )
 _METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 # What the browser says it was showing (frontend/src/hooks/useLearnFlow.ts).
 _PHASES = frozenset(
-    {"loading", "assessment", "error", "done", "choice", "lesson", "lesson (finished)", "revisit"}
+    {
+        *("loading", "assessment", "error", "done", "choice", "lesson", "lesson (finished)"),
+        *("revisit", "rest"),
+    }
 )
 _WORD = r"[A-Za-z][A-Za-z0-9_.\-]{0,63}"
 _APP_VALUE = re.compile(rf"^{_WORD}( → {_WORD})?$")

@@ -8,8 +8,10 @@ seconds an LLM can take. The results are written in a short new transaction afte
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, time, timedelta
 from functools import cached_property
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
@@ -47,11 +49,27 @@ class Gauge:
         self._reading = None
 
 
+@dataclass(frozen=True)
+class Day:
+    """Today, as a calendar day in the app's time zone (ANALYTICS_TIME_ZONE): the daily
+    review limit counts within it (TECH_SPEC D73), as the engagement charts do (D70)."""
+
+    start: datetime
+    end: datetime
+
+    @classmethod
+    def of(cls, now: datetime, zone: ZoneInfo) -> "Day":
+        local = now.astimezone(zone)
+        start = datetime.combine(local.date(), time(), zone)
+        end = datetime.combine(local.date() + timedelta(days=1), time(), zone)
+        return cls(start.astimezone(UTC), end.astimezone(UTC))
+
+
 class MapContext:
     """A curriculum with its graph, learner model and picker state, each loaded once."""
 
-    def __init__(self, repo: Repository, curriculum: CurriculumRow, gauge: Gauge) -> None:
-        self._repo, self._gauge = repo, gauge
+    def __init__(self, repo: Repository, curriculum: CurriculumRow, gauge: Gauge, day: Day) -> None:
+        self._repo, self._gauge, self._day = repo, gauge, day
         self.curriculum = curriculum
         self.id: uuid.UUID = curriculum.id
 
@@ -72,10 +90,16 @@ class MapContext:
                 focus_area=self.curriculum.focus_area,
                 last_concept=self._repo.last_finished_concept(self.id),
             ),
-            lessons_since_verification=self._repo.finished_since_last(self.id, Reason.VERIFY),
-            lessons_since_retrieval=self._repo.finished_since_last(self.id, Reason.RETRIEVAL),
+            lessons_since_verification=self._repo.lessons_since_last(self.id, Reason.VERIFY),
+            lessons_since_retrieval=self._repo.lessons_since_last(self.id, Reason.RETRIEVAL),
             load_zone=self._gauge.reading().zone,
+            last_reason=self._repo.last_finished_reason(self.id),
+            reviews_today=self._repo.reviews_finished_since(self.id, self._day.start),
         )
+
+    @property
+    def day(self) -> Day:
+        return self._day
 
     def forget_learner(self) -> None:
         """Drop cached state so the next access reloads it (e.g. in a new transaction)."""
@@ -110,7 +134,8 @@ class UseCase:
             repo.active_curriculum(curriculum_id) if active else repo.curriculum(curriculum_id)
         )
         set_ids(curriculum_id=curriculum.id)
-        return MapContext(repo, curriculum, self._gauge)
+        day = Day.of(self._clock(), ZoneInfo(self._policies.time_zone))
+        return MapContext(repo, curriculum, self._gauge, day)
 
     def _sibling[T: "UseCase"](self, cls: type[T]) -> T:
         """Another use case for the same request and learner."""

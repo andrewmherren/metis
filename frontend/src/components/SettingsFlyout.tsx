@@ -35,6 +35,22 @@ const LINK_SOURCES: { value: LinkSource; title: string; description: string }[] 
   },
 ];
 
+// How due reviews are spread through the day (TECH_SPEC D73).
+const REVIEW_MODES: { value: Curriculum["review_mode"]; title: string; description: string }[] = [
+  {
+    value: "between_lessons",
+    title: "Between lessons",
+    description: "One review, then a lesson, then the next review.",
+  },
+  {
+    value: "all_at_once",
+    title: "All at once",
+    description: "Every review that's due first, then new lessons.",
+  },
+];
+type ReviewLimit = 0 | 3 | 5 | 10;
+const REVIEW_LIMITS: ReviewLimit[] = [3, 5, 10, 0]; // 0: no limit
+
 interface Props {
   curriculum: Curriculum;
   onChanged: () => void;
@@ -87,6 +103,50 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
             Applies from the next lesson; an open lesson offers to be rewritten.
           </p>
 
+          <h2>Reviews</h2>
+          <div className="mode-picker" role="radiogroup" aria-label="Reviews">
+            {REVIEW_MODES.map((option) => (
+              <label
+                key={option.value}
+                className={`mode ${curriculum.review_mode === option.value ? "selected" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="review-mode"
+                  checked={curriculum.review_mode === option.value}
+                  onChange={async () => {
+                    await api.updateSettings(curriculum.id, { review_mode: option.value });
+                    onChanged();
+                  }}
+                />
+                <strong>{option.title}</strong>
+                <span className="muted small">{option.description}</span>
+              </label>
+            ))}
+          </div>
+          <label className="small review-limit">
+            At most{" "}
+            <select
+              value={curriculum.review_limit}
+              onChange={async (e) => {
+                const limit = Number(e.target.value) as ReviewLimit;
+                await api.updateSettings(curriculum.id, { review_limit: limit });
+                onChanged();
+              }}
+            >
+              {REVIEW_LIMITS.map((limit) => (
+                <option key={limit} value={limit}>
+                  {limit === 0 ? "no limit" : limit}
+                </option>
+              ))}
+            </select>{" "}
+            reviews a day
+          </label>
+          <p className="muted small">
+            Reviews bring back ideas you've learned just as they start to fade. The ones you're
+            likeliest to have forgotten come first.
+          </p>
+
           <h2>Links in "Resources"</h2>
           <div className="mode-picker" role="radiogroup">
             {LINK_SOURCES.map((option) => (
@@ -108,7 +168,6 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
               </label>
             ))}
           </div>
-
 
           <div className="actions">
             <button className="secondary" disabled title="Coming soon">

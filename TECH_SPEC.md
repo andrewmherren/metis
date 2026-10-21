@@ -97,7 +97,7 @@ Playwright MCP was rejected as too token-heavy (it streams page snapshots and sc
 Implemented in `backend/app/engine/` as pure, deterministic Python: no I/O, no LLM calls, and callers pass `now` instead of the engine reading the clock.
 - **Graph:** an immutable DAG. Duplicate ids, self-loops, unknown prerequisites and cycles are rejected on construction, because LLM output can't be trusted. Teaching order is a topological sort that breaks ties by the author's listed order.
 - **Mastery:** an exponential moving average of graded scores (learning rate 0.6, mastered at ≥ 0.75), so two strong answers in a row are needed to master a concept. *Revised 2026-10-17 from 0.8: the step 6 end-to-end tests showed that realistic strong grades (~0.9, not 1.0) needed three answers at 0.8.* Chosen over Bayesian Knowledge Tracing for Stage 1 because it's simple to explain and tune.
-- **Reviews:** a doubling interval (1 day, capped at 60). A failed review can drop a concept back to "learning."
+- **Reviews:** a doubling interval (1 day, capped at 60). A failed review can drop a concept back to "learning." *Superseded by D73 (2026-10-21): FSRS schedules reviews.*
 - **Picker priority:** due reviews (most overdue first), then unfinished concepts (weakest first), then new concepts (teaching order). Every pick requires mastered prerequisites, so a slipped foundation is relearned before anything built on it.
 - **Swappable:** all tuning lives in `MasteryPolicy`, and the picker only uses the learner model's public queries, so BKT or FSRS can replace the mastery model later.
 - **Known gap:** a learner who keeps failing one concept loops on it. "Stuck" detection is deferred until real usage shows whether it's needed.
@@ -271,7 +271,7 @@ From dev note #253 and Drew's minimal spec. The gauge is advisory: it never stop
   - *Sessions* are split by 30-minute pauses.
   - *Self-reported sleep and attention probes* are left out for now (Drew).
 - **Latency** is measured by the client: from the question appearing to the first keystroke, not counting time the page was hidden. Time to start reflects thinking; total time mostly reflects how much was written.
-- **Retrieval checks** (`Reason.RETRIEVAL`, the `RetrievalPolicy` protocol): a quick refresher on a passed concept, the one closest to its review, never the one just learned.
+- **Retrieval checks** (`Reason.RETRIEVAL`, the `RetrievalPolicy` protocol): a quick refresher on a passed concept, the one closest to its review, never the one just learned. *Superseded by D73 (2026-10-21): refreshers became early reviews, which count as reviews and come only when none is due.*
   - They're woven in every 4 lessons (`RETRIEVE_EVERY_N_LESSONS`), which also feeds the primary signal. When the gauge leaves green, they come every 2 lessons as an attention reset.
   - A miss brings the next review forward, but never undoes the pass: a tired miss isn't forgetting.
 - **Data:** `study_events`, one row per learner message, kept apart from the audit trail because it's product data with its own lifetime. Deleting a map deletes its rows.
@@ -902,6 +902,19 @@ Drew's request: full documentation, concise and plain, for each kind of reader, 
 - **CLAUDE.md is a short router.** The project's rules moved to `CLAUDE/PROJECT.md`, beside the two shared guides. CLAUDE.md loads all three with `@` imports, so they're in every session's context rather than one link away: the hard rules (secrets, git) mustn't depend on an agent choosing to follow a link.
 - **Docs are part of a change:** PROJECT.md maps each kind of change to the pages it must update, in the same branch.
 
+### D73. Reviews: FSRS decides when, the course decides how many and in what order: **Decided** (2026-10-21)
+From feedback notes 21-23. Everything learned one day fell due together the next morning, and the picker served every due review before any lesson, with no limit. A refresher (D26) picked GDPR because it was closest to its review, in fact already due; passing it changed nothing, so half an hour later the same idea came back as its review. And "every 3rd/4th lesson" counted reviews too, so quick checks set each other off.
+- **Two questions, two interfaces.**
+  - *When is an idea due?* A `ReviewScheduler` (`engine/memory.py`). The default is FSRS (`fsrs` 6.3.2, MIT; Anki's default since 2023), which models each memory's stability from its history of grades: a strong answer pushes the next review further out, a lapse brings it closer and is remembered. In whole days, with its minute-scale learning steps and its random spreading off, so the engine stays deterministic. Desired retention 90%, at most a year. `DoublingScheduler` (D13's rule) stays for comparison.
+  - *Which due reviews happen now?* A `ReviewDistribution` (`engine/reviews.py`), chosen per course by the learner in its settings: **Between lessons** (default: one review, then a lesson, then the next; back to back only when there's no lesson to give) or **All at once**, and a daily limit of 3, 5 (default), 10 or none. Days are calendar days in `ANALYTICS_TIME_ZONE`.
+- **Grades:** our 0-1 scores map to FSRS's Again, Hard, Good, Easy by bands that follow the grader's rubric: under 0.7 Again (also a check's pass mark), under 0.8 Hard, under 0.95 Good (correct after a follow-up), otherwise Easy. Hardcoded in `GradeBands`, like the other defaults: Drew chose per-course options over admin settings.
+- **Order:** the due review the learner is likeliest to have forgotten (FSRS's recall chance) comes first, so one held back by yesterday's limit comes before one first due today.
+- **Refreshers become early reviews** (replacing D26's retrieval checks): the same cadence (every 4 lessons, every 2 off green), but only when no review is due, never on an idea that's already due, and passing one counts as its review. A miss still never undoes the pass: it lapses the memory, bringing the next review closer. They count toward the daily limit, and the screen calls both "Review".
+- **"Every N lessons" counts lessons only** (verification and early reviews), not quick checks.
+- **Rest:** with today's limit reached and nothing new to learn, or everything learned and the next review later, the course says so and when more come (`Rest` from the picker, `kind: "rest"` in the API) instead of "You've learned everything".
+- **Migration:** existing schedules carry over: the due date stays, the old interval becomes the stability, difficulty starts mid-scale.
+- **Alternatives considered:** score-aware doubling of our own (simpler to explain, but FSRS is the evidence-based standard and D13 had named it); a daily cap alone (reviews would still come in a block); spreading due dates with seeded jitter (Drew preferred the distribution policy to decide); keeping refreshers separate but filtered (two mechanisms for one job, which is what caused the repeat).
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
@@ -920,7 +933,7 @@ Planned evals: grader agreement with a hand-graded answer set (top quality risk:
 
 ## 6. Open questions
 
-- Knowledge-tracing model: revisit BKT or FSRS after the Stage 1 gate (an EMA is used for now; see D13).
+- Knowledge-tracing model: revisit BKT after the Stage 1 gate (lesson mastery is an EMA, D13; review scheduling is FSRS since D73).
 - Graph rendering library (React Flow?).
 - Data model for concept graphs: per-user copies vs. shared topic graphs, plus versioning for curriculum review (D15).
 - Research phase: which search mechanism (Claude web search vs. a search API usable with any provider), and how much research to do before showing the learner a map.

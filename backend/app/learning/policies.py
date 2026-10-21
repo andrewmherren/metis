@@ -24,6 +24,7 @@ class LearningPolicies:
     gauge: LoadGauge = field(default_factory=load_gauge)  # the learning gauge (D26)
     usage: UsagePolicy = field(default_factory=PlanLimits)  # limits by learner/plan (D27)
     continuous_placement: bool = True  # reassess after each lesson learned (D24)
+    time_zone: str = "America/Chicago"  # where a day starts, for the daily review limit (D73)
 
 
 def build_policies(settings: Settings) -> LearningPolicies:
@@ -45,4 +46,5 @@ def build_policies(settings: Settings) -> LearningPolicies:
             settings.anonymous_budget_usd,
         ),
         continuous_placement=settings.continuous_placement,
+        time_zone=settings.analytics_time_zone,
     )

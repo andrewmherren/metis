@@ -33,9 +33,9 @@ def why(code: WhyCode | None, area: str) -> str:
         case WhyCode.PROBE:
             return "Checking what you already know, so the lesson starts at the right level."
         case WhyCode.RETRIEVAL:
-            return "A quick refresher on something you learned earlier: recalling helps it stick."
+            return "A quick review, a little early: recalling it before it fades helps it stick."
         case WhyCode.RETRIEVAL_RESET:
-            return "A quick refresher on something you know, to reset your focus."
+            return "A quick review of something you know, to reset your focus."
         case WhyCode.PRACTICE:
             return "You chose to practice this."
     return ""

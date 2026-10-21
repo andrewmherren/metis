@@ -9,7 +9,7 @@ const PAST_LABELS: Record<PastSession["reason"], string> = {
   review: "Review",
   verify: "Check",
   probe: "Question before a lesson",
-  retrieval: "Refresher",
+  retrieval: "Review",
 };
 
 /** A learned concept as the learner left it (TECH_SPEC D34): the lesson still takes questions. */
@@ -65,14 +65,14 @@ export default function RevisitPanel({
   );
 }
 
-/** Refreshers and other sessions on a learned concept, collapsed until wanted. */
+/** Reviews and other sessions on a learned concept, collapsed until wanted. */
 function EarlierSessions({ sessions }: { sessions: PastSession[] }) {
   if (sessions.length === 0) return null;
   return (
     <details className="earlier-sessions">
       <summary className="small">
         {sessions.length === 1 ? "1 other session" : `${sessions.length} other sessions`} on
-        this idea (refreshers and checks)
+        this idea (reviews and checks)
       </summary>
       {sessions.map((session, i) => (
         <section key={i} className="earlier-session">

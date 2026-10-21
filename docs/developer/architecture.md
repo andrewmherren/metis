@@ -132,8 +132,8 @@ Things worth knowing from that trace:
 | **Focus** | A concept the learner chose to learn; the picker works toward it. |
 | **Probe** | A quick question on a prerequisite before teaching a chosen concept (D19). |
 | **Verify** | A quick check on a skipped concept, every few lessons (D17). |
-| **Review / retrieval** | Questions on learned concepts: reviews when due, refreshers woven in (more when tired, D26). |
-| **Quick check** | Any one-round session (probe, verify, review, retrieval): a question, no lesson. |
+| **Review** | A question on a learned concept when FSRS says it's due, spread through the day by the course's settings; an early review ("retrieval") comes every few lessons when none is due (D73). |
+| **Quick check** | Any one-round session (probe, verify, review, early review): a question, no lesson. |
 | **Round** | One check question and the conversation about it, ending in a grade. |
 | **Gauge zone** | The learning gauge's reading: green, yellow, red (D26). |
 | **Parked question** | A question about a later concept, saved for that lesson. |

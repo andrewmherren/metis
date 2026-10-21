@@ -16,3 +16,21 @@ test("the corner switch changes the theme at once, and it's remembered", async (
 
   await deleteMap(page, id);
 });
+
+test("a course's reviews can come all at once, with another daily limit", async ({ page }) => {
+  const id = await startMap(page, "e2e: how bridges stand");
+
+  await page.getByRole("button", { name: "⚙ Settings" }).click();
+  const reviews = page.getByRole("radiogroup", { name: "Reviews" });
+  await expect(reviews.getByRole("radio", { name: /Between lessons/ })).toBeChecked();
+  await reviews.getByText("All at once").click();
+  await expect(reviews.getByRole("radio", { name: /All at once/ })).toBeChecked(); // saved
+  await page.getByRole("combobox", { name: /reviews a day/ }).selectOption("10");
+
+  await page.reload();
+  await page.getByRole("button", { name: "⚙ Settings" }).click();
+  await expect(reviews.getByRole("radio", { name: /All at once/ })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: /reviews a day/ })).toHaveValue("10");
+
+  await deleteMap(page, id);
+});

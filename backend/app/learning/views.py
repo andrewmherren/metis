@@ -12,7 +12,7 @@ from enum import StrEnum
 from typing import Literal
 
 from app.domain import Complexity, ConceptStatus, CurriculumStatus, LinkSource, Message
-from app.engine import BranchMode, Reason, RouteTag
+from app.engine import BranchMode, Reason, ReviewMode, RouteTag
 
 
 class WhyCode(StrEnum):
@@ -25,7 +25,7 @@ class WhyCode(StrEnum):
     VERIFY = "verify"
     PROBE = "probe"
     RETRIEVAL = "retrieval"
-    RETRIEVAL_RESET = "retrieval_reset"  # a refresher because the gauge left green
+    RETRIEVAL_RESET = "retrieval_reset"  # an early review because the gauge left green
     PRACTICE = "practice"  # the learner clicked something they've already passed
 
 
@@ -61,6 +61,8 @@ class CurriculumView(CurriculumSummaryView):
     branch_mode: BranchMode
     resource_links: LinkSource
     complexity: Complexity
+    review_mode: ReviewMode  # how due reviews are spread (D73)
+    review_limit: int | None  # reviews a day; None: no limit
     focus_concept: str | None
     current_concept: str | None
     concepts: list[ConceptView]
@@ -98,7 +100,7 @@ class ChoiceView:
 class UpNext:
     """A preview of the step after the current lesson (a hint; nothing is decided yet)."""
 
-    kind: Literal["lesson", "choice", "done"]
+    kind: Literal["lesson", "choice", "rest", "done"]
     concept_key: str | None = None
     reason: Reason | None = None
     options: tuple[str, ...] = ()  # at a choice
@@ -143,7 +145,7 @@ class SessionView:
 
 @dataclass(frozen=True)
 class PastSession:
-    """A finished session shown when the learner revisits a concept: a refresher, say."""
+    """A finished session shown when the learner revisits a concept: a review, say."""
 
     reason: Reason
     finished_at: datetime
@@ -192,4 +194,12 @@ class AssessmentView:
     placed: list[str] = field(default_factory=list)  # concepts now "skipped ahead"
 
 
-NextResult = SessionView | ChoiceView | None
+@dataclass(frozen=True)
+class RestView:
+    """Nothing to do in this course right now (TECH_SPEC D73)."""
+
+    limit_reached: bool  # today's reviews are done
+    next_at: datetime | None  # when there's something again: tomorrow, or the next review
+
+
+NextResult = SessionView | ChoiceView | RestView | None

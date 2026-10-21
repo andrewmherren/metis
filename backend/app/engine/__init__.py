@@ -34,11 +34,23 @@ from app.engine.load import (
     Zone,
     load_gauge,
 )
+from app.engine.memory import (
+    DoublingScheduler,
+    FsrsScheduler,
+    Grade,
+    GradeBands,
+    Memory,
+    ReviewScheduler,
+    review_scheduler,
+)
 from app.engine.picker import (
+    LESSONS,
+    REVIEWS,
     NextStep,
     PathPolicies,
     PickerState,
     Reason,
+    Rest,
     path_policies,
     peek_after,
     pick_next_concept,
@@ -70,9 +82,35 @@ from app.engine.priority import (
     suggest,
 )
 from app.engine.probing import FrontierProbe, ProbeStrategy, apply_probe, gaps, probe_strategy
+from app.engine.reviews import (
+    DEFAULT_REVIEW_LIMIT,
+    REVIEW_LIMITS,
+    AllAtOnce,
+    BetweenLessons,
+    ReviewDistribution,
+    ReviewMode,
+    review_distribution,
+)
 from app.engine.session import QUICK_CHECKS, RoundOutcome, SessionPolicy, is_quick_check
 
 __all__ = [
+    "DEFAULT_REVIEW_LIMIT",
+    "LESSONS",
+    "REVIEWS",
+    "REVIEW_LIMITS",
+    "AllAtOnce",
+    "BetweenLessons",
+    "DoublingScheduler",
+    "FsrsScheduler",
+    "Grade",
+    "GradeBands",
+    "Memory",
+    "Rest",
+    "ReviewDistribution",
+    "ReviewMode",
+    "ReviewScheduler",
+    "review_distribution",
+    "review_scheduler",
     "MAX_KEY_POINTS",
     "CheckPolicy",
     "GradedRound",

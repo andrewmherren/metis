@@ -16,10 +16,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.domain import CurriculumStatus, Message
-from app.engine import LearnerModel, Reason, StudyEvent
+from app.engine import LESSONS, REVIEWS, LearnerModel, Reason, StudyEvent
 from app.errors import ErrorCode
 from app.learning.errors import Conflict, NotFound
 from app.learning.mapping import apply_state, learner_from_rows
+from app.learning.views import WhyCode
 from app.models import (
     AssessmentRow,
     ConceptStateRow,
@@ -207,8 +208,18 @@ class Repository:
             .limit(1)
         )
 
-    def finished_since_last(self, curriculum_id: uuid.UUID, reason: Reason) -> int:
-        """Sessions finished since the last one of this kind (or ever, if there was none)."""
+    def last_finished_reason(self, curriculum_id: uuid.UUID) -> Reason | None:
+        reason = self.session.scalar(
+            select(LessonRow.reason)
+            .where(LessonRow.curriculum_id == curriculum_id, LessonRow.finished_at.is_not(None))
+            .order_by(LessonRow.finished_at.desc())
+            .limit(1)
+        )
+        return Reason(reason) if reason is not None else None
+
+    def lessons_since_last(self, curriculum_id: uuid.UUID, reason: Reason) -> int:
+        """Lessons (new, continue) finished since the last session of this kind, or ever if
+        there was none. Quick checks don't count, so they can't set each other off (D73)."""
         last_of_kind = (
             select(func.max(LessonRow.finished_at))
             .where(LessonRow.curriculum_id == curriculum_id, LessonRow.reason == reason.value)
@@ -217,7 +228,19 @@ class Repository:
         query = select(func.count()).where(
             LessonRow.curriculum_id == curriculum_id,
             LessonRow.finished_at.is_not(None),
+            LessonRow.reason.in_([r.value for r in LESSONS]),
             func.coalesce(LessonRow.finished_at > last_of_kind, True),
+        )
+        return self.session.scalar(query) or 0
+
+    def reviews_finished_since(self, curriculum_id: uuid.UUID, since: datetime) -> int:
+        """Reviews, early ones included, finished since a time: toward the day's limit (D73).
+        A practice check the learner asked for on a learned idea doesn't count."""
+        query = select(func.count()).where(
+            LessonRow.curriculum_id == curriculum_id,
+            LessonRow.finished_at >= since,
+            LessonRow.reason.in_([r.value for r in REVIEWS]),
+            LessonRow.why != WhyCode.PRACTICE.value,
         )
         return self.session.scalar(query) or 0
 

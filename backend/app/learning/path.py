@@ -18,6 +18,8 @@ from app.engine import (
     PathPolicies,
     PickerState,
     Reason,
+    Rest,
+    ReviewMode,
     Standing,
     Zone,
     is_quick_check,
@@ -40,6 +42,7 @@ from app.learning.views import (
     CurriculumView,
     NextResult,
     PastSession,
+    RestView,
     RevisitView,
     SessionView,
     UpNext,
@@ -84,6 +87,16 @@ class Path(UseCase):
         if step is None:
             _audit_decision("Nothing left to teach", ctx, state)
             return None
+        if isinstance(step, Rest):
+            # Today's reviews are done: more when the day ends. Otherwise the next review.
+            next_at = ctx.day.end if step.limit_reached else step.next_review
+            _audit_decision(
+                "Rest: today's reviews are done" if step.limit_reached else "Rest until a review",
+                ctx,
+                state,
+                next_at=next_at.isoformat() if next_at else None,
+            )
+            return RestView(step.limit_reached, next_at)
         if isinstance(step, Choice):
             _audit_decision(
                 f"Asked the learner to choose: {', '.join(step.options)}",
@@ -226,6 +239,8 @@ class Path(UseCase):
         )
         if step is None:
             return UpNext("done")
+        if isinstance(step, Rest):
+            return UpNext("rest")
         if isinstance(step, Choice):
             return UpNext("choice", options=tuple(step.options))
         return UpNext("lesson", step.concept_id, step.reason)
@@ -233,7 +248,12 @@ class Path(UseCase):
     # --- opening a session ---
 
     def _path(self, ctx: MapContext) -> PathPolicies:
-        return self._policies.path.for_branch_mode(ctx.curriculum.branch_mode)  # type: ignore[arg-type]
+        course = ctx.curriculum
+        return self._policies.path.for_course(
+            course.branch_mode,  # type: ignore[arg-type]
+            ReviewMode(course.review_mode),
+            course.review_limit,
+        )
 
     def _prepare(self, ctx: MapContext, step: NextStep, why: WhyCode) -> _Prepared:
         """Have the tutor write the session. Reads first, then calls the model with no
@@ -363,6 +383,8 @@ def _audit_decision(
             "lessons_since_verification": state.lessons_since_verification,
             "lessons_since_retrieval": state.lessons_since_retrieval,
             "load_zone": state.load_zone.value,
+            "last_reason": state.last_reason.value if state.last_reason else None,
+            "reviews_today": state.reviews_today,
             "standings": _standings(ctx.learner),
         },
     )

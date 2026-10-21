@@ -71,7 +71,7 @@ type SettingsRequest = Schemas["SettingsRequest"];
 // The API guarantees a lesson exactly when kind is "lesson"; this narrowing says so.
 type NextOut = Schemas["NextOut"];
 export type NextStep = Omit<NextOut, "kind" | "lesson"> &
-  ({ kind: "lesson"; lesson: Lesson } | { kind: "choice" | "done"; lesson: null });
+  ({ kind: "lesson"; lesson: Lesson } | { kind: "choice" | "rest" | "done"; lesson: null });
 
 /** A failed request: the sentence to show, and the code to act on (backend app/errors.py). */
 export class ApiError extends Error {

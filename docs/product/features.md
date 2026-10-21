@@ -38,8 +38,9 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Ask a question | Questions during a lesson or a quick check, in context, not graded | | D21, D68 |
 | Parked questions | A question about a later idea, saved for its lesson | | D16 |
 | Verification | Skipped ideas checked every N lessons | Admin setting (3) | D17 |
-| Refreshers | A quick question on something learned every N lessons, sooner when tiring | Admin setting (4) | D26 |
-| Reviews | Spaced: 1 day, doubling, up to 60 | | D13 |
+| Reviews | A learned idea comes back as it starts to fade. FSRS sets each next review from how well the last went: strong answers wait longer | | D73 |
+| Review spacing | Between lessons (default) or all at once, and at most 3, 5 (default), 10 or unlimited a day; the most-forgotten first. At the limit with nothing new, the course says when more come | Per course | D73 |
+| Early reviews | With none due, a review of the idea closest to due every N lessons (every 2 when tiring). Counts as its review; a miss doesn't undo the pass | Admin setting (4) | D26, D73 |
 | Review the lesson | A quick check can show its idea's lesson | | D68 |
 | Looking back | A learned idea's lesson as left, with "Quiz me on this" | | D34 |
 | Learning load | The gauge: green, yellow, red, with advice | Admin setting (daily minutes) | D26 |

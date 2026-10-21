@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     continuous_placement: bool = True  # revise placement after each lesson learned
     load_gauge: GaugeName = "signals"  # LoadGauge implementation
     daily_study_minutes: int = 180  # prior for a day's high-effort study (2-4 hours)
-    retrieve_every_n_lessons: int = 4  # RetrievalPolicy, when the gauge is green
+    retrieve_every_n_lessons: int = 4  # early reviews (RetrievalPolicy), when the gauge is green
 
     # --- accounts and sign-in (TECH_SPEC D27); "none": anonymous only ---
     auth_provider: AuthProviderName = "none"
