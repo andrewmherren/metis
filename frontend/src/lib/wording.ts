@@ -9,6 +9,7 @@ export function lessons(count: number): string {
 /** "Emergency fund", for "Up next" under the map and the Next button's tooltip (TECH_SPEC D25). */
 export function upNextText(next: UpNext, titles: Map<string, string>): string {
   if (next.kind === "done") return "nothing left for now; you've covered the map";
+  if (next.kind === "rest") return "nothing more today: your reviews are done";
   if (next.kind === "choice") {
     const names = next.options.map((key) => titles.get(key) ?? key);
     return `you choose a direction (${names.join(" or ")})`;
@@ -18,7 +19,7 @@ export function upNextText(next: UpNext, titles: Map<string, string>): string {
     review: " (a quick review)",
     verify: " (a quick check on something you skipped)",
     probe: " (a quick question first)",
-    retrieval: " (a quick refresher)",
+    retrieval: " (a quick review, a little early)",
   };
   return `${title}${kinds[next.reason ?? "new"] ?? ""}`;
 }
@@ -56,7 +57,6 @@ export function longDate(isoDate: string): string {
   });
 }
 
-
 /** Why a lesson or quick check is on screen, as its eyebrow says it. */
 export const REASON_LABELS: Record<Lesson["reason"], string> = {
   new: "New idea",
@@ -64,11 +64,22 @@ export const REASON_LABELS: Record<Lesson["reason"], string> = {
   review: "Quick review",
   verify: "Quick check on something you skipped",
   probe: "A quick question first",
-  retrieval: "Quick refresher",
+  retrieval: "Quick review",
 };
 
 /** "a", "a and b", "a, b and c". */
 export function andList(items: string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/** "later today", "tomorrow", "on Friday", "on Nov 3": when something comes, said plainly. */
+export function whenNext(when: string | Date, now: Date = new Date()): string {
+  const at = new Date(when);
+  const dayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((dayOf(at) - dayOf(now)) / 86_400_000);
+  if (days <= 0) return "later today";
+  if (days === 1) return "tomorrow";
+  if (days < 7) return `on ${at.toLocaleDateString(undefined, { weekday: "long" })}`;
+  return `on ${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 }

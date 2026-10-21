@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 
 import type { Curriculum } from "../api";
 import { type Phase, useLearnFlow } from "../hooks/useLearnFlow";
 import { useDevOptions } from "../lib/devOptions";
-import { mapName, REASON_LABELS, upNextText } from "../lib/wording";
+import { mapName, REASON_LABELS, upNextText, whenNext } from "../lib/wording";
 import AccountMenu from "./AccountMenu";
 import AskQuestion from "./AskQuestion";
 import AssessmentPanel from "./AssessmentPanel";
@@ -29,6 +30,7 @@ const DEFAULT_LAYOUT: Record<Phase["kind"], Layout> = {
   assessment: "chat",
   error: "chat",
   choice: "map",
+  rest: "map",
   done: "map",
 };
 
@@ -162,6 +164,19 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           </div>
         )}
 
+        {phase.kind === "rest" && (
+          <div className="card">
+            <h1>{phase.limitReached ? "That's today's reviews done" : "All caught up"}</h1>
+            <p className="muted">
+              {phase.limitReached
+                ? "You've reached this course's daily review limit, and there's nothing new to learn right now."
+                : "You've learned everything on this map for now."}{" "}
+              {phase.nextAt && `More ${whenNext(phase.nextAt)}.`} Change how reviews come in ⚙
+              Settings, or pick up <Link to="/courses">another course</Link>.
+            </p>
+          </div>
+        )}
+
         {phase.kind === "done" && (
           <div className="card">
             <h1>You've learned everything on this map 🎉</h1>
@@ -237,6 +252,11 @@ function barHeading(
       return { eyebrow: "Brief assessment", title: course };
     case "choice":
       return { eyebrow: course, title: "Choose what's next" };
+    case "rest":
+      return {
+        eyebrow: course,
+        title: phase.limitReached ? "Reviews done for today" : "All caught up",
+      };
     case "done":
       return { eyebrow: course, title: "Everything learned" };
     default:

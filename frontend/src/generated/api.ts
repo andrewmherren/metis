@@ -1658,6 +1658,9 @@ export interface components {
              */
             resource_links: "search" | "model";
             complexity: components["schemas"]["Complexity"];
+            review_mode: components["schemas"]["ReviewMode"];
+            /** Review Limit */
+            review_limit: number;
             /** Focus Concept */
             focus_concept: string | null;
             /** Current Concept */
@@ -2205,14 +2208,15 @@ export interface components {
         };
         /**
          * NextOut
-         * @description What happens next: a session, a choice of direction, or everything is done.
+         * @description What happens next: a session, a choice of direction, a rest until later (today's
+         *     reviews are done, or the next is due later: D73), or everything is done.
          */
         NextOut: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "lesson" | "choice" | "done";
+            kind: "lesson" | "choice" | "rest" | "done";
             lesson: components["schemas"]["LessonOut"] | null;
             /**
              * Options
@@ -2223,6 +2227,13 @@ export interface components {
             suggested: string | null;
             /** Suggestion Reason */
             suggestion_reason: string | null;
+            /**
+             * Limit Reached
+             * @default false
+             */
+            limit_reached: boolean;
+            /** Next At */
+            next_at: string | null;
         };
         /** NotSentRequest */
         NotSentRequest: {
@@ -2348,6 +2359,11 @@ export interface components {
             resolved: boolean;
         };
         /**
+         * ReviewMode
+         * @enum {string}
+         */
+        ReviewMode: "between_lessons" | "all_at_once";
+        /**
          * RevisitOut
          * @description A learned concept as the learner left it. No lesson: offer a practice check.
          */
@@ -2425,6 +2441,9 @@ export interface components {
             /** Resource Links */
             resource_links?: ("search" | "model") | null;
             complexity?: components["schemas"]["Complexity"] | null;
+            review_mode?: components["schemas"]["ReviewMode"] | null;
+            /** Review Limit */
+            review_limit?: (0 | 3 | 5 | 10) | null;
         };
         /**
          * ShareOut
@@ -2552,7 +2571,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lesson" | "choice" | "done";
+            kind: "lesson" | "choice" | "rest" | "done";
             /** Concept Key */
             concept_key: string | null;
             reason: components["schemas"]["Reason"] | null;

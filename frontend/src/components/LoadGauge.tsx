@@ -46,7 +46,7 @@ export default function LoadGauge({ refreshKey }: Props) {
       </div>
       {reading.zone === "yellow" && (
         <p className="muted">
-          Returns are starting to dip, so we'll mix in a quick refresher to reset your focus.{" "}
+          Returns are starting to dip, so we'll mix in a quick review to reset your focus.{" "}
           <Link to="/">Or switch to another topic</Link>.
         </p>
       )}

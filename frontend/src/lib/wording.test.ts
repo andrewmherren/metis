@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, andList, lessons, longDate, upNextText } from "./wording";
+import { ago, andList, lessons, longDate, upNextText, whenNext } from "./wording";
 
 const titles = new Map([
   ["a", "Emergency fund"],
@@ -9,21 +9,21 @@ const titles = new Map([
 
 describe("upNextText (TECH_SPEC D25)", () => {
   it("names the next idea and what kind of step it is", () => {
-    expect(upNextText({ kind: "lesson", concept_key: "a", reason: "new", options: [] }, titles)).toBe(
-      "Emergency fund",
-    );
+    expect(
+      upNextText({ kind: "lesson", concept_key: "a", reason: "new", options: [] }, titles),
+    ).toBe("Emergency fund");
     expect(
       upNextText({ kind: "lesson", concept_key: "a", reason: "retrieval", options: [] }, titles),
-    ).toBe("Emergency fund (a quick refresher)");
+    ).toBe("Emergency fund (a quick review, a little early)");
   });
 
   it("lists the directions at a fork, and says when the map is done", () => {
     expect(
       upNextText({ kind: "choice", concept_key: null, reason: null, options: ["a", "b"] }, titles),
     ).toBe("you choose a direction (Emergency fund or Index funds)");
-    expect(upNextText({ kind: "done", concept_key: null, reason: null, options: [] }, titles)).toMatch(
-      /covered the map/,
-    );
+    expect(
+      upNextText({ kind: "done", concept_key: null, reason: null, options: [] }, titles),
+    ).toMatch(/covered the map/);
   });
 });
 
@@ -63,5 +63,16 @@ describe("andList", () => {
     expect(andList(["Terms"])).toBe("Terms");
     expect(andList(["Terms", "Privacy Policy"])).toBe("Terms and Privacy Policy");
     expect(andList(["a", "b", "c"])).toBe("a, b and c");
+  });
+});
+
+describe("whenNext", () => {
+  const now = new Date(2026, 9, 21, 15, 0); // a Wednesday afternoon
+  it("says later today, tomorrow, a weekday, then a date", () => {
+    expect(whenNext(new Date(2026, 9, 21, 18, 0), now)).toBe("later today");
+    expect(whenNext(new Date(2026, 9, 22, 0, 0), now)).toBe("tomorrow");
+    expect(whenNext(new Date(2026, 9, 24, 9, 0), now)).toMatch(/^on \S+day$/);
+    expect(whenNext(new Date(2026, 10, 3, 9, 0), now)).toMatch(/^on /);
+    expect(whenNext(new Date(2026, 9, 20, 9, 0), now)).toBe("later today"); // already due
   });
 });

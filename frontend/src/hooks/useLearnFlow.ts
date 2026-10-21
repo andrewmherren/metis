@@ -18,6 +18,7 @@ export type Phase =
   | { kind: "revisit"; lesson: Lesson; earlier: PastSession[] } // a learned concept, looked back on
   | { kind: "choice"; options: Concept[]; suggested: string | null; reason: string | null }
   | { kind: "assessment" }
+  | { kind: "rest"; limitReached: boolean; nextAt: string | null } // nothing to do for now (D73)
   | { kind: "done" }
   | { kind: "error"; message: string };
 
@@ -55,6 +56,8 @@ export function useLearnFlow(
           suggested: step.suggested,
           reason: step.suggestion_reason,
         });
+      else if (step.kind === "rest")
+        setPhase({ kind: "rest", limitReached: step.limit_reached, nextAt: step.next_at ?? null });
       else setPhase({ kind: "done" });
       setActivity((n) => n + 1);
       onProgress();
@@ -105,7 +108,7 @@ export function useLearnFlow(
     run(`Getting “${concept.title}” ready…`, () => api.startAt(curriculum.id, concept.key));
   }
 
-  // A learned concept opens as the learner left it: its lesson, conversation and refreshers.
+  // A learned concept opens as the learner left it: its lesson, conversation and reviews.
   // Never taught here (passed by a check)? Then a practice check.
   async function revisit(concept: Concept) {
     setPhase({ kind: "loading", message: `Opening “${concept.title}”…` });

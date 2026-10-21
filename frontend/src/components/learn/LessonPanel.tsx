@@ -7,8 +7,8 @@ import ResourcesButton from "../ResourcesButton";
 import { REASON_LABELS } from "../../lib/wording";
 import LessonIntro from "./LessonIntro";
 
-// A question on something already learned, with no lesson first: it gets its own color and
-// title so it isn't mistaken for the next lesson (TECH_SPEC D34).
+// A review of something already learned, with no lesson first (an early one included, D73):
+// its own color and title so it isn't mistaken for the next lesson (TECH_SPEC D34).
 const REFRESHERS: ReadonlySet<Lesson["reason"]> = new Set(["review", "retrieval"]);
 
 interface Props {
@@ -50,12 +50,12 @@ export default function LessonPanel({
           </p>
           <h1>
             {titles.get(lesson.concept_key)}
-            {refresher && " Refresher"}
+            {refresher && " Review"}
           </h1>
           {refresher && (
             <p className="refresher-note small">
-              A question on something you've already learned, to keep it fresh. No new lesson
-              this time.
+              A question on something you've already learned, to keep it fresh. No new lesson this
+              time.
             </p>
           )}
         </div>
@@ -76,8 +76,8 @@ export default function LessonPanel({
       {lesson.why && <p className="muted small why">{lesson.why}</p>}
       {lesson.reason === "probe" && curriculum.focus_concept && (
         <p className="muted">
-          Before we teach “{titles.get(curriculum.focus_concept)}”, a quick question about
-          something it builds on, so we can explain it at the right level. Not sure? Just say so.
+          Before we teach “{titles.get(curriculum.focus_concept)}”, a quick question about something
+          it builds on, so we can explain it at the right level. Not sure? Just say so.
         </p>
       )}
       <RewriteOffer lesson={lesson} level={curriculum.complexity} onReply={onReply} />
@@ -87,9 +87,7 @@ export default function LessonPanel({
         lesson={lesson}
         intro={<LessonIntro lesson={lesson} titles={titles} onGap={onGap} />}
         controls={
-          lesson.is_quick_check
-            ? undefined
-            : { onAdvance, onMoveOn, nextHint, onPointAtNext }
+          lesson.is_quick_check ? undefined : { onAdvance, onMoveOn, nextHint, onPointAtNext }
         }
         onReply={onReply}
         onRecheck={onContinue}
@@ -181,8 +179,7 @@ function RewriteOffer({
   return (
     <div className="rewrite-offer" role="status">
       <span>
-        This lesson was written at {LEVEL_NAMES[lesson.level]}.
-        {busy && " Rewriting…"}
+        This lesson was written at {LEVEL_NAMES[lesson.level]}.{busy && " Rewriting…"}
       </span>
       {!busy && (
         <span className="actions">
@@ -232,7 +229,8 @@ function ReviewButton({
         aria-label="Review the lesson"
         title="Look back at the lesson on this idea"
       >
-        📖<span className="button-label">{busy ? " Finding the lesson…" : " Review the lesson"}</span>
+        📖
+        <span className="button-label">{busy ? " Finding the lesson…" : " Review the lesson"}</span>
       </button>
       {error && <span className="error small">{error}</span>}
     </>
