@@ -380,6 +380,8 @@ function InviteSomeone() {
   return (
     <section className="card">
       <h2>Invite someone</h2>
+      {/* The invite says who it's from (TECH_SPEC D74); the privacy policy says so too. */}
+      <p className="muted small">The invite tells them it's from you, with your email address.</p>
       <form className="admin-toolbar" onSubmit={invite}>
         <input
           type="email"

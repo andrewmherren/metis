@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-10-21
+version: 2026-10-23
 agree_from: 2026-10-21
 ---
 *A plain-language draft for the alpha. It hasn't been reviewed by a lawyer yet.*
@@ -39,6 +39,7 @@ To teach you (lessons pitched at what you know, questions on what you've learned
 - **AI providers:** what you type, with the lesson it belongs to, is sent to them to write lessons, ask and grade questions, and answer you. **We haven't negotiated special terms with them**, so we can't promise how they keep or use it, including for training their models.
 
 - **Looking into problems:** feedback notes you send, with the context you chose to include, may be read with the help of AI tools from these providers, to find and fix what went wrong.
+- **People you invite or share with:** when you invite someone or share a course with them, the email we send says it's from you and shows your email address.
 
 We don't sell your data or share it for advertising.
 
