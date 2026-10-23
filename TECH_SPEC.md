@@ -915,6 +915,16 @@ From feedback notes 21-23. Everything learned one day fell due together the next
 - **Migration:** existing schedules carry over: the due date stays, the old interval becomes the stability, difficulty starts mid-scale.
 - **Alternatives considered:** score-aware doubling of our own (simpler to explain, but FSRS is the evidence-based standard and D13 had named it); a daily cap alone (reviews would still come in a block); spreading due dates with seeded jitter (Drew preferred the distribution policy to decide); keeping refreshers separate but filtered (two mechanisms for one job, which is what caused the repeat).
 
+### D74. The app's emails: one design, and invites say who they're from: **Decided** (2026-10-23)
+Drew found the invite email plain, now that SES sends it to anyone, and asked whether it could say who sent it.
+- **One design for every app email** (invites, a course shared with you, confirming an email), in `app/accounts/emails.py` with the layout in `email_layout.html`. Cognito's own sign-up codes keep Cognito's look: they're set there, not here.
+  - Plain text and HTML in one message, so a mail app that doesn't show HTML still reads it.
+  - The HTML is tables and inline styles in the app's light colors (mail apps' dark modes vary too much to follow), the app's name, a heading, a button for the link, and a footnote.
+  - Everything that isn't the app's own markup is escaped, since course titles and inviters' emails come from people; a button only links to http(s).
+- **The start page's brain at the top,** linked from the site (`frontend/public/email/brain.jpg`, 62 KB, rendered by `frontend/scripts/render-email-image.mjs`) rather than attached: the email stays small, and a mail app that hides images until asked still shows everything that matters. Attaching it was the alternative: always shown, but tens of KB per email and listed as an attachment in some apps.
+- **Invites say who they're from:** one sent by a person with the invites feature (D56), or with a shared course (D60), names them by email ("drew@example.com invited you to Metis"). One sent by an admin comes from the app itself, so the admin's own address isn't handed out with every alpha invite. Course-share notices already named the sharer.
+- **Privacy:** the policy now says the person you invite or share with sees your email (version 2026-10-23). Not a new `agree_from`: it only happens when you choose to invite or share, and both forms say so right there.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

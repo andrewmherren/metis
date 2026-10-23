@@ -68,7 +68,8 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Activity log level | Off (default), Anonymous, Full: what the app may record for troubleshooting. Turning it down deletes the past | Per account | D27, D69 |
 | Download my data | Everything held about the account, as a file | | D52 |
 | Delete my account | Everything, including the sign-in; confirmed by typing the email | | D52 |
-| Invite someone | Up to 10 open invites, from the Account page | Flag: invites | D56 |
+| Invite someone | Up to 10 open invites, from the Account page. The email names them by their address; an admin's invite comes from the app | Flag: invites | D56, D74 |
+| Emails | Invites, shared courses and email confirmations share one design: the app's colors, the brain at the top, a button, and a plain-text version | | D74 |
 | Feedback | A note with chosen context: None, Anonymous, Full | Accounts | D29, D40 |
 | Personal-info check | Before sending, asks if text looks like an email, phone or card number and so on | Deep check (names, addresses): flag, off | D62 |
 | Terms and agreeing | A box before the first map; a screen when the terms change | | D67 |

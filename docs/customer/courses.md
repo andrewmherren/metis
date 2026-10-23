@@ -14,7 +14,7 @@ Without an account, your courses are listed on the home page instead, under "You
 
 ## Sharing a course
 
-**Share** on a course sends someone a copy of its map by email.
+**Share** on a course sends someone a copy of its map by email. The email tells them it's from you, with your email address.
 - They get the map only: not your progress, lessons or conversations.
 - It's a copy, so either of you can change or delete yours without affecting the other.
 - They find it in their My courses, under **Shared with you**, and choose to accept or decline. Accepting gives them the map to review and start.

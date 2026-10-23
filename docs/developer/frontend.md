@@ -15,6 +15,7 @@ React 19, TypeScript and Vite, as a single-page app. It holds no curriculum logi
 | `hooks/` | `useLearnFlow` (which step the course page shows, and every way between steps), `useCurriculum` (load a map, poll while it's drawn), `useDraft`, `useMapTab`, `useActivityHeartbeat` |
 | `lib/` | Pure helpers, each with a `.test.ts`: wording, drafts, Markdown, rich text with citations, personal-info wording, engagement figures, links |
 | `styles/` | One CSS file per area, plain CSS with variables for light and dark (`base.css`) |
+| `public/` | Served as is: the favicon, and `email/brain.jpg`, the header of the app's emails (D74; re-render it with `scripts/render-email-image.mjs`) |
 | `devContext.ts` | What the screen shows, kept for the Feedback button's context |
 
 ## Routes
