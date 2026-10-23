@@ -1,4 +1,4 @@
-"""Sending email: invites and email verification (TECH_SPEC D38).
+"""Sending email: invites, shared courses and email verification (TECH_SPEC D38, D74).
 
 Behind an interface like the other outside services. `SmtpEmailSender` speaks plain SMTP,
 which covers both ends: Mailpit in development (a container that catches every message and
@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Protocol
 
+from app.accounts.emails import Email
 from app.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -24,8 +25,9 @@ class EmailNotSent(Exception):
 
 
 class EmailSender(Protocol):
-    def send(self, to: str, subject: str, body: str) -> None:
-        """Send a plain-text message; EmailNotSent if it couldn't be handed over."""
+    def send(self, to: str, email: Email) -> None:
+        """Send a message, as plain text and HTML (D74); EmailNotSent if it couldn't be
+        handed over."""
         ...
 
 
@@ -42,10 +44,11 @@ class SmtpEmailSender:
         self._host, self._port, self._sender = host, port, sender
         self._username, self._password, self._starttls = username, password, starttls
 
-    def send(self, to: str, subject: str, body: str) -> None:
+    def send(self, to: str, email: Email) -> None:
         message = EmailMessage()
-        message["From"], message["To"], message["Subject"] = self._sender, to, subject
-        message.set_content(body)
+        message["From"], message["To"], message["Subject"] = self._sender, to, email.subject
+        message.set_content(email.text)
+        message.add_alternative(email.html, subtype="html")  # shown where mail apps can
         try:
             with smtplib.SMTP(self._host, self._port, timeout=10) as smtp:
                 if self._starttls:
@@ -58,7 +61,7 @@ class SmtpEmailSender:
             # The kind of failure and the server's code go to the log, not its text: refusals
             # name the address, which is personal (review S39).
             reason = f"{type(exc).__name__} {getattr(exc, 'smtp_code', '')}".strip()
-            logger.warning("Email %r not sent: %s", subject, reason)
+            logger.warning("Email %r not sent: %s", email.subject, reason)
             raise EmailNotSent(reason) from exc
 
 
@@ -71,18 +74,20 @@ class LoggedEmailSender:
     """No mail server configured: the message only goes to the log (subject and recipient,
     never the body, which holds a sign-in link)."""
 
-    def send(self, to: str, subject: str, body: str) -> None:
-        logger.warning("No SMTP_HOST set: not sending %r to %s", subject, to)
+    def send(self, to: str, email: Email) -> None:
+        logger.warning("No SMTP_HOST set: not sending %r to %s", email.subject, to)
 
 
 @dataclass
 class RecordingEmailSender:
     """Tests: keeps what was sent."""
 
-    sent: list[tuple[str, str, str]] = field(default_factory=list)
+    sent: list[tuple[str, str, str]] = field(default_factory=list)  # to, subject, text
+    html: list[str] = field(default_factory=list)
 
-    def send(self, to: str, subject: str, body: str) -> None:
-        self.sent.append((to, subject, body))
+    def send(self, to: str, email: Email) -> None:
+        self.sent.append((to, email.subject, email.text))
+        self.html.append(email.html)
 
 
 def email_sender(settings: Settings) -> EmailSender:

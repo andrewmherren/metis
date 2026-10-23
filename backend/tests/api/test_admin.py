@@ -403,7 +403,7 @@ def test_cognito_accounts_are_signed_out_then_deleted():
 class RefusingMailer:
     """SES in its sandbox: every address refused."""
 
-    def send(self, to, subject, body):
+    def send(self, to, email):
         from app.accounts.email import EmailNotSent
 
         raise EmailNotSent("554 Message rejected: Email address is not verified.")

@@ -49,6 +49,7 @@ There's no paid plan yet (D8).
 - **No advertising or tracking cookies.** The browser keeps the sign-in, the theme and unsent drafts.
 - **Learners can download everything or delete their account** at any time, from Account and security.
 - **Emails:** account and security emails always; news and offers only with a way to stop them, which must be built before the first one is sent.
+- **Inviting or sharing shows your email** to the person you invite or share with; both forms say so. An admin's invite comes from the app, not the admin (D74).
 
 ## The legal documents
 

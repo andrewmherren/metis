@@ -48,6 +48,8 @@ export function ShareCourse({ courseId, name }: { courseId: string; name: string
         />
         <button type="submit">Share a copy</button>
       </form>
+      {/* The email says who it's from (TECH_SPEC D74); the privacy policy says so too. */}
+      <p className="muted small">The email tells them it's from you, with your email address.</p>
       {status && <p className="muted small">{status}</p>}
       {shares.length > 0 && (
         <ul className="small course-share-list">

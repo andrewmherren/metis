@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.accounts.email import EmailNotSent, EmailSender
+from app.accounts.emails import Button, compose
 from app.accounts.learners import promote_admin
 from app.accounts.security import SecurityKind, record_security
 from app.errors import AppError, ErrorCode
@@ -71,10 +72,18 @@ class EmailVerifications:
         try:
             self._mailer.send(
                 row.email,
-                f"Confirm your email for {self._app_name}",
-                f"Open this link to confirm your email for {self._app_name}:\n\n"
-                f"{self._app_url}/verify-email?token={token}\n\n"
-                "It works once and expires in 24 hours. If you didn't ask for it, ignore this.",
+                compose(
+                    self._app_name,
+                    self._app_url,
+                    subject=f"Confirm your email for {self._app_name}",
+                    heading="Confirm your email",
+                    paragraphs=[f"Confirm this is your email address for {self._app_name}."],
+                    button=Button(
+                        "Confirm my email", f"{self._app_url}/verify-email?token={token}"
+                    ),
+                    footnote="The link works once and expires in 24 hours. "
+                    "If you didn't ask for it, you can ignore this email.",
+                ),
             )
         except EmailNotSent as exc:
             raise VerificationFailed(ErrorCode.EMAIL_NOT_SENT) from exc

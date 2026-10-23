@@ -269,6 +269,7 @@ def share_course(
             invites.add_for(
                 share.email,
                 principal.learner_id,
+                principal.email,
                 note=f'{sender} shared the course "{share.title}" with you on {app_name}. '
                 "Once you've joined, it's waiting under \"Shared with you\" on My courses.",
             )
