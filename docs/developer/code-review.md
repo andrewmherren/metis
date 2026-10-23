@@ -101,7 +101,7 @@ Earlier reviews, with their findings and what was fixed: [docs/reviews/](../revi
 ## Not built yet
 
 So they aren't mistaken for gaps in what is built:
-- "Refresh curriculum" (the settings button says "coming soon"): research before drawing a map, and reviewing a map against new sources (D15).
+- Refreshing a curriculum: research before drawing a map, and reviewing a map against new sources (D15).
 - Billing and plans beyond the free one (D8; `NoPayments`).
 - Maintenance mode and zero-downtime deploys (D66 layers 2 and 3).
 - An opt-out for promotional emails, needed before the first one is sent.

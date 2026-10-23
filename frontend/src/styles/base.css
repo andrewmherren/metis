@@ -293,6 +293,40 @@ button.icon {
   overflow-y: auto; /* within the height it's given (SettingsFlyout) */
 }
 
+/* A course's settings: one compact row each, so they all show at once. */
+.course-settings {
+  width: min(420px, 90vw);
+}
+
+.course-settings .setting + .setting {
+  margin-top: 0.85rem;
+}
+
+.course-settings h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.course-settings .setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.course-settings .mode-switch button {
+  padding: 0.35rem 0.75rem;
+}
+
+.course-settings .setting p {
+  margin: 0.3rem 0 0;
+}
+
+.course-settings .actions {
+  margin-top: 0.85rem;
+  justify-content: flex-end;
+}
+
 .note {
   padding: 0.6rem 0.85rem;
   border-radius: 8px;

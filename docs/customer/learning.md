@@ -50,10 +50,10 @@ When you've done today's reviews and there's nothing new to learn, the course sa
 ## Changing how it teaches
 
 **⚙ Settings** on the map, for this course:
-- **Choosing your path:** one branch at a time, or ask at every fork.
+- **Choosing your path:** **One branch at a time**, or **Every fork** (you choose each time an idea opens more than one way on).
 - **Lesson depth:** Easy (plain words, short lessons), Medium (the subject's real terms, more detail), Hard (university level). New courses start at Medium. A lesson you're in offers to be rewritten at the new level.
 - **Reviews:** **Between lessons** (one review, then a lesson, then the next) or **All at once** (every review that's due first), and at most 3, 5, 10 or no limit a day. New courses start between lessons, 5 a day. The ones you're likeliest to have forgotten come first.
-- **Links in Resources:** search links (always work) or suggested articles (more direct, but sometimes out of date).
+- **Links in Resources:** **Search links** (always work) or **Suggested pages** (more direct, but sometimes out of date).
 
 ## The brief assessment
 
