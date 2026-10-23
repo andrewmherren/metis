@@ -28,9 +28,10 @@ How I (Drew) want software built. This file is project-agnostic and reused acros
 
 ## Version control
 
-- **A branch per feature.** Start each feature or fix on its own branch, made from the default branch (usually `main`) as it stands, and named for the work: `feature/engagement-analytics`, `fix/lost-drafts`. Set its upstream when you create it, so the first push needs no flags and `git status` shows how it compares with the remote:
+- **A branch per feature.** Start each feature or fix on its own branch, made from the remote's default branch as it stands now (fetch first, then branch from `origin/main`, not a local `main` that may be behind), and named for the work: `feature/engagement-analytics`, `fix/lost-drafts`. Set its upstream when you create it, so the first push needs no flags and `git status` shows how it compares with the remote:
   ```bash
-  git switch -c feature/x main
+  git fetch origin
+  git switch -c feature/x origin/main
   git config branch.feature/x.remote origin
   git config branch.feature/x.merge refs/heads/feature/x
   ```
