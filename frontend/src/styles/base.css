@@ -290,6 +290,7 @@ button.icon {
   z-index: 10;
   width: min(360px, 85vw);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+  overflow-y: auto; /* within the height it's given (SettingsFlyout) */
 }
 
 .note {

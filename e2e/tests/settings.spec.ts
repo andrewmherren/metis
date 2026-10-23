@@ -34,3 +34,21 @@ test("a course's reviews can come all at once, with another daily limit", async 
 
   await deleteMap(page, id);
 });
+
+test("on a short screen the course settings scroll instead of being cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const id = await startMap(page, "e2e: how tides turn");
+
+  await page.getByRole("button", { name: "⚙ Settings" }).click();
+  const panel = page.locator(".map-panel");
+  const flyout = page.locator(".map-panel .flyout");
+  const [card, settings] = [await panel.boundingBox(), await flyout.boundingBox()];
+  expect(card && settings).toBeTruthy();
+  expect(settings!.y + settings!.height).toBeLessThanOrEqual(card!.y + card!.height + 1);
+  await flyout.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  const done = await page.getByRole("button", { name: "Done" }).boundingBox();
+  const scrolled = await flyout.boundingBox();
+  expect(done!.y + done!.height).toBeLessThanOrEqual(scrolled!.y + scrolled!.height); // reachable
+
+  await deleteMap(page, id);
+});

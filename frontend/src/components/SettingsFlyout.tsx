@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { api, type Curriculum, type LinkSource } from "../api";
 import BranchModePicker from "./BranchModePicker";
@@ -60,6 +60,17 @@ interface Props {
  * Account-wide settings (theme, activity log) are in the account menu. */
 export default function SettingsFlyout({ curriculum, onChanged }: Props) {
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+
+  // The map card hides its overflow (it never scrolls, D37), so the panel takes the height
+  // left between its top and the card's bottom (or the screen's) and scrolls within it.
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!open || !element || getComputedStyle(element).position === "fixed") return; // phone: CSS
+    const card = element.closest(".map-panel")?.getBoundingClientRect().bottom ?? Infinity;
+    const bottom = Math.min(window.innerHeight, card);
+    element.style.maxHeight = `${Math.max(160, bottom - element.getBoundingClientRect().top - 12)}px`;
+  }, [open]);
 
   return (
     <div className="settings">
@@ -67,7 +78,7 @@ export default function SettingsFlyout({ curriculum, onChanged }: Props) {
         ⚙ Settings
       </button>
       {open && (
-        <div className="flyout card">
+        <div className="flyout card" ref={panel}>
           <h2>Choosing your path</h2>
           <BranchModePicker
             value={curriculum.branch_mode}
