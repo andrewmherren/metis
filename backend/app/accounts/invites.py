@@ -25,6 +25,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.accounts.email import EmailNotSent, EmailSender
+from app.accounts.emails import Button, Email, compose
 from app.accounts.groups import carry_over_invite
 from app.accounts.learners import Principal
 from app.accounts.security import SecurityKind, record_security
@@ -163,30 +164,70 @@ class Invites:
         )
         return [self._view(r) for r in rows]
 
-    def add_for(self, email: str, by: uuid.UUID, note: str = "") -> Invite:
+    def add_for(self, email: str, by: uuid.UUID, by_email: str | None, note: str = "") -> Invite:
         """An invite from someone with the invites feature, not an admin (D56): emailed, and
-        capped. An address already invited is renewed and emailed again."""
+        capped. An address already invited is renewed and emailed again. The email names
+        them by their address (D74); the privacy policy says so."""
         mine = {invite.email for invite in self.sent_by(by)}
         if _key(email) not in mine and len(mine) >= MAX_OPEN_INVITES:
             raise NotInvited(ErrorCode.TOO_MANY_INVITES, limit=MAX_OPEN_INVITES)
-        return self.add(email, by, send=True, note=note)
+        return self.add(email, by, send=True, note=note, inviter=by_email)
 
     def notify(self, email: str, subject: str, body: str) -> bool:
         """A notice to someone with an account (a course shared with them, D60). Best effort:
         False if the mail server refused it."""
+        message = compose(
+            self._app_name,
+            self._app_url,
+            subject=subject,
+            heading=subject,
+            paragraphs=[body],
+            button=Button("Open My courses", f"{self._app_url}/courses"),
+        )
         try:
-            self._mailer.send(_key(email), subject, f"{body}\n\n{self._app_url}")
+            self._mailer.send(_key(email), message)
         except EmailNotSent:
             return False
         return True
+
+    def _invitation(self, to: str, inviter: str | None, note: str) -> Email:
+        """From a person, it names them; from an admin, it comes from the app (D74), so an
+        admin's own address isn't handed out with every invite."""
+        app = self._app_name
+        heading = f"{inviter} invited you to {app}" if inviter else f"You're invited to {app}"
+        return compose(
+            app,
+            self._app_url,
+            subject=heading,
+            heading=heading,
+            paragraphs=[
+                *([note] if note else []),
+                f"{app} is an AI tutor that teaches any topic one idea at a time. It maps the "
+                "subject, finds where you are, and checks you've got each idea before building "
+                "on it.",
+                f"To join, create an account with this email address ({to}), then confirm it "
+                "from the link we send you.",
+            ],
+            button=Button(f"Join {app}", self._app_url),
+            footnote=f"The invite lasts {INVITE_DAYS} days. "
+            "If you weren't expecting it, you can ignore this email.",
+        )
 
     def revoke_own(self, email: str, by: uuid.UUID) -> None:
         row = self._session.get(InviteRow, _key(email))
         if row is not None and row.invited_by == by:
             self.revoke(email, by)
 
-    def add(self, email: str, by: uuid.UUID | None, send: bool = True, note: str = "") -> Invite:
-        """Invite an email; `note` opens the email (e.g. who shared which course, D60)."""
+    def add(
+        self,
+        email: str,
+        by: uuid.UUID | None,
+        send: bool = True,
+        note: str = "",
+        inviter: str | None = None,
+    ) -> Invite:
+        """Invite an email; `note` opens the email (e.g. who shared which course, D60), and
+        `inviter` is who it says it's from (None: the app itself, as for admins)."""
         key = _key(email)
         if "@" not in key or len(key) > 320:
             raise NotInvited(ErrorCode.UNKNOWN_OPTION, field="email")
@@ -202,15 +243,7 @@ class Invites:
         failed = False
         if send:
             try:
-                self._mailer.send(
-                    key,
-                    f"You're invited to {self._app_name}",
-                    (f"{note}\n\n" if note else "")
-                    + f"You're invited to try {self._app_name}, an AI tutor that teaches any topic "
-                    "one idea at a time.\n\n"
-                    f"Open {self._app_url}, create an account with this email address "
-                    f"({key}), and confirm it from the link we send you.",
-                )
+                self._mailer.send(key, self._invitation(key, inviter, note))
             except EmailNotSent:
                 failed = True  # the invite stands: they can still sign up with that email
             else:

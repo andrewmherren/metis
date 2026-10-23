@@ -248,7 +248,7 @@ def invite_someone(
 ) -> MyInviteOut:
     """Invite someone by email: they may then sign up while the app is invite only."""
     learner_id = _inviter(principal, request, session)
-    return _my_invite(invites.add_for(body.email, learner_id))
+    return _my_invite(invites.add_for(body.email, learner_id, principal.email))
 
 
 @router.delete("/me/invites/{email}", status_code=204)

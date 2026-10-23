@@ -270,6 +270,7 @@ def test_smtp_checks_the_servers_certificate_and_logs_no_address(monkeypatch, ca
     import ssl
 
     from app.accounts.email import EmailNotSent, SmtpEmailSender
+    from app.accounts.emails import Email
 
     seen = {}
 
@@ -295,7 +296,7 @@ def test_smtp_checks_the_servers_certificate_and_logs_no_address(monkeypatch, ca
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     sender = SmtpEmailSender("smtp.test", 587, "no-reply@x.test", "user", "pw", starttls=True)
     with pytest.raises(EmailNotSent):
-        sender.send("friend@example.test", "Invite", "body")
+        sender.send("friend@example.test", Email("Invite", "body", "<p>body</p>"))
 
     context = seen["context"]
     assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
