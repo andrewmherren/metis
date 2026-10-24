@@ -144,6 +144,9 @@ _ERRORS: dict[ErrorCode, str] = {
     ErrorCode.ADMIN_SIGN_IN_AGAIN: (
         "Admin tools need a sign-in that used your authenticator's code. Sign out and back in."
     ),
+    ErrorCode.ADMIN_SIGN_IN_OLD: (
+        "Admin tools need a sign-in from the last 12 hours. Sign out and back in."
+    ),
     ErrorCode.MFA_CODE_WRONG: "That code didn't match. Check the app and try again.",
     ErrorCode.NOTHING_TO_REWRITE: "Only a lesson you're still working on can be rewritten.",
     ErrorCode.NOTHING_TO_REVIEW: "This lesson's text is already above the conversation.",
