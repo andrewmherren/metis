@@ -38,6 +38,19 @@
   min-height: 0;
   margin: 0;
   overflow: hidden; /* never scrolls: the map shrinks to leave room for what's under it */
+  position: relative; /* the course settings open over it */
+}
+
+/* The course settings open over the map, from the card's top: its header wraps in a narrow
+   column, and opening below the button left too little room to show them all. */
+.map-panel .settings {
+  position: static;
+}
+
+.map-panel .flyout {
+  top: 0.75rem;
+  right: 0.75rem;
+  width: min(420px, calc(100% - 1.5rem)); /* never wider than the card */
 }
 
 .learn-main {

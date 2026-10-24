@@ -22,15 +22,31 @@ test("a course's reviews can come all at once, with another daily limit", async 
 
   await page.getByRole("button", { name: "⚙ Settings" }).click();
   const reviews = page.getByRole("radiogroup", { name: "Reviews" });
-  await expect(reviews.getByRole("radio", { name: /Between lessons/ })).toBeChecked();
-  await reviews.getByText("All at once").click();
-  await expect(reviews.getByRole("radio", { name: /All at once/ })).toBeChecked(); // saved
-  await page.getByRole("combobox", { name: /reviews a day/ }).selectOption("10");
+  await expect(reviews.getByRole("radio", { name: "Between lessons" })).toBeChecked();
+  await reviews.getByRole("radio", { name: "All at once" }).click();
+  await expect(reviews.getByRole("radio", { name: "All at once" })).toBeChecked(); // saved
+  await page.getByRole("combobox", { name: /a day/ }).selectOption("10");
 
   await page.reload();
   await page.getByRole("button", { name: "⚙ Settings" }).click();
-  await expect(reviews.getByRole("radio", { name: /All at once/ })).toBeChecked();
-  await expect(page.getByRole("combobox", { name: /reviews a day/ })).toHaveValue("10");
+  await expect(reviews.getByRole("radio", { name: "All at once" })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: /a day/ })).toHaveValue("10");
+
+  await deleteMap(page, id);
+});
+
+test("the course settings all show at once on a laptop screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const id = await startMap(page, "e2e: how tides turn");
+
+  await page.getByRole("button", { name: "⚙ Settings" }).click();
+  const panel = page.locator(".map-panel");
+  const flyout = page.locator(".map-panel .flyout");
+  const [card, settings] = [await panel.boundingBox(), await flyout.boundingBox()];
+  expect(card && settings).toBeTruthy();
+  expect(settings!.y + settings!.height).toBeLessThanOrEqual(card!.y + card!.height + 1);
+  const overflow = await flyout.evaluate((element) => element.scrollHeight - element.clientHeight);
+  expect(overflow).toBeLessThanOrEqual(1); // nothing to scroll
 
   await deleteMap(page, id);
 });
