@@ -4,6 +4,12 @@
 
 **Log in** or **Create account** at the top right. Signing in happens on a secure sign-in page; the app itself never sees your password. Confirm your email when asked (account menu > **Send me a link** if you need a new one).
 
+You stay signed in on that device, with the app open or not, until:
+- you haven't used the app there for **a week**, or
+- it's been **two weeks** since you signed in.
+
+Then the app signs you out and a note at the top says why; sign in again to carry on. Signing out yourself (account menu > **Sign out**) works any time, and is worth doing on a shared computer.
+
 ## The account menu
 
 Your email at the top right opens it:

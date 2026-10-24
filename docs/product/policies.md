@@ -38,6 +38,7 @@ There's no paid plan yet (D8).
 | Minutes of use per day | 25 months |
 | Anonymous learners and their maps | 90 days after last use |
 | Unsent drafts (in the browser only) | 3 days, or until sign-out |
+| A sign-in on a device | A week unused, or two weeks in all (admin tools: 12 hours) |
 | Database backups | 7 days |
 
 ## Privacy promises
@@ -46,7 +47,7 @@ There's no paid plan yet (D8).
 - **The app asks before sending** text that looks like an email, phone number, card number, ID number or password, and offers to send it without (D62).
 - **The activity log is the learner's choice:** Off, Anonymous (decisions, nothing typed) or Full. Turning it down deletes what it recorded.
 - **Engagement is counted in minutes only**, never what was done, and seen by admins only as totals (D70).
-- **No advertising or tracking cookies.** The browser keeps the sign-in, the theme and unsent drafts.
+- **No advertising or tracking cookies.** The browser keeps the sign-in and when it was last used, the theme and unsent drafts.
 - **Learners can download everything or delete their account** at any time, from Account and security.
 - **Emails:** account and security emails always; news and offers only with a way to stop them, which must be built before the first one is sent.
 - **Inviting or sharing shows your email** to the person you invite or share with; both forms say so. An admin's invite comes from the app, not the admin (D74).

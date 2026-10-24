@@ -925,6 +925,21 @@ Drew found the invite email plain, now that SES sends it to anyone, and asked wh
 - **Invites say who they're from:** one sent by a person with the invites feature (D56), or with a shared course (D60), names them by email ("drew@example.com invited you to Metis"). One sent by an admin comes from the app itself, so the admin's own address isn't handed out with every alpha invite. Course-share notices already named the sharer.
 - **Privacy:** the policy now says the person you invite or share with sees your email (version 2026-10-23). Not a new `agree_from`: it only happens when you choose to invite or share, and both forms say so right there.
 
+### D75. How long a sign-in lasts: **Decided** (2026-10-24)
+Drew noticed a phone signed him out after a few hours while a computer stayed signed in for days, and asked for one consistent rule that leans to security.
+- **The rule, the same on every device:**
+  - Signed out after **7 days** without using the app (opening it, or a click, key or touch).
+  - Sign in again **every 14 days**, however much it's used.
+  - **Admin tools** need a sign-in from the last **12 hours** (`admin_sign_in_old`); the rest of the app stays usable. Admins see other people's data.
+  - Unchanged: 5-minute access tokens, rotating refresh tokens, and setting up two-step signs out everywhere (D48).
+  - Why these numbers: a learning app holds little that's sensitive, so NIST 800-63B's lowest level (sign in again at least every 30 days) is the floor; 14 days and a week idle are on the strict side of it without making a weekly learner sign in every visit. Shorter (a day, or 30 minutes idle) is the banking or healthcare range.
+- **The phone sign-outs were a bug, not a limit.** oidc-client-ts renews the token only on a timer it sets while the token is still valid. A phone reloading a tab it had put to sleep loaded an expired token, set no timer, and the learner looked signed out. The app now renews itself (`hooks/useSignInLimits.ts`): on opening, on coming back to the front, before expiry, and when the API refuses a stale token. One renewal at a time, retried once in case another tab renewed with the same refresh token first. It makes the `UserManager` itself, since the context's own `signinSilent` shows a loading state that blanks the app.
+- **Where each limit is kept:**
+  - 14 days: the API refuses a token whose `auth_time` is older (`accounts/sessions.py`), so it holds whatever Cognito does with a rotated refresh token. Cognito's refresh tokens last 14 days too, and the local realm's maximum session.
+  - 7 days idle: only the browser knows it was left alone, so it's kept there, a last-used time shared by its tabs (`lib/session.ts`). The local realm also has a 7-day idle limit; Cognito has none.
+  - On either, the app revokes the refresh token, forgets it, and a banner says why ("You were signed out after a week away"). Drafts are kept (they last 3 days anyway, D66), except after a week away.
+- **Alternatives:** a server-side session per sign-in, with its own idle timer: exact, but a table and a lookup on every request for what the browser already knows. Keeping the 30 days and adding only the idle limit: looser than needed.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

@@ -13,6 +13,8 @@ Find the message or symptom, then the likely cause and what to do. The messages 
 | No sign-up code email | SES is still in its sandbox, or Cognito's own sender hit 50 a day | Spam folder first. [First deployment step 14](../cloud/first-deployment.md#d-set-the-app-up-20-minutes) |
 | "That link has expired or was already used." | An old or used verification link | Send a new one from the account menu |
 | "Your sign-in has expired. Please sign in again." | The session ended | Sign in again |
+| "You were signed out after a week away." / "...a sign-in lasts two weeks." | Working as intended (D75): a week unused on that device, or two weeks since signing in | Sign in again. It can't be made longer per person |
+| "Your sign-in ended." | The token couldn't be renewed: signed out everywhere (two-step set up, an admin's sign-out), or the provider refused it | Sign in again; if it keeps happening on one device, check its date and time are right |
 | "Your account is locked..." | An admin locked it | Admin > Users > **Unlock**, if that's right ([requests.md](requests.md#lock-or-unlock-an-account)) |
 | A plain CloudFront error page (403), before the app loads | They're in, or appear to be in, the EU, EEA or UK (D69), or on a VPN that is | It's intended. A US learner on a VPN can turn it off |
 | "Already authenticated as a different user" (local only) | A leftover Keycloak session | Clear cookies for `localhost:8080` or use a private window |
@@ -65,6 +67,7 @@ Find the message or symptom, then the likely cause and what to do. The messages 
 |---|---|---|
 | "Admin tools need two-step sign-in set up here..." | Two-step isn't set up through the app (or was set up before D48) | Account menu > Two-step sign-in > Set up, then sign out and back in with a code |
 | "Admin tools need a sign-in that used your authenticator's code." | This session signed in before two-step was set up | Sign out and back in |
+| "Admin tools need a sign-in from the last 12 hours." | Signed in over 12 hours ago (D75) | Sign out and back in |
 | "This is the app's main admin account (ADMIN_EMAIL)..." | Trying to delete or demote the first admin | Change `ADMIN_EMAIL` (a repository secret) and deploy first |
 | A saved model key shows as unreadable | `SECRETS_KEY` was rotated | Enter the key again |
 

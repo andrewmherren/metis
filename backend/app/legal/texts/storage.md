@@ -1,6 +1,6 @@
 ---
 title: Cookies and Local Storage
-version: 2026-10-20
+version: 2026-10-24
 agree_from: 2026-10-20
 ---
 *Part of the [Privacy Policy](/legal/privacy).*
@@ -10,7 +10,8 @@ agree_from: 2026-10-20
 | What | Why | How long |
 |---|---|---|
 | A learner cookie | Your maps and progress when you use {{app_name}} without an account | Until 90 days unused |
-| Sign-in session | Keeps you signed in | Until you sign out or it expires |
+| Sign-in session | Keeps you signed in | Until you sign out, a week unused, or two weeks after signing in |
+| When you last used it | Signs you out after a week unused, in case you left it signed in somewhere | Until you sign out |
 | Theme | Light, dark, or as your system is | Until you change it |
 | Unsent text | What you've typed but not sent, so a reload doesn't lose it | Until sent, 3 days at most; all cleared when you sign out |
 | Map tab | Whether each course shows its outline or graph | Until you clear your browser's data |

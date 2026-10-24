@@ -28,6 +28,15 @@ sequenceDiagram
     Note over API: Cognito's access tokens carry no email:<br/>read from userinfo, remembered 10 minutes
 ```
 
+## How long a sign-in lasts (D75)
+
+- **The API** refuses a token whose `auth_time` is over 14 days old (`sign_in_expired`, `accounts/sessions.py`). Refreshed tokens keep the first `auth_time`, so this holds however the provider rotates refresh tokens.
+- **The browser** (`frontend/src/hooks/useSignInLimits.ts`, rules in `lib/session.ts`):
+  - Renews the token itself: on opening, on coming back to the front, before expiry, and when the API answers `sign_in_expired` with a token about to expire. One renewal at a time; a failure is retried once, in case another tab renewed first.
+  - Ends the sign-in after 7 days unused (a last-used time in localStorage, shared by tabs) or 14 days since signing in: revokes the refresh token, removes the user, shows `SignedOutBanner`.
+  - `account.tsx` makes the `UserManager` itself, with `automaticSilentRenew` off. Don't call the context's `signinSilent`: it sets `isLoading`, and the app renders nothing while loading.
+- **Providers:** Cognito's refresh tokens last 14 days; the local realm has a 7-day idle and 14-day maximum session. A realm already imported keeps its old values: delete the `keycloak` volume, or change them in the admin console, to pick these up.
+
 ## The gates
 
 Each route depends on the gate it needs. They build on each other:
@@ -46,7 +55,7 @@ flowchart LR
 | `get_admitted` | `invite_only`, `account_locked` | While invite only, only admins, let-in accounts (`admitted_at`) and proven emails with an open invite. A locked account never (D61) |
 | `get_member` | `agreement_needed` | Every current document that needs agreeing to has been agreed to at its `agree_from` version (D67) |
 | `get_learner` | `too_many_new_learners` | A visitor making something becomes an anonymous learner, after agreeing |
-| `get_admin` | `admin_needs_mfa`, `admin_sign_in_again` | In the Admin group, two-step set up through the app, and this session signed in after that (D48) |
+| `get_admin` | `admin_needs_mfa`, `admin_sign_in_again`, `admin_sign_in_old` | In the Admin group, two-step set up through the app, this session signed in after that (D48), and in the last 12 hours (D75) |
 
 Use cases made with `_use_case` start from `get_member`, so a new endpoint is gated by default. Routes that stay open: the legal documents, agreeing, `/api/me`, the account's own data (download, delete), signing out, feedback (accounts only, D40).
 
