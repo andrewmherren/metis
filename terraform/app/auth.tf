@@ -141,7 +141,7 @@ resource "aws_cognito_user_pool_client" "web" {
   # Short access tokens, like the local realm: a stolen one is soon useless.
   access_token_validity  = 5
   id_token_validity      = 5
-  refresh_token_validity = 30
+  refresh_token_validity = 14 # days; the app also limits a sign-in to 14 days (D75)
   token_validity_units {
     access_token  = "minutes"
     id_token      = "minutes"

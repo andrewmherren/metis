@@ -25,6 +25,7 @@ from app.accounts.dev_options import DEFAULTS, DevOptions
 from app.accounts.groups import ADMIN_GROUP, groups_of, join
 from app.accounts.identity import IdentityProvider, InvalidToken
 from app.accounts.security import SecurityKind, record_security
+from app.accounts.sessions import sign_in_expired
 from app.analytics.activity import move_activity
 from app.audit.retention import forget_activity
 from app.domain import AuditLevel, LearnerKind, LearnerSettings, ThemeChoice
@@ -259,6 +260,8 @@ class Learners:
         except InvalidToken as exc:
             self._record_rejection(str(exc))
             raise Unauthorized(ErrorCode.SIGN_IN_EXPIRED) from exc
+        if sign_in_expired(identity.signed_in_at, self._clock()):
+            raise Unauthorized(ErrorCode.SIGN_IN_EXPIRED)  # signed in too long ago (D75)
         query = select(LearnerRow).where(
             LearnerRow.oidc_issuer == identity.issuer, LearnerRow.oidc_subject == identity.subject
         )

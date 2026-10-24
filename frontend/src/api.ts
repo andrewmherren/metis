@@ -130,6 +130,16 @@ export function onAgreementNeeded(listener: () => void): () => void {
   return () => agreementListeners.delete(listener);
 }
 
+// The API refused the sign-in (expired, or over its 14 days, TECH_SPEC D75): the account
+// layer renews it or signs out.
+export const SIGN_IN_EXPIRED = "sign_in_expired";
+const signInListeners = new Set<() => void>();
+
+export function onSignInExpired(listener: () => void): () => void {
+  signInListeners.add(listener);
+  return () => signInListeners.delete(listener);
+}
+
 // --- the app updating (TECH_SPEC D66) ---
 // During a deploy the API restarts for a minute or two. The proxy answers meanwhile with
 // {"code": "updating"}; CloudFront, if the proxy restarts too, with a page of its own. Either
@@ -250,11 +260,12 @@ async function request<T>(
 }
 
 /** The API's refusal as an error to show, telling whoever listens when it's about the
- * terms. */
+ * terms or the sign-in. */
 function refusal(status: number, data: unknown): ApiError {
   const detail = isRecord(data) && typeof data.detail === "string" ? data.detail : null;
   const code = isRecord(data) && typeof data.code === "string" ? data.code : null;
   if (code === AGREEMENT_NEEDED) agreementListeners.forEach((listener) => listener());
+  if (code === SIGN_IN_EXPIRED) signInListeners.forEach((listener) => listener());
   return new ApiError(detail ?? `Something went wrong (error ${status}).`, status, code);
 }
 

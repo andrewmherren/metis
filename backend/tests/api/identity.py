@@ -20,6 +20,7 @@ def token(subject="user-1", email: str | None = "learner@example.test", key=KEY,
         "email": email,
         "iat": now,
         "exp": now + 300,
+        "auth_time": now,  # signed in just now (D75)
         **claims,
     }
     return jwt.encode(payload, key, algorithm="RS256")

@@ -61,6 +61,7 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Feature | What it does | Controls | D |
 |---|---|---|---|
 | Sign-in | At the sign-in provider (Cognito's pages, in the app's style); the app never sees passwords | | D27, D46 |
+| Staying signed in | Until a week unused on that device, or two weeks since signing in; a note says why. Admin tools need a sign-in from the last 12 hours | | D75 |
 | Confirm email | Needed for invites and admin rights; a link from the app if the provider hasn't confirmed it | | D38 |
 | Two-step sign-in | An authenticator app, set up in the app with a QR code. Required for admins | | D44, D48 |
 | Settings menu | Theme, activity log level, My courses, maps used | | D34 |

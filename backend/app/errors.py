@@ -66,6 +66,7 @@ class ErrorCode(StrEnum):
     AGREEMENT_NEEDED = "agreement_needed"  # the current terms aren't agreed to yet (D67)
     ADMIN_NEEDS_MFA = "admin_needs_mfa"  # admin powers need two-step sign-in (S18)
     ADMIN_SIGN_IN_AGAIN = "admin_sign_in_again"  # this session predates two-step (D48)
+    ADMIN_SIGN_IN_OLD = "admin_sign_in_old"  # signed in more than 12 hours ago (D75)
     MFA_CODE_WRONG = "mfa_code_wrong"
     NOTHING_TO_REWRITE = "nothing_to_rewrite"  # only an open lesson's text (D54)
     NOTHING_TO_REVIEW = "nothing_to_review"  # review is for quick checks; lessons show theirs

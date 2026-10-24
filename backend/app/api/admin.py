@@ -14,6 +14,7 @@ from starlette.routing import compile_path
 
 from app.accounts.directory import AccountDirectory
 from app.accounts.invites import Invite, Invites
+from app.accounts.sessions import ADMIN_SIGN_IN_LASTS, signed_in_within
 from app.accounts.two_step import TwoStep, TwoStepFailed, admin_refusal
 from app.admin import (
     Admin,
@@ -74,6 +75,10 @@ def get_admin(
         refusal = admin_refusal(enrolled, principal.two_step_since, principal.signed_in_at)
         if refusal is not None:
             raise NotAdmin(refusal)
+    if principal.is_admin and not signed_in_within(
+        principal.signed_in_at, clock(), ADMIN_SIGN_IN_LASTS
+    ):
+        raise NotAdmin(ErrorCode.ADMIN_SIGN_IN_OLD)  # D75
     return Admin(
         session,
         clock,

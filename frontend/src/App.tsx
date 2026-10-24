@@ -6,6 +6,7 @@ import AccountMenu from "./components/AccountMenu";
 import FeedbackButton from "./components/FeedbackButton";
 import { AgreementGate } from "./components/legal/AgreementScreen";
 import PersonalInfoDialog from "./components/PersonalInfoDialog";
+import SignedOutBanner from "./components/SignedOutBanner";
 import UpdatingBanner from "./components/UpdatingBanner";
 import ThemeSwitch from "./components/ThemeSwitch";
 import CurriculumPage from "./pages/CurriculumPage";
@@ -31,6 +32,7 @@ export default function App() {
         <AccountMenu />
       </header>
       <UpdatingBanner />
+      <SignedOutBanner />
       <main className="app-main">
         <AgreementGate>
           <Routes>
