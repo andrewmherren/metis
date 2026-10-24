@@ -12,7 +12,12 @@ import {
   useMemo,
   useState,
 } from "react";
-import { OidcClient, type UserManagerSettings, WebStorageStateStore } from "oidc-client-ts";
+import {
+  OidcClient,
+  UserManager,
+  type UserManagerSettings,
+  WebStorageStateStore,
+} from "oidc-client-ts";
 import { AuthProvider, useAuth } from "react-oidc-context";
 import { useNavigate } from "react-router";
 
@@ -25,8 +30,10 @@ import {
   onAgreementNeeded,
   setAccessTokenSource,
 } from "./api";
+import { useSignInLimits } from "./hooks/useSignInLimits";
 import { clearDrafts } from "./lib/drafts";
 import { type PasswordChange, passwordChange } from "./lib/password";
+import { forgetUsed, noteUsed, type SignedOutReason } from "./lib/session";
 import { setThemeChoice, themeChoice } from "./theme";
 
 export interface Account {
@@ -39,6 +46,8 @@ export interface Account {
   saveSettings: (settings: Partial<AccountSettings>) => Promise<void>;
   twoStep: boolean; // learners can set up an authenticator app (Cognito; review S18)
   password?: PasswordChange; // where a signed-in learner changes theirs (TECH_SPEC D52)
+  signedOut: SignedOutReason | null; // the app signed them out by itself (D75)
+  dismissSignedOut: () => void;
 }
 
 const noop = () => undefined;
@@ -51,6 +60,8 @@ const AccountContext = createContext<Account>({
   signOut: noop,
   saveSettings: async () => undefined,
   twoStep: false,
+  signedOut: null,
+  dismissSignedOut: noop,
 });
 
 export function useAccount(): Account {
@@ -85,42 +96,67 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  // Made here rather than by AuthProvider, so the app can renew the token itself
+  // (useSignInLimits): the context's own signinSilent shows a loading state that blanks it.
+  const manager = useMemo(
+    () =>
+      auth &&
+      new UserManager({
+        authority: auth.authority,
+        client_id: auth.client_id,
+        // Cognito's pages on our own domain (TECH_SPEC D46): its endpoints, whatever
+        // discovery says.
+        metadataSeed: auth.sign_in_url ? oauthEndpoints(auth.sign_in_url) : undefined,
+        redirect_uri: `${window.location.origin}/auth/callback`,
+        post_logout_redirect_uri: window.location.origin,
+        // Cognito's own scope lets the app set up two-step sign-in for the learner's account
+        // (and only theirs: the token authorizes it). Keycloak has no such scope.
+        scope: `openid email profile${auth.two_step ? " aws.cognito.signin.user.admin" : ""}`,
+        // Remember the sign-in across tabs and restarts, like the provider's own session
+        // does. With per-tab storage, closing the tab made the app forget it was signed in
+        // while the provider remembered, leaving no way to sign out or switch accounts.
+        userStore: new WebStorageStateStore({ store: window.localStorage }),
+        automaticSilentRenew: false, // useSignInLimits renews (D75)
+      }),
+    [auth],
+  );
+
   if (auth === undefined) return null;
-  if (auth === null) return <Learner canSignIn={false}>{children}</Learner>;
+  if (!auth || !manager) return <Learner canSignIn={false}>{children}</Learner>;
   return (
     <AuthProvider
-      authority={auth.authority}
-      client_id={auth.client_id}
-      // Cognito's pages on our own domain (TECH_SPEC D46): its endpoints, whatever discovery says.
-      metadataSeed={auth.sign_in_url ? oauthEndpoints(auth.sign_in_url) : undefined}
-      redirect_uri={`${window.location.origin}/auth/callback`}
-      post_logout_redirect_uri={window.location.origin}
-      // Cognito's own scope lets the app set up two-step sign-in for the learner's account
-      // (and only theirs: the token authorizes it). Keycloak has no such scope.
-      scope={`openid email profile${auth.two_step ? " aws.cognito.signin.user.admin" : ""}`}
-      // Remember the sign-in across tabs and restarts, like the provider's own session does.
-      // With per-tab storage, closing the tab made the app forget it was signed in while the
-      // provider remembered, leaving no way to sign out or switch accounts.
-      userStore={new WebStorageStateStore({ store: window.localStorage })}
+      userManager={manager}
       onSigninCallback={async (user) => {
         // Back from the sign-in page: bring over the anonymous maps, then tidy the URL. The
         // token comes from `user`: the context won't have it until the next render.
         const token = user?.access_token;
         setAccessTokenSource(() => token);
+        noteUsed(Date.now(), true); // a new sign-in: the week unused starts again
         await api.signIn().catch(noop);
         navigate("/", { replace: true });
       }}
     >
-      <SignedInLearner config={auth}>{children}</SignedInLearner>
+      <SignedInLearner config={auth} manager={manager}>
+        {children}
+      </SignedInLearner>
     </AuthProvider>
   );
 }
 
-function SignedInLearner({ children, config }: { children: ReactNode; config: AuthConfig }) {
+function SignedInLearner({
+  children,
+  config,
+  manager,
+}: {
+  children: ReactNode;
+  config: AuthConfig;
+  manager: UserManager;
+}) {
   const auth = useAuth();
   const token = auth.user?.access_token;
   // Requests carry the token from the first render that has it.
   setAccessTokenSource(() => token);
+  const limits = useSignInLimits(manager, !!auth.user);
   const password = useMemo(
     () => passwordChange(config.provider, config.authority, currentAccessToken),
     [config.provider, config.authority],
@@ -141,6 +177,7 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
       signOut={() => {
         setAccessTokenSource(() => undefined);
         clearDrafts(); // a shared computer keeps nothing typed for the next person (D66)
+        forgetUsed();
         if (config.logout_url) {
           // Cognito names no end_session_endpoint for discovery to find (TECH_SPEC D41).
           const back = encodeURIComponent(window.location.origin);
@@ -153,6 +190,8 @@ function SignedInLearner({ children, config }: { children: ReactNode; config: Au
       identity={token}
       twoStep={config.two_step ?? false}
       password={password}
+      signedOut={limits.signedOut}
+      dismissSignedOut={limits.dismiss}
     >
       {children}
     </Learner>
@@ -168,6 +207,8 @@ function Learner({
   identity,
   twoStep = false,
   password,
+  signedOut = null,
+  dismissSignedOut = noop,
 }: {
   children: ReactNode;
   canSignIn: boolean;
@@ -177,6 +218,8 @@ function Learner({
   identity?: string; // changes when the learner signs in or out
   twoStep?: boolean;
   password?: PasswordChange;
+  signedOut?: SignedOutReason | null;
+  dismissSignedOut?: () => void;
 }) {
   const [me, setMe] = useState<Me | null>(null);
 
@@ -208,8 +251,32 @@ function Learner({
   }, []);
 
   const value = useMemo(
-    () => ({ canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep, password }),
-    [canSignIn, me, refresh, signIn, signUp, signOut, saveSettings, twoStep, password],
+    () => ({
+      canSignIn,
+      me,
+      refresh,
+      signIn,
+      signUp,
+      signOut,
+      saveSettings,
+      twoStep,
+      password,
+      signedOut,
+      dismissSignedOut,
+    }),
+    [
+      canSignIn,
+      me,
+      refresh,
+      signIn,
+      signUp,
+      signOut,
+      saveSettings,
+      twoStep,
+      password,
+      signedOut,
+      dismissSignedOut,
+    ],
   );
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }
