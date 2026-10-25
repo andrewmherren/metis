@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-version: 2026-10-23
+version: 2026-10-25
 agree_from: 2026-10-21
 ---
 *A plain-language draft for the alpha. It hasn't been reviewed by a lawyer yet.*
@@ -10,7 +10,7 @@ This explains what {{app_name}} keeps about you, why, who else handles it, and w
 ## The short version
 
 - We keep what's needed to teach you and to run {{app_name}}, and nothing to sell or advertise with.
-- **What you type is sent to AI providers** to be answered, and we can't promise how they use it, including for training. **Don't enter private information.**
+- **What you type is sent to an AI provider** to be answered. Its terms don't let it train its models on what you type, but it keeps it for a while (below). **Don't enter private information.**
 - You can download everything we hold about you, or delete your account, at any time.
 
 ## What we keep
@@ -36,7 +36,8 @@ To teach you (lessons pitched at what you know, questions on what you've learned
 {{app_name}} relies on other companies to run. They process data on our behalf, listed with what each does in the [sub-processors](/legal/subprocessors):
 
 - **Amazon Web Services:** hosting, the database, sign-in (Amazon Cognito) and email. Data is stored in the United States.
-- **AI providers:** what you type, with the lesson it belongs to, is sent to them to write lessons, ask and grade questions, and answer you. **We haven't negotiated special terms with them**, so we can't promise how they keep or use it, including for training their models.
+- **AI providers:** what you type, with the lesson it belongs to, is sent to them to write lessons, ask and grade questions, and answer you. Today that's Anthropic, under its standard commercial terms and data processing addendum; we haven't negotiated special terms. Under them, it **may not train its models** on what we send it or what it sends back.
+- **How long the AI provider keeps it:** Anthropic **deletes it within 30 days**, unless its safety systems flag it as breaking its usage policy. Then it can keep it for up to 2 years, and the safety scores for up to 7 years, or longer where the law requires.
 
 - **Looking into problems:** feedback notes you send, with the context you chose to include, may be read with the help of AI tools from these providers, to find and fix what went wrong.
 - **People you invite or share with:** when you invite someone or share a course with them, the email we send says it's from you and shows your email address.
@@ -56,6 +57,7 @@ We don't sell your data or share it for advertising.
 
 - Your account data: until you delete your account. Database backups are kept for 7 days, so deleted data can take up to 7 days to leave them.
 - The security log: 365 days. The activity log: 14 days. Unused anonymous learners: 90 days. Minutes of use per day: 25 months, to compare one year with the last.
+- At the AI provider: up to 30 days, longer if flagged (see "Who else handles it"). Deleting your account doesn't shorten this.
 
 ## Your choices
 

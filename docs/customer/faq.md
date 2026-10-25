@@ -18,7 +18,7 @@
 
 **Can I go faster?** Choose **Next lesson** as soon as you reach 100%, or **Move on anyway** before. Raise the lesson depth in ⚙ Settings if lessons feel too simple.
 
-**Is what I type private?** It's sent to an AI provider to be answered, and we can't promise how they use it. Please don't enter private information. The full story: the Privacy Policy (foot of every page).
+**Is what I type private?** It's sent to an AI provider to be answered. Its terms don't let it train its models on what you type, and it deletes it within 30 days, unless it's flagged for breaking its usage policy. Please still don't enter private information. The full story: the Privacy Policy (foot of every page).
 
 ## Something's not right
 

@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-version: 2026-10-21
+version: 2026-10-25
 agree_from: 2026-10-21
 ---
 *A plain-language draft for the alpha. It hasn't been reviewed by a lawyer yet.*
@@ -26,7 +26,7 @@ By using {{app_name}} you confirm that:
 
 {{app_name}} teaches with the help of AI models run by other companies (listed in the [sub-processors](/legal/subprocessors)). **What you type (topics, answers, questions, notes) is sent to them.**
 
-- We haven't negotiated any special terms with these AI providers. We can't promise how they store or use what they receive, **including for training their models**.
+- We use these AI providers under their standard terms; we haven't negotiated special ones. Their terms don't let them train their models on what you type, but they keep it for a while, as the [Privacy Policy](/legal/privacy) explains.
 - So **don't enter private information**: nothing about your health, finances or identity, no passwords, and nothing about other people. {{app_name}} asks before sending things that look like personal details, but it can't catch everything.
 
 ## AI makes mistakes
