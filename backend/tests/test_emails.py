@@ -100,3 +100,25 @@ def test_an_admins_invite_comes_from_the_app_not_the_admin(invites):
     [(_, subject, text)] = mailbox.sent
     assert subject == "You're invited to Metis"
     assert "@" not in subject and "invited you" not in text
+
+
+# --- Cognito's code emails (D89) ---
+
+
+@pytest.mark.parametrize("kind", ["sign_up", "new_email", "password", "sign_in"])
+def test_a_code_email_shows_cognitos_placeholder_large_in_the_design(kind):
+    from app.accounts.emails import code_email
+
+    email = code_email(APP, URL, kind, "{####}")
+    assert "Metis" in email.subject
+    assert ">{####}</p>" in email.html and "letter-spacing:6px" in email.html  # the code, large
+    assert f'src="{URL}/email/brain.jpg"' in email.html and "${" not in email.html
+    assert "{####}" in email.text
+    assert len(email.html) < 20_000  # Cognito's limit for a message
+
+
+def test_there_is_no_code_email_for_an_unknown_kind():
+    from app.accounts.emails import code_email
+
+    with pytest.raises(KeyError):
+        code_email(APP, URL, "admin_created", "{####}")  # type: ignore[arg-type]
