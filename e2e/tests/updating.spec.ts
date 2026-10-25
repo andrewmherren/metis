@@ -42,17 +42,20 @@ test("a dropped connection isn't called an update, and an answer that arrived sh
 }) => {
   const id = await startMap(page, "e2e: dropped");
   // The answer reaches the app, but the connection drops before the reply comes back.
-  let dropped = false;
-  await page.route("**/api/lessons/*/reply", async (route) => {
-    if (dropped) return route.continue();
-    dropped = true;
-    await route.fetch();
-    return route.abort("connectionreset");
+  let dropping: Promise<void> | undefined;
+  await page.route("**/api/lessons/*/reply", (route) => {
+    if (dropping) return route.continue();
+    dropping = route.fetch().then(() => route.abort("connectionreset"));
+    return dropping;
   });
 
   const box = page.getByLabel("Your answer");
   await box.fill(GOOD);
   await box.press("Enter");
+  // Check what the app shows once the connection has dropped. Without this wait the checks
+  // below can pass first, and the test end while the reply is still in flight.
+  await expect.poll(() => dropping !== undefined).toBe(true);
+  await dropping;
   await expect(page.getByText(GOOD)).toBeVisible({ timeout: 15_000 }); // it did arrive
   await expect(page.getByLabel("Your answer")).toHaveValue(""); // so it's not a draft
   await expect(page.getByText("probably updating")).toHaveCount(0); // the app was up
