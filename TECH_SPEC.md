@@ -947,6 +947,11 @@ The project moved into the agent dev VM, built from Drew's `dev-template`, which
 - **Template names:** `history/timeline.md`, `history/inception.md`, `next-steps/`, `ideas/`.
 - **Alternatives:** keeping `CLAUDE/` and adding only the hooks and skills: no drift from what's here today, but every template update merged by hand.
 
+### D77. FastAPI 0.162: **Decided** (2026-10-25)
+A major step (0.143 → 0.162; for a 0.x version each minor counts as major, D71), taken in the October dependency sweep.
+- **What changed upstream:** forms (empty values and unchecked booleans count as missing), `Body()` (an explicit `null` is no longer the default), parameter models (`extra` applies to every field), header-model errors (report the header name), and `root_path`, `openapi_prefix` and `**extra` on parameters removed.
+- **Effect here: none.** The API takes JSON bodies as Pydantic models and plain `Query()` parameters; it uses no forms, files, `Body()`, header or cookie models, `root_path` or `exclude_unset`.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
