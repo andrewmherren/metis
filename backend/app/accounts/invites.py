@@ -20,6 +20,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -208,7 +209,8 @@ class Invites:
                 f"To join, create an account with this email address ({to}), then confirm it "
                 "from the link we send you.",
             ],
-            button=Button(f"Join {app}", self._app_url),
+            # Straight to sign-up, with the address filled in where the sign-in service can.
+            button=Button(f"Join {app}", f"{self._app_url.rstrip('/')}/join?email={quote(to)}"),
             footnote=f"The invite lasts {INVITE_DAYS} days. "
             "If you weren't expecting it, you can ignore this email.",
         )
