@@ -970,6 +970,11 @@ The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) t
 - **The SDK's own:** messages are dict literals (`MessageParam` is now a union per role); no Models `betas`; each client holds one credential, the API key. The key now goes as `Authorization: Bearer` instead of `X-Api-Key`; nothing between the API and Claude reads it (in the dev VM the proxy only tunnels).
 - **License:** the SDK moves from MIT to Apache-2.0, still open for commercial use (engineering-style.md).
 
+### D80. ESLint 10: **Decided** (2026-10-25)
+`eslint` and `@eslint/js` 9.39 → 10.13.0 / 10.0.1, in the October dependency sweep (due since D71).
+- **What changed upstream:** the old `.eslintrc` format is gone, `eslint:recommended` gained rules, deprecated rule-context and `SourceCode` methods were removed (plugins' concern), and Node 20.19, 22.13 or 24+ is required.
+- **Effect here: none.** The frontend already uses the flat config (`eslint.config.js`); typescript-eslint 8 and the React hooks plugin support ESLint 10; the code passes the new recommended rules as it is.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
