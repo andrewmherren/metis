@@ -951,6 +951,7 @@ The project moved into the agent dev VM, built from Drew's `dev-template`, which
 A major step (0.143 → 0.162; for a 0.x version each minor counts as major, D71), taken in the October dependency sweep.
 - **What changed upstream:** forms (empty values and unchecked booleans count as missing), `Body()` (an explicit `null` is no longer the default), parameter models (`extra` applies to every field), header-model errors (report the header name), and `root_path`, `openapi_prefix` and `**extra` on parameters removed.
 - **Effect here: none.** The API takes JSON bodies as Pydantic models and plain `Query()` parameters; it uses no forms, files, `Body()`, header or cookie models, `root_path` or `exclude_unset`.
+
 ### D78. uv 0.13, and the backend images on Debian trixie: **Decided** (2026-10-25)
 uv 0.9.30 → 0.13.5 (four 0.x minors, so major under D71), in the October dependency sweep.
 - **uv stopped publishing Debian bookworm images in 0.10,** so the dev image and the production build stage move to `uv:…-python3.12-trixie-slim`, and the production runtime to `python:3.12-slim-trixie` with them: the build stage's virtualenv links to the runtime's Python, and its compiled packages expect the same C library.
@@ -961,6 +962,12 @@ uv 0.9.30 → 0.13.5 (four 0.x minors, so major under D71), in the October depen
 The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) to 3.14, in the October dependency sweep, on top of D78's trixie images. D71's lesson applied: every place that names the version moves in the same change.
 - **Moved together:** the dev image and the production build stage (`uv:…-python3.14-trixie-slim`), the production runtime (`python:3.14-slim-trixie`), `requires-python`, ruff's `target-version`, pyright's `pythonVersion`, and the Lambda's `runtime`. CI's `production-images` job proves the runtime imports what the build stage installed.
 - **Why now:** 3.12 gets security fixes only, and every locked package already ships 3.14 wheels. 3.14 is the newest release with Lambda support.
+
+### D84. Anthropic SDK 2, API version 2026-10-21: **Decided** (2026-10-25)
+`anthropic` 1.15.0 → 2.3.0, in the October dependency sweep. SDK 2.0 is the first release that sends `anthropic-version: 2026-10-21` (migration guide: platform.claude.com/docs/en/api/migration-2026-10-21).
+- **The API version's breaking changes don't apply here:** no `temperature`, `top_p` or `top_k` (now a 400); no `document` block in an assistant turn; citations are read from Claude's replies, never sent back in a user message; no Admin API.
+- **The SDK's own:** messages are dict literals (`MessageParam` is now a union per role); no Models `betas`; each client holds one credential, the API key. The key now goes as `Authorization: Bearer` instead of `X-Api-Key`; nothing between the API and Claude reads it (in the dev VM the proxy only tunnels).
+- **License:** the SDK moves from MIT to Apache-2.0, still open for commercial use (engineering-style.md).
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
