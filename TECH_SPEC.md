@@ -985,6 +985,12 @@ The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) t
 - **What changed upstream:** the v7 `future.v8_*` flags became the defaults (middleware, pass-through requests, split route modules), `react-router-dom` and the `meta` functions' `data` field are gone, and it needs React 19.2.7 and Node 22.22 or later.
 - **Effect here: none.** The app uses declarative mode only (`BrowserRouter`, `Routes`, `Route`, `Link` and the hooks), imported from `react-router`; none of the changes reach it. Types, unit tests and the e2e suite pass.
 
+### D83. Node 26: **Decided** (2026-10-25)
+The frontend's Node moves from 22 to 26, in the October dependency sweep: the dev image (`node:26.12.1-alpine`), the Deploy workflow's site build, and `@types/node` 26 (Dependabot's limit moves to `<27`, D71).
+- **Why 26 and not 24:** 26 becomes the long-term-support release this week, supported to 2029; 24 would mean another move sooner. Vite 8, Vitest 5, ESLint 10 and React Router 8 all support it.
+- **Effect here: none.** Node runs only the dev server, the tools and the static site build; the production site is static files.
+- **The Deploy workflow's `node:26-alpine` image is a manual edit** (`next-steps/`): the agent's GitHub token can't change workflows.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

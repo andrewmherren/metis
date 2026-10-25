@@ -53,8 +53,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/node" # follows the Node the images run: 22
-        versions: [">=23"]
+      - dependency-name: "@types/node" # follows the Node the images run: 26
+        versions: [">=27"]
 
   - package-ecosystem: terraform
     directories: [/terraform/app, /terraform/bootstrap]
