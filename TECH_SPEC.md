@@ -1015,6 +1015,14 @@ Launch stage 0. Cognito sends its own code emails (confirming an email at sign-u
 - **A custom message trigger** (`terraform/app/lambda/custom_message.py`) sets each one's subject and body from `code_email` in `backend/app/accounts/emails.py`: the same layout, the code shown large, Cognito's `{####}` placeholder left for it to fill. The Lambda packages `emails.py` and `email_layout.html` as they are (they use only the standard library), so there's one design to change.
 - **Never in the way:** a trigger it doesn't know, or any failure, leaves Cognito's plain text in `auth.tf`. An email must go out whatever its looks.
 - **Alternatives** (Drew chose the trigger): HTML pasted into Terraform's message template (a second copy of the design to keep in step); Cognito sending through SES as well, which changes the sender, not the look (`cognito_email_via_ses`, once SES is out of its sandbox).
+### D86. Nightly database dumps in another region, locked: **Decided** (2026-10-25)
+Launch stage 0. The data disk's daily snapshots (7 days) are in the same account and region as the database: a region's trouble or a stolen deploy role takes both.
+- **Every night at 08:00 UTC** a scheduled ECS task on the server runs `pg_dump -Fc` and streams it to an S3 bucket in `us-west-2`, then sends a heartbeat metric. Its role may only write dumps and send that metric. Its image (`deploy/backup`) is Postgres 18's client plus the AWS CLI, so it dumps today's 17 and tomorrow's 18 alike.
+- **Locked:** versioning and Object Lock in compliance mode, 30 days (Drew: 30): nobody can delete a dump early, the deploy role and root included. Expiry removes it after.
+- **Watched:** `backup-missed` alarms when no heartbeat arrived in the last 24 hourly periods (a fixed UTC hour, so the window always holds the last night's).
+- **Restores** read through the server's role (root on the server only); the runbook rehearses one into a throwaway Postgres 18 (`docs/cloud/operations.md`). The Privacy Policy says backups last 30 days (D85).
+- **This account for now** (Drew): it becomes the test account; before the production release the bucket moves to a backups-only account (next-steps/deployment).
+- **Alternatives:** AWS Backup with a vault lock (snapshots, not portable dumps; more setup), copying snapshots to another region (same account, and a snapshot only restores as a whole disk), a separate account now (more setup before there's anything to protect).
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

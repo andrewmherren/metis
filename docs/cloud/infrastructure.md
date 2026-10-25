@@ -22,7 +22,8 @@ The state bucket's name comes from the account id, so neither root needs a backe
 | `user_data.sh` | The server's first boot: joins the cluster, mounts the data disk (formatting it only the first time), and lets only root (the ECS agent) reach the metadata service |
 | `ecs.tf` | The cluster, log groups, the execution role, and the three task definitions and services (`proxy`, `api`, `db`). The API's environment is here (`api_environment`) |
 | `secrets.tf` | The app's secrets in SSM Parameter Store (`/teacher/...`): the Postgres password and database URL, `SECRETS_KEY`, the origin header, the sign-up check's secret, the SMTP login. Reads the deployed image tag, which `deploy.sh` writes |
-| `registry.tf` | The two ECR repositories (`api`, `proxy`): immutable tags, scan on push, 3 images kept |
+| `registry.tf` | The three ECR repositories (`api`, `proxy`, `backup`): immutable tags, scan on push, 3 images kept |
+| `backups.tf` | Nightly dumps (D86): the bucket in `backup_region` (Object Lock, compliance mode, `backup_days`), the backup task and its role (write dumps, send the heartbeat), the 08:00 UTC schedule, the `backup-missed` alarm, the server's read access for restores |
 | `site.tf` | The S3 bucket for the web app, CloudFront (two origins, the SPA routing function, security headers and CSP, country blocking) |
 | `dns.tf` | The site's hosted zone, certificates for the site and `auth.`, and its records |
 | `auth.tf` | The Cognito user pool, its domain, managed login branding and the web app's PKCE client |
@@ -49,7 +50,7 @@ The Deploy and Plan workflows set them from the repository's settings as `TF_VAR
 | Variable `COGNITO_EMAIL_VIA_SES` | `cognito_email_via_ses` | `true` once SES is out of its sandbox |
 | Variables `PRIVACY_EMAIL`, `LEGAL_EMAIL`, `GOVERNING_LAW` | same names, lower case | The legal documents' details; defaults in `ecs.tf` |
 
-Only in Terraform (defaults in `variables.tf`): `instance_type`, `data_volume_gb`, `snapshot_days`, `monthly_budget_usd`, `enable_cloudtrail`, `enable_guardduty`, `log_retention_days`, `blocked_countries` (default: the EU, the EEA and the UK, D69; an empty list opens it).
+Only in Terraform (defaults in `variables.tf`): `instance_type`, `data_volume_gb`, `snapshot_days`, `backup_region` (default `us-west-2`), `backup_days` (default 30), `monthly_budget_usd`, `enable_cloudtrail`, `enable_guardduty`, `log_retention_days`, `blocked_countries` (default: the EU, the EEA and the UK, D69; an empty list opens it).
 
 ## The API's settings in production
 
@@ -86,6 +87,7 @@ All go to one SNS topic, which emails `ALERT_EMAIL` (confirm the subscription fi
 | `iam-principals` | An IAM role, user or access key created, or a role's trust changed. Deploys rarely do this |
 | `unhandled-errors` | The API answered 500 |
 | `client-errors` | Browsers reported 5 or more web app errors in five minutes (D87) |
+| `backup-missed` | No nightly dump reached the backup bucket in a day (D86). Also emails when it's OK again |
 | Root sign-in | The account's root user signing in |
 | GuardDuty | Any finding |
 | Image scan | HIGH or CRITICAL findings in a pushed image |
@@ -101,6 +103,7 @@ What to do about each: [support/troubleshooting.md](../support/troubleshooting.m
 | `.github/workflows/deploy.yml` | By hand, `main` only, one at a time: `deploy`, `infra`, `site` or `prepare`. Building happens in jobs with no AWS access; only the last job has the role (D44) |
 | `.github/dependabot.yml` | Monthly pull requests: actions, base images, uv, npm, Terraform. No majors (D71) |
 | `deploy/deploy.sh` | What the workflows run, and what runs from a machine: build the web app and the arm64 images, push the images, record the tag in SSM, apply Terraform, upload the web app |
+| `deploy/backup/` | The backup task's image: Postgres 18's `pg_dump` and the AWS CLI, and `backup.sh` (dump to the bucket, check its size, send the heartbeat) |
 | `deploy/proxy/` | Caddy's image (with the `caddy-dns/route53` module) and `Caddyfile`: TLS by DNS-01, the origin-secret check, "updating" for its own errors (D66), log scrubbing |
 | `backend/Dockerfile.prod` | The API's image: multi-stage, non-root, OS packages upgraded at build |
 

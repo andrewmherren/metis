@@ -83,6 +83,7 @@ Emails from AWS to `ALERT_EMAIL`. Definitions: [cloud/infrastructure.md](../clou
 | `two-step-enabled` | Who set it up (security log) | Expected after a new admin joins |
 | `two-step-changes` without `two-step-enabled` | An authenticator changed outside the app | Treat as a stolen token: lock the account, sign it out, have them set up two-step again |
 | `iam-principals` | CloudTrail: who created the role, user or key | A deploy creating something new is normal; anything else, delete it and rotate the deploy role's trust |
+| `backup-missed` | `/teacher/backup` logs (ECS > the cluster > stopped tasks for the backup's reason). Right after the first deploy it's expected | Fix it, then run a backup now ([operations.md](../cloud/operations.md#backups-and-recovery)); the alarm emails OK |
 | `unhandled-errors` | `/teacher/api` logs around the time | Fix forward; a learner may need telling |
 | `client-errors` | `/teacher/api` logs: the `Client error:` lines (kind, page, build, browser, message). One page or one build? | A new build: fix forward or redeploy the last good commit. One browser: check it's one we expect to work |
 | Root sign-in | Was it you? | If not: the root password and MFA, now |

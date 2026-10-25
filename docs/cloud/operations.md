@@ -41,6 +41,32 @@ What happens during a deploy (TECH_SPEC D66):
 
 ## Backups and recovery
 
+Two kinds (D86): the data disk's **snapshots** (daily, 7 days, same region: the fast way back from a dead disk) and **nightly dumps** (08:00 UTC, 30 days, the `teacher-backups-<account>` bucket in us-west-2, locked against deletion: the way back if the region, the account or the disk's history is lost). The `backup-missed` alarm emails when a day passes without a dump.
+
+- **Run a backup now** (after the first deploy, before a risky change, before the Postgres 18 cutover): ECS > Clusters > `teacher` > Tasks > **Run new task**: launch type EC2, task definition `teacher-backup` (latest revision), **Create**. Or in CloudShell: `aws ecs run-task --cluster teacher --task-definition teacher-backup --launch-type EC2`. It takes a minute; its log is `/teacher/backup` and ends `Backed up: <bytes>`.
+- **Rehearse a restore** (into a throwaway Postgres 18 on the server; never the live database, never a laptop: it's real learners' data):
+  1. EC2 > the server > Connect > **Session Manager**, then `sudo -i` (only root can use the server's credentials) and `df -h /data` (room for the dump and a copy).
+  2. The latest dump (`BUCKET=teacher-backups-<account id>`):
+     ```bash
+     KEY=$(aws s3 ls "s3://$BUCKET/nightly/" --region us-west-2 | tail -1 | awk '{print $4}')
+     aws s3 cp "s3://$BUCKET/nightly/$KEY" /data/restore-test.dump --region us-west-2
+     ```
+  3. A Postgres 18 with no network, its data beside the live database's:
+     ```bash
+     docker run -d --name restore-test --network none -e POSTGRES_PASSWORD=throwaway -e POSTGRES_DB=app \
+       -v /data/restore-test:/var/lib/postgresql postgres:18.6-trixie
+     until docker exec restore-test pg_isready -U postgres; do sleep 2; done
+     docker cp /data/restore-test.dump restore-test:/tmp/restore.dump
+     docker exec restore-test pg_restore -U postgres -d app --no-owner --exit-on-error /tmp/restore.dump
+     ```
+  4. Compare with the live database (it may have grown a little since the dump):
+     ```bash
+     COUNTS="select (select count(*) from learners) learners, (select count(*) from curricula) maps, (select version_num from alembic_version) migration"
+     docker exec restore-test psql -U postgres -d app -c "$COUNTS"
+     docker exec "$(docker ps -q --filter label=com.amazonaws.ecs.container-name=db)" psql -U app -d app -c "$COUNTS"
+     ```
+  5. Clean up: `docker rm -f restore-test && rm -rf /data/restore-test /data/restore-test.dump`.
+- **Restore a dump for real** (the database is lost or wrong, and no snapshot will do): stop the `api` service (desired count 0), run a backup first if the database still works, then on the server copy the dump into the `db` container and `pg_restore -U app -d app --clean --if-exists --no-owner` it, check the counts as above, and start `api` again. Dumps are made by `pg_dump` 18: restore them with Postgres 18's `pg_restore` (the `restore-test` image above can run it against the live server over `--network host`).
 - **Restore the database from a snapshot:**
   1. EC2 > Snapshots: create a volume from the snapshot, in the server's availability zone.
   2. Stop the `db` service (desired count 0).
