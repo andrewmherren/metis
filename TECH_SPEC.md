@@ -1010,6 +1010,11 @@ Launch stage 0. If the web app crashed in a tester's browser, nothing said so: t
 - **Alarm:** `client-errors`, on 5 or more in five minutes: one is a glitch, a burst is a broken release.
 - **Abuse:** anyone may report (errors happen before sign-in too), so reports past 10 a minute per address are dropped, on top of the write limit.
 - **Alternatives:** Sentry (better grouping and source maps, a free tier; but a new sub-processor, with its own consent review and Privacy Policy change).
+### D89. Cognito's code emails in the app's design: **Decided** (2026-10-25)
+Launch stage 0. Cognito sends its own code emails (confirming an email at sign-up, a password reset, a sign-in code) as plain text, unlike the app's (D74).
+- **A custom message trigger** (`terraform/app/lambda/custom_message.py`) sets each one's subject and body from `code_email` in `backend/app/accounts/emails.py`: the same layout, the code shown large, Cognito's `{####}` placeholder left for it to fill. The Lambda packages `emails.py` and `email_layout.html` as they are (they use only the standard library), so there's one design to change.
+- **Never in the way:** a trigger it doesn't know, or any failure, leaves Cognito's plain text in `auth.tf`. An email must go out whatever its looks.
+- **Alternatives** (Drew chose the trigger): HTML pasted into Terraform's message template (a second copy of the design to keep in step); Cognito sending through SES as well, which changes the sender, not the look (`cognito_email_via_ses`, once SES is out of its sandbox).
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

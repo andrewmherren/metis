@@ -28,6 +28,7 @@ The state bucket's name comes from the account id, so neither root needs a backe
 | `auth.tf` | The Cognito user pool, its domain, managed login branding and the web app's PKCE client |
 | `branding/` | The sign-in pages' style: `settings.json`, assets, and `render.mjs`, which draws the background from the app (D46) |
 | `sign_up.tf` | The pre sign-up Lambda (`lambda/`) and the API's task role: Comprehend, and signing out or deleting users in this pool |
+| `auth_emails.tf` | The custom message Lambda (`lambda/custom_message.py`, packaged with `backend/app/accounts/emails.py` and its layout): Cognito's code emails in the app's design (D89) |
 | `email.tf` | SES: the domain identity, DKIM and DMARC, and the SMTP user (may only send as the domain) |
 | `monitoring.tf` | The alerts topic, CloudTrail, GuardDuty, and alarms (below) |
 | `budget.tf` | An AWS Budgets email at 80% actual and 100% forecast of `monthly_budget_usd` |
