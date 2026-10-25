@@ -65,7 +65,7 @@ services:
   # Catches every email the app sends in development (invites, verification links) and
   # shows them at http://localhost:8025. Nothing leaves this machine (TECH_SPEC D38).
   mailpit:
-    image: axllent/mailpit:v1.27.11
+    image: axllent/mailpit:v1.32.0
     ports:
       - "127.0.0.1:8025:8025" # the inbox; SMTP (1025) is only reachable inside compose
 
@@ -74,7 +74,7 @@ services:
   # store in the keycloak volume. Admin console: http://localhost:8080 (set
   # KEYCLOAK_ADMIN_PASSWORD in .env to enable the admin user).
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.5
+    image: quay.io/keycloak/keycloak:26.8.1
     # Keycloak refuses an admin user without a password, so skip it until one is set.
     entrypoint: ["/bin/bash", "-c"]
     command:
@@ -154,7 +154,7 @@ services:
   # profile from ~/.aws (set up in docs/cloud/first-deployment.md, step 6).
   terraform:
     profiles: ["deploy"]
-    image: hashicorp/terraform:1.14.9
+    image: hashicorp/terraform:1.17.0
     working_dir: /work/terraform/app
     environment:
       # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a
@@ -168,7 +168,7 @@ services:
 
   aws:
     profiles: ["deploy"]
-    image: amazon/aws-cli:2.31.0
+    image: amazon/aws-cli:2.38.5
     working_dir: /work
     environment:
       # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a
