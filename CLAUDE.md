@@ -14,7 +14,7 @@ Every file in `.claude/rules/` loads automatically. `project.md` wins where it's
 | [documentation.md](.claude/rules/documentation.md) | What to document where (`docs/`), links from code, the timeline |
 | [project.md](.claude/rules/project.md) | This project: stack, development rules, investigating odd behavior, its docs table |
 
-Skills in `.claude/skills/` load when relevant: `write-docs` (writing `docs/` pages), `debug-recorder` (building debug recording). Drew runs `/remote-device` to give the agent SSH access to a device on his network (`.claude/skills/remote-device/devices/`). `.claude/template-version` is the dev-template commit this project last synced with (`/sync-template`).
+Skills in `.claude/skills/` load when relevant: `write-docs` (writing `docs/` pages), `debug-recorder` (building debug recording). Drew runs `/upgrade-dependencies` to review a Dependabot pull request or sweep every pinned version, and `/remote-device` to give the agent SSH access to a device on his network (`.claude/skills/remote-device/devices/`). `.claude/template-version` is the dev-template commit this project last synced with (`/sync-template`).
 
 ## Where things are
 

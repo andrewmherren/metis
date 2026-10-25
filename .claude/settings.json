@@ -21,7 +21,10 @@
       "Bash(gh pr list*)",
       "Bash(gh pr view *)",
       "Bash(gh pr diff *)",
+      "Bash(gh api repos/*/actions/runs*)",
+      "Bash(gh api \"repos/*/actions/runs*)",
       "Bash(git fetch origin)",
+      "Bash(git fetch origin pull/*)",
       "Bash(gh api repos/andrewmherren/teacher/pulls*)",
       "Bash(gh api repos/andrewmherren/teacher/actions/runs*)",
       "Bash(git push *)"
