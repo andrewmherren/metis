@@ -9,7 +9,7 @@
 input=$(cat)
 
 block() {
-  echo "Blocked by project secret policy: $1. See CLAUDE/PROJECT.md > Secrets." >&2
+  echo "Blocked by project secret policy: $1. See .claude/rules/security.md." >&2
   exit 2
 }
 

@@ -23,4 +23,4 @@ Elsewhere: [cloud/](../cloud/README.md) for AWS, [product/](../product/README.md
 
 - Start at [architecture.md](architecture.md), then the page for the area you're changing.
 - Each page names the files; read them before changing them. Code comments cite D-numbers.
-- When a change makes a page wrong, fix the page in the same branch ([CLAUDE/PROJECT.md](../../CLAUDE/PROJECT.md#documentation)).
+- When a change makes a page wrong, fix the page in the same branch ([.claude/rules/project.md](../../.claude/rules/project.md#documentation)).

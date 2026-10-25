@@ -894,7 +894,7 @@ Dependabot's first round grouped seven major npm upgrades into one pull request 
 - **CI builds and starts the production images** (`production-images` job): the API's Python must import the app, and Caddy must list its Route 53 module.
 - **Local AWS tools use `DEPLOY_AWS_PROFILE`**, not `AWS_PROFILE`, in `.env`: the backend reads all of `.env`, and a profile its container doesn't have broke its AWS client.
 
-### D72. Documentation by reader; CLAUDE.md as a router: **Decided** (2026-10-20)
+### D72. Documentation by reader; CLAUDE.md as a router: **Decided** (2026-10-20; rules layout superseded by D76)
 Drew's request: full documentation, concise and plain, for each kind of reader, and a guide for his own code review.
 - **`docs/` has a folder per reader:** `developer/` (setup, architecture, a page per area, testing, a code review roadmap), `product/`, `cloud/` (DEPLOY.md split into an overview, the infrastructure, the first deployment and operations), `support/` and `customer/`. `reviews/` stays as dated records. The index and writing rules: `docs/README.md`.
 - **One set of developer docs for agents and people,** not an `ai/` and a `human/` copy: the precise file lists and checklists agents need are what a reviewer needs too, and two copies would drift.
@@ -939,6 +939,13 @@ Drew noticed a phone signed him out after a few hours while a computer stayed si
   - 7 days idle: only the browser knows it was left alone, so it's kept there, a last-used time shared by its tabs (`lib/session.ts`). The local realm also has a 7-day idle limit; Cognito has none.
   - On either, the app revokes the refresh token, forgets it, and a banner says why ("You were signed out after a week away"). Drafts are kept (they last 3 days anyway, D66), except after a week away.
 - **Alternatives:** a server-side session per sign-in, with its own idle timer: exact, but a table and a lookup on every request for what the browser already knows. Keeping the 30 days and adding only the idle limit: looser than needed.
+
+### D76. Agent rules follow dev-template: **Decided** (2026-10-25)
+The project moved into the agent dev VM, built from Drew's `dev-template`, which grew out of this project's own rules. Adopting the template's layout lets `/sync-template` keep the shared rules current.
+- **Rules live in `.claude/rules/`**, which Claude Code loads in every session, so the `@` imports D72 used for the same reason are gone. The shared files (working style, engineering style, security, documentation) come from the template; `project.md` holds everything specific to this project, including the docs table, which replaces the template's generic one.
+- **Agents push their own feature branches;** Drew still opens and merges the pull requests. `guard-git-push.js` blocks pushes to `main`, `--all` and `--mirror`; a ruleset on `main` is what GitHub enforces. Replaces "git: local only".
+- **Template names:** `history/timeline.md`, `history/inception.md`, `next-steps/`, `ideas/`.
+- **Alternatives:** keeping `CLAUDE/` and adding only the hooks and skills: no drift from what's here today, but every template update merged by hand.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

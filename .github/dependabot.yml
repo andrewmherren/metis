@@ -8,7 +8,7 @@
 #
 # Major versions aren't proposed: they break things on purpose, and grouped together they
 # arrived as seven breaking upgrades in one pull request that couldn't even install. Each is
-# done by hand on its own branch, changelog read (CLAUDE/ENGINEERING_STYLE.md). The same goes
+# done by hand on its own branch, changelog read (.claude/rules/engineering-style.md). The same goes
 # for a new Python in the images: the build stage's image can't be bumped with it, and a
 # mismatch stops the API from starting.
 

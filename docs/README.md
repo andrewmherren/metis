@@ -9,9 +9,10 @@ Split by who reads it. Each folder starts with a README listing its pages.
 | [cloud/](cloud/README.md) | Whoever runs it on AWS | What runs where, the infrastructure, first deployment, operations |
 | [support/](support/README.md) | Whoever answers learners | Where requests come from, troubleshooting, alarms, account and data requests |
 | [customer/](customer/README.md) | The people learning with the app | Getting started, learning, courses, the account, questions |
+| [compliance/](compliance/README.md) | Audits | Where security, privacy and data handling are documented |
 | [reviews/](reviews/) | Reference | Dated security, architecture and GDPR reviews, with their findings |
 
-*Why* each decision was made: [TECH_SPEC.md](../TECH_SPEC.md). How the project got here: [History/Timeline.md](../History/Timeline.md).
+*Why* each decision was made: [TECH_SPEC.md](../TECH_SPEC.md). How the project got here: [history/timeline.md](../history/timeline.md).
 
 ## Writing these
 

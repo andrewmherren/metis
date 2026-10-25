@@ -23,10 +23,10 @@
       "Bash(gh pr diff *)",
       "Bash(git fetch origin)",
       "Bash(gh api repos/andrewmherren/teacher/pulls*)",
-      "Bash(gh api repos/andrewmherren/teacher/actions/runs*)"
+      "Bash(gh api repos/andrewmherren/teacher/actions/runs*)",
+      "Bash(git push *)"
     ],
     "deny": [
-      "Bash(git push*)",
       "Bash(git pull*)",
       "Bash(git remote add*)",
       "Bash(git remote set-url*)",
@@ -80,6 +80,28 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-secrets.sh\"",
             "shell": "bash",
             "statusMessage": "Checking command against project secret policy..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-git-push.js\" || { echo 'The push guard failed to run (is Node.js installed?), so the command is blocked. See .claude/rules/engineering-style.md > Version control.' >&2; exit 2; }",
+            "shell": "bash",
+            "statusMessage": "Checking pushes against the push guard..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-remote-device.js\" || { echo 'The device guard failed to run (is Node.js installed?), so the command is blocked.' >&2; exit 2; }",
+            "shell": "bash",
+            "statusMessage": "Checking device commands against the device guard..."
           }
         ]
       }

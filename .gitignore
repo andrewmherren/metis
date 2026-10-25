@@ -2,8 +2,9 @@
 .env
 .env.*
 
-# Drew's manual tasks (CLAUDE/WORKING_STYLE.md > NextSteps directory)
-NextSteps/
+# Drew's manual tasks and ideas (.claude/rules/working-style.md)
+next-steps/
+ideas/
 
 # Copies of vendors' terms and DPAs, kept for the Art. 30 record (GDPR gap assessment G4):
 # their text isn't ours to republish, so they stay on this machine and its backups.
@@ -55,5 +56,3 @@ terraform/app/.build/
 # Feedback exported from production for Claude to read (TECH_SPEC D47): learners' words
 feedback/
 
-# Ideas for the future
-idea/

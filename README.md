@@ -8,4 +8,4 @@ An AI tutor that teaches any topic in prerequisite order. It maps the subject, p
 - **Run it:** see [docs/developer/setup.md](docs/developer/setup.md).
 - **How the code fits together:** [docs/developer/architecture.md](docs/developer/architecture.md).
 - **Run it on AWS:** [docs/cloud/](docs/cloud/README.md) (ECS on one server behind CloudFront, about $24/month).
-- **Design and decisions:** [TECH_SPEC.md](TECH_SPEC.md). **How it evolved:** [History/Timeline.md](History/Timeline.md).
+- **Design and decisions:** [TECH_SPEC.md](TECH_SPEC.md). **How it evolved:** [history/timeline.md](history/timeline.md).
