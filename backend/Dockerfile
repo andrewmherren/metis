@@ -1,4 +1,6 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+# Same base as Dockerfile.prod's build stage, pinned by version and digest; Dependabot bumps
+# both (review S25).
+FROM ghcr.io/astral-sh/uv:0.9.30-python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58
 
 # Keep the virtualenv outside /app so the source bind mount doesn't hide it.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \

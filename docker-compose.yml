@@ -140,6 +140,10 @@ services:
     environment:
       BASE_URL: http://frontend-e2e:5173
       API_URL: http://backend-e2e:8000
+      # Behind an HTTP proxy (the agent VM's sets one for containers) the browser would send
+      # these names to it and be refused; no effect where there's no proxy.
+      NO_PROXY: localhost,127.0.0.1,::1,frontend-e2e,backend-e2e
+      no_proxy: localhost,127.0.0.1,::1,frontend-e2e,backend-e2e
     volumes:
       - ./e2e:/e2e
       - /e2e/node_modules

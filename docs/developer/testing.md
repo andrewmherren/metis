@@ -24,7 +24,7 @@ Everything runs in Docker, the same way in CI (`.github/workflows/ci.yml`) and o
 | `privacy/` | The scanners, including timing hostile inputs |
 | `audit/`, `admin/`, `analytics/` | The trail and its retention, feedback exports, engagement figures |
 
-`conftest.py` builds the schema once per run and gives each test a session inside a transaction that's rolled back, a clock the test moves by hand, and the fake model. Sign-in and the rate limit are off unless a test turns them on. Tests run with the audit recorder's default off, as in production.
+`conftest.py` builds the schema once per run and gives each test a session inside a transaction that's rolled back, a clock the test moves by hand, and the fake model. Before the app is imported, it sets `LLM_PROVIDER=fake` and clears the other model settings, so the model named in your `.env` never changes the results. Sign-in and the rate limit are off unless a test turns them on. Tests run with the audit recorder's default off, as in production.
 
 ## End-to-end tests
 

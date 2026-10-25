@@ -1,7 +1,19 @@
 """Shared test fixtures: a real Postgres test database (each test inside a rolled-back
 transaction), the fake tutor LLM, a controllable clock, and an in-memory audit sink."""
 
+import os
 from datetime import UTC, datetime, timedelta
+
+# The backend container gets the developer's .env, so tests would otherwise run against
+# whatever model it names (and fail on settings only that provider requires). Pin the
+# model settings to the fake model before anything reads them: the same everywhere.
+for _name in (
+    "SMART_MODEL", "FAST_MODEL", "MODEL_PROFILE", "CITATIONS", "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_REASONING_EFFORT", "OLLAMA_BASE_URL",
+    "FAKE_STREAM_DELAY", "LLM_TIMEOUT_SECONDS", "RESEARCH_TIMEOUT_SECONDS", "LLM_MAX_RETRIES",
+):  # fmt: skip
+    os.environ.pop(_name, None)
+os.environ["LLM_PROVIDER"] = "fake"
 
 import pytest
 from sqlalchemy import create_engine, text
