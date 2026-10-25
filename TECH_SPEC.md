@@ -975,6 +975,11 @@ The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) t
 - **What changed upstream:** the old `.eslintrc` format is gone, `eslint:recommended` gained rules, deprecated rule-context and `SourceCode` methods were removed (plugins' concern), and Node 20.19, 22.13 or 24+ is required.
 - **Effect here: none.** The frontend already uses the flat config (`eslint.config.js`); typescript-eslint 8 and the React hooks plugin support ESLint 10; the code passes the new recommended rules as it is.
 
+### D81. Vite 8: **Decided** (2026-10-25)
+`vite` 7.3 → 8.3.5 and `@vitejs/plugin-react` 5.2 → 6.1.2 together (the plugin's 6.x needs Vite 8), in the October dependency sweep (due since D71).
+- **What changed upstream:** Vite builds with Rolldown instead of esbuild and Rollup, and the React plugin dropped its Babel options (React Refresh runs through Oxc).
+- **Effect here: none.** `vite.config.ts` sets only the dev server (the `/api` proxy, polling, allowed hosts) and uses no Babel options; Vitest 5 supports Vite 8. The production build, the unit tests and the e2e suite pass.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
