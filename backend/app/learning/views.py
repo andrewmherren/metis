@@ -141,6 +141,7 @@ class SessionView:
     up_next: UpNext | None = None  # lessons only: where leaving would lead (TECH_SPEC D25)
     level: Complexity | None = None  # the level it was written at (D54)
     rewritten_at: int | None = None  # the message a rewrite came before
+    sources_failed: bool = False  # the web search failed: no sources this time (D88)
 
 
 @dataclass(frozen=True)

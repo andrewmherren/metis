@@ -204,17 +204,19 @@ class Lessons(UseCase):
         if earlier is not None:
             explanation, example = earlier.explanation, earlier.example
             new_terms, sources = list(earlier.new_terms), list(earlier.sources)
-            written = False
+            sources_failed, written = earlier.sources_failed, False
         else:
             cleared = read.ctx.learner.cleared()
             self._end_read()
             content = self._tutor.write_lesson(graph, key, cleared, (), (), level)
             explanation, example = content.explanation, content.example
             new_terms, sources, written = list(content.new_terms), [], True
+            sources_failed = False  # written without searching, not after a failed search
 
         lesson = self._lock(read)
         lesson.explanation, lesson.example = explanation, example
         lesson.new_terms, lesson.sources = new_terms, sources
+        lesson.sources_failed = sources_failed
         self._session.commit()
         audit.record(
             audit.Kind.ACTION,

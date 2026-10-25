@@ -287,6 +287,7 @@ class LessonOut(Out):
     new_terms: list[str]
     gaps: list[str]  # uncovered prerequisites the lesson bridges
     sources: list[SourceOut]  # cited as [n] in the explanation, example and replies (D33)
+    sources_failed: bool  # the web search failed, so there are none this time (D88)
     messages: list[Message]
     finished: bool
     question_open: bool  # a check question waits; if not, "More questions" or "Next lesson"
@@ -312,6 +313,7 @@ class LessonOut(Out):
             new_terms=view.new_terms,
             gaps=view.gaps,
             sources=[SourceOut(number=s.number, url=s.url, title=s.title) for s in view.sources],
+            sources_failed=view.sources_failed,
             messages=[Message.of(m) for m in view.messages],
             finished=view.finished,
             question_open=view.question_open,

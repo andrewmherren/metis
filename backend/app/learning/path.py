@@ -66,6 +66,7 @@ class _Prepared:
     gaps: tuple[str, ...] = ()
     released: tuple[uuid.UUID, ...] = ()  # parked questions this lesson answers
     sources: tuple[Source, ...] = ()  # what the lesson cites (TECH_SPEC D33)
+    sources_failed: bool = False  # the web search failed: no sources this time (D88)
     level: Complexity = Complexity.MEDIUM  # the map's level it was written at (D54)
     key_points: tuple[str, ...] = ()  # what its check asks about, one question each (D65)
 
@@ -270,7 +271,8 @@ class Path(UseCase):
         released = tuple(p.id for p in parked)
         topic = ctx.curriculum.topic
         self._end_read()
-        found = self._tutor.find_lesson_sources(graph, key, topic, level)
+        lookup = self._tutor.find_lesson_sources(graph, key, topic, level)
+        found = lookup.sources
         content = self._tutor.write_lesson(
             graph, key, cleared, questions, missing, level, sources=found
         )
@@ -287,6 +289,7 @@ class Path(UseCase):
             tuple(missing),
             released,
             tuple(cited),
+            lookup.failed,
             level,
             tuple(content.key_points),
         )
@@ -305,6 +308,7 @@ class Path(UseCase):
             new_terms=list(prepared.new_terms),
             gaps=list(prepared.gaps),
             sources=[source.to_json() for source in prepared.sources],
+            sources_failed=prepared.sources_failed,
             messages=[Message("tutor", prepared.question).to_json()],
             level=prepared.level.value,
             check_progress=new_progress(list(prepared.key_points), prepared.question),

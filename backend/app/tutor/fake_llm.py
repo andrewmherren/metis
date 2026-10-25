@@ -17,7 +17,7 @@ import time
 
 from pydantic import BaseModel
 
-from app.llm import Effort
+from app.llm import Effort, LLMError
 from app.llm.client import PartialCallback, T, Usage, UsageCallback
 from app.llm.research import Source
 from app.llm.streaming import consume_json_stream
@@ -293,11 +293,14 @@ def _assessment(prompt: str, answers: list[str]) -> AssessmentTurn:
 
 
 class FakeResearcher:
-    """Canned "web search" (TECH_SPEC D33): two made-up pages on example.org per search."""
+    """Canned "web search" (TECH_SPEC D33): two made-up pages on example.org per search. A
+    topic with "web search fails" in it makes it fail, for the e2e case (D88)."""
 
     def research(
         self, *, system: str, prompt: str, model: str, on_usage: UsageCallback | None = None
     ) -> list[Source]:
+        if "web search fails" in prompt.lower():
+            raise LLMError("The fake web search failed, as the topic asked")
         if on_usage is not None:
             on_usage(Usage(len(prompt) // 4, 200, web_searches=1))
         slug = re.sub(r"[^a-z0-9]+", "-", prompt.splitlines()[-1].lower()).strip("-")[:40]

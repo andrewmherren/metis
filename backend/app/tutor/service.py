@@ -1,7 +1,9 @@
 """Tutor: the LLM tasks the app needs, with model output validated before the engine sees it."""
 
+import logging
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel
@@ -38,6 +40,17 @@ from app.tutor.schemas import (
 MIN_CONCEPTS = 5
 MAX_TITLE_LENGTH = 120
 MAX_SOURCES = 6  # per search: enough to cite, few enough to read
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SourceLookup:
+    """A lesson's web search (TECH_SPEC D33). `failed`: the search errored, so the lesson goes
+    ahead without sources and says so (D88)."""
+
+    sources: list[Source]
+    failed: bool = False
+
 
 ConceptCallback = Callable[[Concept], None]
 RestartCallback = Callable[[str], None]
@@ -64,23 +77,33 @@ class Tutor:
 
     def find_lesson_sources(
         self, graph: ConceptGraph, concept_id: str, topic: str, complexity: Complexity
-    ) -> list[Source]:
+    ) -> SourceLookup:
         """Search the web for what a lesson on this concept should be written from."""
         return self._research(prompts.lesson_research_prompt(topic, graph[concept_id], complexity))
 
     def find_answer_sources(
         self, graph: ConceptGraph, concept_id: str, question: str, query: str
     ) -> list[Source]:
-        """Search the web for facts a learner's question needs."""
-        return self._research(prompts.question_research_prompt(graph[concept_id], question, query))
+        """Search the web for facts a learner's question needs; nothing found if it fails."""
+        return self._research(
+            prompts.question_research_prompt(graph[concept_id], question, query)
+        ).sources
 
-    def _research(self, prompt: str) -> list[Source]:
+    def _research(self, prompt: str) -> SourceLookup:
+        """A failed search (the provider's error or refusal) is no sources, not a failed
+        lesson (D88): sources only back up the text. Anything else, a spend limit reached
+        before the search included, still stops the request. The audit trail has the error."""
         if not self.cites:
-            return []
+            return SourceLookup([])
         model, _effort = self._models(Task.RESEARCH)
-        return self._researcher.research(
-            system=prompts.RESEARCH_SYSTEM, prompt=prompt, model=model
-        )[:MAX_SOURCES]
+        try:
+            found = self._researcher.research(
+                system=prompts.RESEARCH_SYSTEM, prompt=prompt, model=model
+            )
+        except LLMError as exc:
+            logger.warning("Web search failed, going on without sources: %s", type(exc).__name__)
+            return SourceLookup([], failed=True)
+        return SourceLookup(found[:MAX_SOURCES])
 
     @property
     def profile(self) -> str:
@@ -309,8 +332,9 @@ class Tutor:
         return advice.model_copy(update={"concept_ids": known, "search_query": query})
 
     def find_advisor_sources(self, topic: str, question: str, query: str) -> list[Source]:
-        """Search the web for facts a question about the course needs (D59)."""
-        return self._research(prompts.advisor_research_prompt(topic, question, query))
+        """Search the web for facts a question about the course needs (D59); nothing found if it
+        fails."""
+        return self._research(prompts.advisor_research_prompt(topic, question, query)).sources
 
     def assess(
         self, graph: ConceptGraph, topic: str, transcript: Sequence[Turn], turns_left: int

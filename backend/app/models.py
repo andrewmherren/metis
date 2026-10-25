@@ -416,6 +416,8 @@ class LessonRow(Base):
     # Sources the lesson and its replies cite, in citation-number order: [{url, title,
     # excerpts}] (TECH_SPEC D33). Empty when citations are off.
     sources: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
+    # The web search for them failed, so the lesson was written without (D88).
+    sources_failed: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Practice ideas and links for further reading, generated on first request (TECH_SPEC D23)
     resources: Mapped[dict | None] = mapped_column(JSONB)
     score: Mapped[float | None]

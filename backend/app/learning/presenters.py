@@ -167,6 +167,7 @@ def session_view(
             CitedSource(n, safe_url(source["url"]) or "", source["title"])
             for n, source in enumerate(lesson.sources, 1)
         ],
+        sources_failed=lesson.sources_failed,
         messages=messages(lesson.messages),
         finished=lesson.finished_at is not None,
         question_open=lesson.finished_at is None and lesson.question_open,
