@@ -109,7 +109,7 @@ class KnobOut(Out):
     overridden: bool
 
     @classmethod
-    def of(cls, knob: KnobView) -> "KnobOut":
+    def of(cls, knob: KnobView) -> KnobOut:
         return cls(**{**asdict(knob), "choices": list(knob.choices)})
 
 
@@ -140,7 +140,7 @@ class SecretOut(Out):
     readable: bool
 
     @classmethod
-    def of(cls, secret: SecretView) -> "SecretOut":
+    def of(cls, secret: SecretView) -> SecretOut:
         return cls(**asdict(secret))
 
 
@@ -183,7 +183,7 @@ class UserOut(Out):
     agreed_current: bool  # every current document agreed to
 
     @classmethod
-    def of(cls, user: UserView) -> "UserOut":
+    def of(cls, user: UserView) -> UserOut:
         return cls(**asdict(user))
 
 
@@ -206,7 +206,7 @@ class UserPageOut(Out):
     agreements: list[StandingOut]
 
     @classmethod
-    def of(cls, page: UserPage) -> "UserPageOut":
+    def of(cls, page: UserPage) -> UserPageOut:
         return cls(
             users=[UserOut.of(u) for u in page.users],
             total=page.total,
@@ -282,7 +282,7 @@ class FeatureOut(Out):
     groups: list[uuid.UUID]  # who has it in "groups" mode
 
     @classmethod
-    def of(cls, feature: FeatureView) -> "FeatureOut":
+    def of(cls, feature: FeatureView) -> FeatureOut:
         return cls(**asdict(feature))
 
 
@@ -311,7 +311,7 @@ class GroupOut(Out):
     members: int
 
     @classmethod
-    def of(cls, group: GroupView) -> "GroupOut":
+    def of(cls, group: GroupView) -> GroupOut:
         return cls(**asdict(group))
 
 
@@ -449,7 +449,7 @@ class UsageOut(Out):
     lessons_finished: int
 
     @classmethod
-    def of(cls, usage: UsageSummary) -> "UsageOut":
+    def of(cls, usage: UsageSummary) -> UsageOut:
         return cls.model_validate(asdict(usage))
 
 
@@ -471,7 +471,7 @@ class InviteOut(Out):
     send_failed: bool = False  # saved, but the mail server refused the email just now
 
     @classmethod
-    def of(cls, invite: Invite) -> "InviteOut":
+    def of(cls, invite: Invite) -> InviteOut:
         return cls.model_validate(asdict(invite))
 
 
@@ -516,7 +516,7 @@ class FeedbackNoteOut(Out):
     context: dict
 
     @classmethod
-    def of(cls, note: FeedbackNote) -> "FeedbackNoteOut":
+    def of(cls, note: FeedbackNote) -> FeedbackNoteOut:
         return cls.model_validate(asdict(note))
 
 
@@ -526,7 +526,7 @@ class FeedbackSenderOut(Out):
     notes: int
 
     @classmethod
-    def of(cls, sender: FeedbackSender) -> "FeedbackSenderOut":
+    def of(cls, sender: FeedbackSender) -> FeedbackSenderOut:
         return cls.model_validate(asdict(sender))
 
 
@@ -538,7 +538,7 @@ class TimelineEventOut(Out):
     data: dict
 
     @classmethod
-    def of(cls, event: TimelineEvent) -> "TimelineEventOut":
+    def of(cls, event: TimelineEvent) -> TimelineEventOut:
         return cls.model_validate(asdict(event))
 
 

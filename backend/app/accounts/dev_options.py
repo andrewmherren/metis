@@ -27,7 +27,7 @@ class DevOptions:
         return asdict(self)
 
     @classmethod
-    def from_json(cls, data: dict[str, Any] | None) -> "DevOptions":
+    def from_json(cls, data: dict[str, Any] | None) -> DevOptions:
         """Saved options, with anything no longer known left out."""
         data = data or {}
         options = cls()

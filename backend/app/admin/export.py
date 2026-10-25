@@ -107,7 +107,7 @@ def feedback_markdown(
 # --- what both levels show: values the app chose, never the sender's ---
 
 
-def _header(note: FeedbackNote, senders: "_Senders") -> list[str]:
+def _header(note: FeedbackNote, senders: _Senders) -> list[str]:
     level = _known(note.context_level, {c.value for c in FeedbackContext})
     return [
         f"## Note {note.id}: {_when(note.created_at)}",
@@ -154,7 +154,7 @@ class _Senders:
 
 
 def _safe_note(
-    note: FeedbackNote, timeline: list[TimelineEvent], senders: "_Senders", scrub: "_Scrubber"
+    note: FeedbackNote, timeline: list[TimelineEvent], senders: _Senders, scrub: _Scrubber
 ) -> list[str]:
     lines = [
         *_header(note, senders),
@@ -285,7 +285,7 @@ class _Scrubber:
 # --- full ---
 
 
-def _full_note(note: FeedbackNote, timeline: list[TimelineEvent], senders: "_Senders") -> list[str]:
+def _full_note(note: FeedbackNote, timeline: list[TimelineEvent], senders: _Senders) -> list[str]:
     # A tag no note can close: its id is new for every note and export.
     tag = f'untrusted_feedback id="{secrets.token_hex(8)}"'
     lines = [

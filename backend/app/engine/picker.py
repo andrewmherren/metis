@@ -105,7 +105,7 @@ class PathPolicies:
         branch_mode: BranchMode,
         review_mode: ReviewMode = ReviewMode.BETWEEN_LESSONS,
         review_limit: int | None = DEFAULT_REVIEW_LIMIT,
-    ) -> "PathPolicies":
+    ) -> PathPolicies:
         return replace(
             self,
             branch=branch_policy(branch_mode),

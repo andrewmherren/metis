@@ -1,6 +1,6 @@
 # Same base as Dockerfile.prod's build stage, pinned by version and digest; Dependabot bumps
 # both (review S25).
-FROM ghcr.io/astral-sh/uv:0.13.5-python3.12-trixie-slim@sha256:9b8477a5f2e2f96fa99eaecb7680c1c4c9f527926430f3b630bfb2c3641f8f20
+FROM ghcr.io/astral-sh/uv:0.13.5-python3.14-trixie-slim@sha256:d8e732839dfc4225a1ff698803b478b2223c05636c055d3add41ab9dbec0f315
 
 # Keep the virtualenv outside /app so the source bind mount doesn't hide it.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \

@@ -171,7 +171,7 @@ def error(code: ErrorCode, params: dict[str, Any] | None = None) -> str:
     template = _ERRORS.get(code, _ERRORS[ErrorCode.INTERNAL])
     try:
         return template.format(**(params or {}))
-    except (KeyError, ValueError, IndexError):
+    except KeyError, ValueError, IndexError:
         return template.split("{")[0].strip() or _ERRORS[ErrorCode.INTERNAL]
 
 

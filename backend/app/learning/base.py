@@ -58,7 +58,7 @@ class Day:
     end: datetime
 
     @classmethod
-    def of(cls, now: datetime, zone: ZoneInfo) -> "Day":
+    def of(cls, now: datetime, zone: ZoneInfo) -> Day:
         local = now.astimezone(zone)
         start = datetime.combine(local.date(), time(), zone)
         end = datetime.combine(local.date() + timedelta(days=1), time(), zone)

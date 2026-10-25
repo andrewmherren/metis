@@ -116,7 +116,7 @@ class CurriculumSummary(Out):
     created_at: datetime
 
     @classmethod
-    def of(cls, view: CurriculumSummaryView) -> "CurriculumSummary":
+    def of(cls, view: CurriculumSummaryView) -> CurriculumSummary:
         return cls(
             id=view.id,
             topic=view.topic,
@@ -142,7 +142,7 @@ class CourseOut(Out):
     last_studied_at: datetime | None
 
     @classmethod
-    def of(cls, view: CourseView) -> "CourseOut":
+    def of(cls, view: CourseView) -> CourseOut:
         return cls.model_validate(asdict(view))
 
 
@@ -167,7 +167,7 @@ class ConceptOut(Out):
     tags: list[RouteTagOut]  # on branch options only
 
     @classmethod
-    def of(cls, view: ConceptView) -> "ConceptOut":
+    def of(cls, view: ConceptView) -> ConceptOut:
         tags = [RouteTagOut(code=t, label=wording.ROUTE_TAGS[t]) for t in view.tags]
         return cls(**{**vars(view), "tags": tags})
 
@@ -186,7 +186,7 @@ class CurriculumOut(CurriculumSummary):
     concepts: list[ConceptOut]
 
     @classmethod
-    def of_view(cls, view: CurriculumView) -> "CurriculumOut":
+    def of_view(cls, view: CurriculumView) -> CurriculumOut:
         return cls(
             id=view.id,
             topic=view.topic,
@@ -213,7 +213,7 @@ class Message(Out):
     mode: ChatMode
 
     @classmethod
-    def of(cls, message: DomainMessage) -> "Message":
+    def of(cls, message: DomainMessage) -> Message:
         return cls(role=message.role, text=message.text, mode=message.mode)
 
 
@@ -226,7 +226,7 @@ class UpNextOut(Out):
     options: list[str]
 
     @classmethod
-    def of(cls, view: UpNext) -> "UpNextOut":
+    def of(cls, view: UpNext) -> UpNextOut:
         return cls(
             kind=view.kind,
             concept_key=view.concept_key,
@@ -256,7 +256,7 @@ class ShareOut(Out):
     created_at: datetime
 
     @classmethod
-    def of(cls, share: ShareView) -> "ShareOut":
+    def of(cls, share: ShareView) -> ShareOut:
         return cls(**asdict(share))
 
 
@@ -301,7 +301,7 @@ class LessonOut(Out):
     rewritten_at: int | None  # the chat marks a rewrite before this message
 
     @classmethod
-    def of(cls, view: SessionView) -> "LessonOut":
+    def of(cls, view: SessionView) -> LessonOut:
         return cls(
             id=view.id,
             concept_key=view.concept_key,
@@ -340,7 +340,7 @@ class NextOut(Out):
     next_at: datetime | None = None  # rest: when there's something to do again
 
     @classmethod
-    def of(cls, result: NextResult) -> "NextOut":
+    def of(cls, result: NextResult) -> NextOut:
         if result is None:
             return cls(kind="done")
         if isinstance(result, RestView):
@@ -364,7 +364,7 @@ class ReplyOut(Out):
     status: ConceptStatus
 
     @classmethod
-    def of(cls, result: ReplyResult) -> "ReplyOut":
+    def of(cls, result: ReplyResult) -> ReplyOut:
         return cls(
             lesson=LessonOut.of(result.session),
             round_done=result.round_done,
@@ -380,7 +380,7 @@ class PastSessionOut(Out):
     passed: bool | None
 
     @classmethod
-    def of(cls, past: PastSession) -> "PastSessionOut":
+    def of(cls, past: PastSession) -> PastSessionOut:
         return cls(
             reason=past.reason,
             finished_at=past.finished_at,
@@ -396,7 +396,7 @@ class RevisitOut(Out):
     earlier: list[PastSessionOut]  # reviews and other sessions on it, oldest first
 
     @classmethod
-    def of(cls, view: RevisitView) -> "RevisitOut":
+    def of(cls, view: RevisitView) -> RevisitOut:
         return cls(
             lesson=LessonOut.of(view.lesson) if view.lesson else None,
             earlier=[PastSessionOut.of(p) for p in view.earlier],
@@ -410,7 +410,7 @@ class QuestionOut(Out):
     parked: bool
 
     @classmethod
-    def of(cls, result: QuestionResult) -> "QuestionOut":
+    def of(cls, result: QuestionResult) -> QuestionOut:
         return cls(**vars(result))
 
 
@@ -426,7 +426,7 @@ class AssessmentOut(Out):
     placed: list[str]  # concepts now marked "skipped ahead"
 
     @classmethod
-    def of(cls, view: AssessmentView) -> "AssessmentOut":
+    def of(cls, view: AssessmentView) -> AssessmentOut:
         return cls(**{**vars(view), "messages": [Message.of(m) for m in view.messages]})
 
 
@@ -442,7 +442,7 @@ class LoadOut(Out):
     daily_low: bool  # the day's reserve is nearly spent
 
     @classmethod
-    def of(cls, reading: LoadReading) -> "LoadOut":
+    def of(cls, reading: LoadReading) -> LoadOut:
         return cls(
             load=reading.load,
             zone=reading.zone.value,

@@ -61,7 +61,7 @@ resource "aws_cloudwatch_log_group" "pre_sign_up" {
 resource "aws_lambda_function" "pre_sign_up" {
   function_name    = "${var.name}-pre-sign-up"
   role             = aws_iam_role.pre_sign_up.arn
-  runtime          = "python3.13"
+  runtime          = "python3.14"
   architectures    = ["arm64"]
   handler          = "pre_sign_up.handler"
   filename         = data.archive_file.pre_sign_up.output_path

@@ -438,7 +438,7 @@ class _ConceptEmitter:
             if self._on_concept and isinstance(raw, dict):
                 try:
                     concept = _to_concept(GeneratedConcept.model_validate(raw))
-                except (ValueError, GraphError):
+                except ValueError, GraphError:
                     continue  # malformed in the stream; final validation will decide
                 self._on_concept(concept)
 

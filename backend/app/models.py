@@ -329,7 +329,7 @@ class CurriculumRow(Base):
     # Prerequisites probed before teaching the focus concept: key -> known? (TECH_SPEC D19)
     probe_results: Mapped[dict[str, bool]] = mapped_column(JSONB, default=dict)
 
-    concepts: Mapped[list["ConceptRow"]] = relationship(
+    concepts: Mapped[list[ConceptRow]] = relationship(
         order_by="ConceptRow.position", cascade="all, delete-orphan", passive_deletes=True
     )
 

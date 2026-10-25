@@ -68,7 +68,7 @@ class DevOptionsOut(Out):
     map_views: list[str]
 
     @classmethod
-    def of(cls, principal: Principal, settings: Settings) -> "DevOptionsOut":
+    def of(cls, principal: Principal, settings: Settings) -> DevOptionsOut:
         return cls(
             map_view=principal.dev_options.map_view,
             advisor_search=principal.dev_options.advisor_search,
@@ -113,7 +113,7 @@ class MeOut(Out):
         invited: bool = False,
         features: Iterable[Feature] = (),
         needed: Iterable[Document] = (),
-    ) -> "MeOut":
+    ) -> MeOut:
         account = principal.kind is LearnerKind.ACCOUNT
         return cls(
             kind=principal.kind,

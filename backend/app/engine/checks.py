@@ -38,7 +38,7 @@ class LessonCheck:
     points: tuple[str, ...] = ()
     rounds: tuple[GradedRound, ...] = ()
 
-    def after(self, graded: GradedRound) -> "LessonCheck":
+    def after(self, graded: GradedRound) -> LessonCheck:
         return LessonCheck(self.points, (*self.rounds, graded))
 
 

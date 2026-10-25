@@ -23,7 +23,7 @@ class Source:
         return {"url": self.url, "title": self.title, "excerpts": list(self.excerpts)}
 
     @classmethod
-    def from_json(cls, data: dict[str, Any]) -> "Source":
+    def from_json(cls, data: dict[str, Any]) -> Source:
         return cls(data["url"], data["title"], tuple(data.get("excerpts", ())))
 
 

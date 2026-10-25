@@ -957,6 +957,11 @@ uv 0.9.30 → 0.13.5 (four 0.x minors, so major under D71), in the October depen
 - **Lockfile:** uv 0.13 reads the existing `uv.lock` unchanged (`uv lock --check`). Its other breaking changes (`uv venv --clear`, index rules, TLS stack, legacy archive formats, Python 3.15 as the default download) don't touch how the images use it: they install the Python already in the image from `uv.lock`.
 - **Version and digest** stay pinned together in both Dockerfiles; Dependabot proposes digests only, so the next uv minor is the next sweep's.
 
+### D79. Python 3.14: **Decided** (2026-10-25)
+The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) to 3.14, in the October dependency sweep, on top of D78's trixie images. D71's lesson applied: every place that names the version moves in the same change.
+- **Moved together:** the dev image and the production build stage (`uv:…-python3.14-trixie-slim`), the production runtime (`python:3.14-slim-trixie`), `requires-python`, ruff's `target-version`, pyright's `pythonVersion`, and the Lambda's `runtime`. CI's `production-images` job proves the runtime imports what the build stage installed.
+- **Why now:** 3.12 gets security fixes only, and every locked package already ships 3.14 wheels. 3.14 is the newest release with Lambda support.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

@@ -60,7 +60,7 @@ class Message:
         return {"role": self.role, "text": self.text, "mode": self.mode}
 
     @classmethod
-    def from_json(cls, data: dict[str, Any]) -> "Message":
+    def from_json(cls, data: dict[str, Any]) -> Message:
         return cls(data["role"], data["text"], data["mode"])
 
 
@@ -90,7 +90,7 @@ class LearnerSettings:
         return {"theme": self.theme, "audit_level": self.audit_level.value}
 
     @classmethod
-    def from_json(cls, data: dict[str, Any] | None) -> "LearnerSettings":
+    def from_json(cls, data: dict[str, Any] | None) -> LearnerSettings:
         data = data or {}
         return cls(
             theme=data.get("theme", "system"),
