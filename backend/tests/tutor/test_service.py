@@ -1,5 +1,6 @@
 import pytest
 
+from app.domain import Complexity
 from app.engine import Concept, ConceptGraph
 from app.llm import LLMError
 from app.llm.profiles import PROFILES, TaskModels, TierModels
@@ -381,3 +382,36 @@ def test_easy_is_the_original_pitch(graph):
 
     assert "adult beginners" in prompts.TUTOR_SYSTEM
     assert "About 150 words" in prompts.lesson_prompt(graph["markets"], [], [], [])
+
+
+class _Search:
+    """A researcher that raises what it's given."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def research(self, **kwargs):
+        raise self.error
+
+
+def test_a_failed_web_search_means_no_sources_not_no_lesson(graph):
+    tutor = Tutor(
+        FakeLLM(),
+        TaskModels(PROFILES["mixed"], TierModels("s", "f")),
+        researcher=_Search(LLMError("search is down")),
+    )
+    found = tutor.find_lesson_sources(graph, "shares", "Investing", Complexity.MEDIUM)
+    assert found.sources == [] and found.failed
+    assert tutor.find_answer_sources(graph, "shares", "Why?", "shares definition") == []
+
+
+def test_a_spend_limit_still_stops_the_lesson(graph):
+    from app.accounts.usage import SpendLimitReached
+    from app.errors import ErrorCode
+
+    limit = SpendLimitReached(ErrorCode.SPEND_LIMIT_ACCOUNT)
+    tutor = Tutor(
+        FakeLLM(), TaskModels(PROFILES["mixed"], TierModels("s", "f")), researcher=_Search(limit)
+    )
+    with pytest.raises(SpendLimitReached):
+        tutor.find_lesson_sources(graph, "shares", "Investing", Complexity.MEDIUM)

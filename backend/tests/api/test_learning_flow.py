@@ -817,6 +817,23 @@ def test_a_question_the_sources_dont_cover_is_looked_up_and_cited(citing):
     assert [s["number"] for s in looked_up["sources"]] == [1, 2]
 
 
+class _BrokenSearch:
+    def research(self, **kwargs):
+        raise LLMError("search is down")
+
+
+def test_a_failed_web_search_still_gives_the_lesson(client, llm):
+    """A web search that errors leaves the lesson without sources, not without a lesson."""
+    tutors = Tutors(
+        AuditedLLM(llm, "fake"), TierModels("s", "f"), profile_assignment("mixed"), _BrokenSearch()
+    )
+    app.dependency_overrides[get_tutors] = lambda: tutors
+    current = lesson(client, start(client))
+    assert current["explanation"] and current["sources"] == [] and current["sources_failed"]
+    asked = reply(client, current["id"], "Can you look it up for me?", mode="ask")["lesson"]
+    assert asked["messages"][-1]["role"] == "tutor"  # answered without the lookup
+
+
 def test_without_citations_nothing_is_searched_or_cited(client):
     current = lesson(client, start(client))
     assert current["sources"] == [] and "[" not in current["explanation"]
