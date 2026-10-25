@@ -997,6 +997,12 @@ For launch stage 0's nightly dumps (D86) and frontend error reports (D87), the P
 - **Backups:** a nightly copy, kept 30 days in a second US region and locked against early deletion, so deleted data can take up to 30 days to leave them (it said 7, the disk snapshots).
 - **Error reports:** the error, the page, the kind of browser and the app's version, never what was typed; 30 days.
 - **No re-agreement:** `version` changes, `agree_from` doesn't. Drew's call: both are about keeping the service running, not new uses of anyone's data. `privacy-and-data.md`'s rule of thumb (a change to what's collected bumps both dates) is set aside for this one.
+### D88. A failed web search gives a lesson without sources: **Decided** (2026-10-25)
+Launch stage 0. Lessons search the web before they're written (D33), and an error from that search failed the whole lesson: preparing it had no fallback. Sources only back the text up, so losing them shouldn't cost the lesson.
+- **The search's own failure** (the provider's error or refusal, `LLMError`) becomes no sources: `Tutor._research` returns an empty `SourceLookup` marked `failed`. Ask replies and the advisor just answer without the lookup.
+- **Anything else still stops the request:** a spend limit (checked before the search), a bug.
+- **The learner is told:** the lesson keeps `sources_failed`, and **Sources** shows red with "Couldn't look up sources this time" (Drew asked for the red), so a lesson without numbers isn't taken for a checked one. The audit trail records the failed call as before.
+- **Alternatives:** retrying the search (doubles the wait on an outage that's usually more than a blip); failing quietly (a lesson that looks sourced but isn't).
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

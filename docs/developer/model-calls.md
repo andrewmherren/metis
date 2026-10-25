@@ -65,6 +65,7 @@ When `CITATIONS` is on and the provider can search (Anthropic):
 2. The lesson prompt lists them numbered; the lesson cites `[n]`.
 3. `tutor/citations.py` makes the numbers honest: markers that point nowhere go, uncited sources go, the rest are renumbered in order of first use.
 4. Ask replies can ask for a search; new sources join after the existing ones, so earlier markers keep their numbers.
+5. **A failed search is no sources, not a failed lesson** (D88). `Tutor._research` turns the provider's error or refusal (`LLMError`) into an empty `SourceLookup` with `failed`; the lesson is written without sources and `lessons.sources_failed` makes **Sources** show red, saying so. Anything else still stops the request, a spend limit (checked before the search) included. The audit trail records the failed call as before. With the fake model, a topic containing "web search fails" makes the search fail.
 
 About 1 cent per search plus the pages read, and 20–40 seconds more per lesson.
 

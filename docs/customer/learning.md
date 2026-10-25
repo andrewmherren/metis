@@ -24,7 +24,7 @@ Colors show where you are with each idea:
 
 ## A lesson
 
-Each lesson is short, with an example, and uses only words you've met or that it explains. Numbers like [1] link to the web pages it was written from: **Sources** lists them. **Resources** has practice ideas and places to read more.
+Each lesson is short, with an example, and uses only words you've met or that it explains. Numbers like [1] link to the web pages it was written from: **Sources** lists them. Now and then the search for them fails; then **Sources** is red and says so, and that lesson has no numbers to check. **Resources** has practice ideas and places to read more.
 
 Then the tutor asks you a question:
 - **Answer in your own words.** There's no multiple choice. If something's missing, the tutor asks a follow-up.

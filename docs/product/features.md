@@ -30,7 +30,7 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Suggest a path | At a fork: tags and one recommendation | | D24 |
 | Lessons | Short explanation, example, new terms, 1–3 key points | | D21, D65 |
 | Level | Easy, Medium (default), Hard, per course; an open lesson offers a rewrite | Per course | D28, D54 |
-| Citations | Lessons written from web sources, cited by number | Admin setting (on) | D33 |
+| Citations | Lessons written from web sources, cited by number. If the search fails, the lesson comes anyway and **Sources** shows red: "Couldn't look up sources this time." | Admin setting (on) | D33, D88 |
 | Resources | Practice ideas and links: search links (default) or suggested pages | Per course | D23 |
 | Check conversation | One question per key point, up to 2 follow-ups, the understanding meter | Admin settings (follow-ups, lesson questions) | D18, D65 |
 | More questions or Next lesson | At 100%, the learner chooses | | D34 |

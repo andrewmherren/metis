@@ -44,6 +44,7 @@ Find the message or symptom, then the likely cause and what to do. The messages 
 
 | Learner sees | Likely cause | Do |
 |---|---|---|
+| **Sources** is red: "Couldn't look up sources this time." | The web search for that lesson failed (the provider's error or refusal); the lesson was written without sources (D88) | Nothing to do for one. Many: `review recent` for failed `Research via` calls, and Anthropic's status page |
 | "This looks like personal information" | The check found something like an email, phone or card number | Choose: Cancel, send without it, or Send anyway. A false alarm (a number that's an answer) is fine to send |
 | "Something went wrong drawing the map." / "Drawing the map was interrupted." | The AI failed, or a deploy cut it off | Discard and try again. Interrupted maps are redrawn by themselves after a deploy |
 | "The AI declined to draw a map for this topic." | The provider refused the topic | Rephrase it |
