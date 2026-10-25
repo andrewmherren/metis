@@ -2057,6 +2057,8 @@ export interface components {
             gaps: string[];
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
+            /** Sources Failed */
+            sources_failed: boolean;
             /** Messages */
             messages: components["schemas"]["Message"][];
             /** Finished */

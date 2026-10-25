@@ -75,24 +75,34 @@ function cited(text: string, sources: Source[], key: number): React.ReactNode[] 
 }
 
 /** The lesson's sources, numbered as they're cited; grows as replies cite new ones. */
-export function SourcesButton({ sources }: { sources: Source[] }) {
+/** The lesson's sources; when the web search for them failed (D88), the button is red and
+ * the list says so, so a lesson without citations isn't mistaken for a checked one. */
+export function SourcesButton({
+  sources,
+  failed = false,
+}: {
+  sources: Source[];
+  failed?: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  if (sources.length === 0) return null;
+  if (sources.length === 0 && !failed) return null;
+  const count = sources.length || "none";
   return (
     <div className="resources">
       <button
         type="button"
-        className="secondary"
+        className={failed ? "secondary sources-failed" : "secondary"}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        aria-label={`Sources (${sources.length})`}
-        title="Where this lesson's facts come from"
+        aria-label={`Sources (${count})`}
+        title={failed ? "Couldn't look up sources this time" : "Where this lesson's facts come from"}
       >
-        🔗<span className="button-label"> Sources</span> ({sources.length})
+        🔗<span className="button-label"> Sources</span> ({count})
       </button>
       {open && (
         <div className="flyout card resources-panel" role="dialog" aria-label="Sources">
           <h2>Sources</h2>
+          {failed && <p className="sources-failed-note">Couldn't look up sources this time.</p>}
           <ol className="source-list">
             {sources.map((source) => (
               <li key={source.number} value={source.number}>
@@ -107,7 +117,9 @@ export function SourcesButton({ sources }: { sources: Source[] }) {
               </li>
             ))}
           </ol>
-          <p className="muted small">Found by web search; the lesson cites what it used.</p>
+          {sources.length > 0 && (
+            <p className="muted small">Found by web search; the lesson cites what it used.</p>
+          )}
         </div>
       )}
     </div>

@@ -81,6 +81,20 @@ test("a lesson cites its sources inline and lists them", async ({ page }) => {
   await deleteMap(page, id);
 });
 
+// The fake web search fails for this topic (TECH_SPEC D88): the lesson comes anyway.
+test("when the web search fails, the lesson still comes, and Sources says so", async ({
+  page,
+}) => {
+  const id = await startMap(page, "e2e: web search fails");
+  await expect(page.locator(".explanation")).toBeVisible(); // written without sources
+  const sources = page.getByRole("button", { name: "Sources (none)" });
+  await expect(sources).toHaveClass(/sources-failed/);
+  await sources.click();
+  await expect(page.getByText("Couldn't look up sources this time.")).toBeVisible();
+
+  await deleteMap(page, id);
+});
+
 test("after the level changes, the open lesson offers to be rewritten at it", async ({ page }) => {
   const id = await startMap(page, "e2e: why the sky is blue");
   await page.getByRole("button", { name: "⚙ Settings" }).click();

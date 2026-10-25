@@ -20,3 +20,14 @@ sup.cite a {
 .source-list li {
   margin-bottom: 0.4rem;
 }
+
+/* The web search failed (D88): the lesson has no sources this time. */
+button.sources-failed {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.sources-failed-note {
+  color: var(--error);
+  margin: 0.25rem 0 0.5rem;
+}

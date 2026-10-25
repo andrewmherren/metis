@@ -36,7 +36,7 @@ export default function RevisitPanel({
           <h1>{titles.get(lesson.concept_key)}</h1>
         </div>
         <div className="actions">
-          <SourcesButton sources={lesson.sources} />
+          <SourcesButton sources={lesson.sources} failed={lesson.sources_failed} />
           <button
             className="secondary"
             onClick={onQuiz}

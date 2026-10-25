@@ -63,7 +63,7 @@ export default function LessonPanel({
           {lesson.is_quick_check && !lesson.explanation && !lesson.finished && (
             <ReviewButton lessonId={lesson.id} onReply={onReply} />
           )}
-          <SourcesButton sources={lesson.sources} />
+          <SourcesButton sources={lesson.sources} failed={lesson.sources_failed} />
           {!lesson.is_quick_check && (
             <ResourcesButton
               key={`${lesson.id}:${curriculum.resource_links}`}
