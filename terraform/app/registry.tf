@@ -2,7 +2,7 @@
 # change once pushed, so a task definition always means one exact build.
 
 resource "aws_ecr_repository" "image" {
-  for_each             = toset(["api", "proxy"])
+  for_each             = toset(["api", "proxy", "backup"]) # backup: backups.tf
   name                 = "${var.name}/${each.key}"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false

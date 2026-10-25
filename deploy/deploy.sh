@@ -34,7 +34,7 @@ NAME=${NAME:-teacher}
 REGION=${AWS_REGION:-us-east-1}
 PLAN=deploy.tfplan
 IN_CI=${CI:-}
-IMAGES=(api proxy)
+IMAGES=(api proxy backup)
 
 if [[ -n $IN_CI ]]; then
   aws() { command aws --region "$REGION" "$@"; }
@@ -89,6 +89,7 @@ image_source() { # context and Dockerfile for an image
   case $1 in
     api) echo "backend backend/Dockerfile.prod" ;;
     proxy) echo "deploy/proxy deploy/proxy/Dockerfile" ;;
+    backup) echo "deploy/backup deploy/backup/Dockerfile" ;;
   esac
 }
 

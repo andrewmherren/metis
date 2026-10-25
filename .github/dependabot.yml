@@ -25,7 +25,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
-    directories: [/backend, /deploy/proxy]
+    directories: [/backend, /deploy/proxy, /deploy/backup]
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups:
