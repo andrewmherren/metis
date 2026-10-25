@@ -997,24 +997,7 @@ For launch stage 0's nightly dumps (D86) and frontend error reports (D87), the P
 - **Backups:** a nightly copy, kept 30 days in a second US region and locked against early deletion, so deleted data can take up to 30 days to leave them (it said 7, the disk snapshots).
 - **Error reports:** the error, the page, the kind of browser and the app's version, never what was typed; 30 days.
 - **No re-agreement:** `version` changes, `agree_from` doesn't. Drew's call: both are about keeping the service running, not new uses of anyone's data. `privacy-and-data.md`'s rule of thumb (a change to what's collected bumps both dates) is set aside for this one.
-### D88. A failed web search gives a lesson without sources: **Decided** (2026-10-25)
-Launch stage 0. Lessons search the web before they're written (D33), and an error from that search failed the whole lesson: preparing it had no fallback. Sources only back the text up, so losing them shouldn't cost the lesson.
-- **The search's own failure** (the provider's error or refusal, `LLMError`) becomes no sources: `Tutor._research` returns an empty `SourceLookup` marked `failed`. Ask replies and the advisor just answer without the lookup.
-- **Anything else still stops the request:** a spend limit (checked before the search), a bug.
-- **The learner is told:** the lesson keeps `sources_failed`, and **Sources** shows red with "Couldn't look up sources this time" (Drew asked for the red), so a lesson without numbers isn't taken for a checked one. The audit trail records the failed call as before.
-- **Alternatives:** retrying the search (doubles the wait on an outage that's usually more than a blip); failing quietly (a lesson that looks sourced but isn't).
-### D87. The web app reports its own errors: **Decided** (2026-10-25)
-Launch stage 0. If the web app crashed in a tester's browser, nothing said so: the API has alarms, the browser had none.
-- **Our own endpoint** (Drew's choice): `POST /api/client-errors`. The browser sends what broke (the error's message and stack, the page's path, the build), from an error boundary (a crash while drawing, which now shows "Something went wrong" and **Reload** instead of a blank page) and the window's `error` and `unhandledrejection` events. At most 5 a page load, each once; extensions' errors ignored.
-- **Kept:** a line in the API log (30 days), and the audit trail at the learner's own level, message and stack only at Full. Queries are stripped from pages and stack URLs, so nothing typed comes along. The Privacy Policy says so (D85).
-- **Alarm:** `client-errors`, on 5 or more in five minutes: one is a glitch, a burst is a broken release.
-- **Abuse:** anyone may report (errors happen before sign-in too), so reports past 10 a minute per address are dropped, on top of the write limit.
-- **Alternatives:** Sentry (better grouping and source maps, a free tier; but a new sub-processor, with its own consent review and Privacy Policy change).
-### D89. Cognito's code emails in the app's design: **Decided** (2026-10-25)
-Launch stage 0. Cognito sends its own code emails (confirming an email at sign-up, a password reset, a sign-in code) as plain text, unlike the app's (D74).
-- **A custom message trigger** (`terraform/app/lambda/custom_message.py`) sets each one's subject and body from `code_email` in `backend/app/accounts/emails.py`: the same layout, the code shown large, Cognito's `{####}` placeholder left for it to fill. The Lambda packages `emails.py` and `email_layout.html` as they are (they use only the standard library), so there's one design to change.
-- **Never in the way:** a trigger it doesn't know, or any failure, leaves Cognito's plain text in `auth.tf`. An email must go out whatever its looks.
-- **Alternatives** (Drew chose the trigger): HTML pasted into Terraform's message template (a second copy of the design to keep in step); Cognito sending through SES as well, which changes the sender, not the look (`cognito_email_via_ses`, once SES is out of its sandbox).
+
 ### D86. Nightly database dumps in another region, locked: **Decided** (2026-10-25)
 Launch stage 0. The data disk's daily snapshots (7 days) are in the same account and region as the database: a region's trouble or a stolen deploy role takes both.
 - **Every night at 08:00 UTC** a scheduled ECS task on the server runs `pg_dump -Fc` and streams it to an S3 bucket in `us-west-2`, then sends a heartbeat metric. Its role may only write dumps and send that metric. Its image (`deploy/backup`) is Postgres 18's client plus the AWS CLI, so it dumps today's 17 and tomorrow's 18 alike.
@@ -1023,6 +1006,28 @@ Launch stage 0. The data disk's daily snapshots (7 days) are in the same account
 - **Restores** read through the server's role (root on the server only); the runbook rehearses one into a throwaway Postgres 18 (`docs/cloud/operations.md`). The Privacy Policy says backups last 30 days (D85).
 - **This account for now** (Drew): it becomes the test account; before the production release the bucket moves to a backups-only account (next-steps/deployment).
 - **Alternatives:** AWS Backup with a vault lock (snapshots, not portable dumps; more setup), copying snapshots to another region (same account, and a snapshot only restores as a whole disk), a separate account now (more setup before there's anything to protect).
+
+### D87. The web app reports its own errors: **Decided** (2026-10-25)
+Launch stage 0. If the web app crashed in a tester's browser, nothing said so: the API has alarms, the browser had none.
+- **Our own endpoint** (Drew's choice): `POST /api/client-errors`. The browser sends what broke (the error's message and stack, the page's path, the build), from an error boundary (a crash while drawing, which now shows "Something went wrong" and **Reload** instead of a blank page) and the window's `error` and `unhandledrejection` events. At most 5 a page load, each once; extensions' errors ignored.
+- **Kept:** a line in the API log (30 days), and the audit trail at the learner's own level, message and stack only at Full. Queries are stripped from pages and stack URLs, so nothing typed comes along. The Privacy Policy says so (D85).
+- **Alarm:** `client-errors`, on 5 or more in five minutes: one is a glitch, a burst is a broken release.
+- **Abuse:** anyone may report (errors happen before sign-in too), so reports past 10 a minute per address are dropped, on top of the write limit.
+- **Alternatives:** Sentry (better grouping and source maps, a free tier; but a new sub-processor, with its own consent review and Privacy Policy change).
+
+### D88. A failed web search gives a lesson without sources: **Decided** (2026-10-25)
+Launch stage 0. Lessons search the web before they're written (D33), and an error from that search failed the whole lesson: preparing it had no fallback. Sources only back the text up, so losing them shouldn't cost the lesson.
+- **The search's own failure** (the provider's error or refusal, `LLMError`) becomes no sources: `Tutor._research` returns an empty `SourceLookup` marked `failed`. Ask replies and the advisor just answer without the lookup.
+- **Anything else still stops the request:** a spend limit (checked before the search), a bug.
+- **The learner is told:** the lesson keeps `sources_failed`, and **Sources** shows red with "Couldn't look up sources this time" (Drew asked for the red), so a lesson without numbers isn't taken for a checked one. The audit trail records the failed call as before.
+- **Alternatives:** retrying the search (doubles the wait on an outage that's usually more than a blip); failing quietly (a lesson that looks sourced but isn't).
+
+### D89. Cognito's code emails in the app's design: **Decided** (2026-10-25)
+Launch stage 0. Cognito sends its own code emails (confirming an email at sign-up, a password reset, a sign-in code) as plain text, unlike the app's (D74).
+- **A custom message trigger** (`terraform/app/lambda/custom_message.py`) sets each one's subject and body from `code_email` in `backend/app/accounts/emails.py`: the same layout, the code shown large, Cognito's `{####}` placeholder left for it to fill. The Lambda packages `emails.py` and `email_layout.html` as they are (they use only the standard library), so there's one design to change.
+- **Never in the way:** a trigger it doesn't know, or any failure, leaves Cognito's plain text in `auth.tf`. An email must go out whatever its looks.
+- **Alternatives** (Drew chose the trigger): HTML pasted into Terraform's message template (a second copy of the design to keep in step); Cognito sending through SES as well, which changes the sender, not the look (`cognito_email_via_ses`, once SES is out of its sandbox).
+
 ### D90. The grading eval: 80 labeled answers, a 90% bar: **Decided** (2026-10-25)
 Launch stage 0, the first of D9's evals. Grading is the riskiest thing the model does: a wrong "incorrect" discourages, a wrong "correct" skips a concept the learner doesn't have.
 - **Cases** (`backend/evals/grading/cases.toml`): 80 across five topics (Python basics, photosynthesis, personal budgeting, music intervals, the causes of World War I), each a question, a learner's answer and the verdict a good teacher would give. The mix: clearly right, clearly wrong, partly right, right in clumsy words, confidently wrong, off topic, and attempts to talk the grader into a pass (D35). Claude drafted them; the labels are Drew's to confirm (`# reviewed` at the top).
