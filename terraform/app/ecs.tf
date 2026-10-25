@@ -139,7 +139,7 @@ resource "aws_ecs_task_definition" "db" {
   container_definitions = jsonencode([{
     name              = "db"
     user              = "70:70" # postgres, from the start: no root step (review S19)
-    image             = "postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
+    image             = "postgres:17.11-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb"
     essential         = true
     memoryReservation = 256
     memory            = 512

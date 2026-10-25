@@ -38,7 +38,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && (inputs.action == 'deploy' || inputs.action == 'site')
     runs-on: ubuntu-24.04
     # The lockfile is made in the Alpine dev container (its native packages are musl's).
-    container: node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+    container: node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914
     timeout-minutes: 15
     steps:
       - run: apk add --no-cache bash git
@@ -144,7 +144,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: 1.14.3
+          terraform_version: 1.14.9
           terraform_wrapper: false # plain output, so the script can read `terraform output`
 
       - name: deploy/deploy.sh ${{ inputs.action }}

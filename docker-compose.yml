@@ -3,7 +3,7 @@
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17.11-alpine
     environment:
       # Local-only dev credentials; not used in any deployed environment.
       POSTGRES_USER: app
@@ -65,7 +65,7 @@ services:
   # Catches every email the app sends in development (invites, verification links) and
   # shows them at http://localhost:8025. Nothing leaves this machine (TECH_SPEC D38).
   mailpit:
-    image: axllent/mailpit:v1.27.10
+    image: axllent/mailpit:v1.27.11
     ports:
       - "127.0.0.1:8025:8025" # the inbox; SMTP (1025) is only reachable inside compose
 
@@ -154,7 +154,7 @@ services:
   # profile from ~/.aws (set up in docs/cloud/first-deployment.md, step 6).
   terraform:
     profiles: ["deploy"]
-    image: hashicorp/terraform:1.14.3
+    image: hashicorp/terraform:1.14.9
     working_dir: /work/terraform/app
     environment:
       # DEPLOY_AWS_PROFILE, not AWS_PROFILE, in .env: the backend reads all of .env, and a

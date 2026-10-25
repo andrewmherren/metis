@@ -4,26 +4,26 @@ version = "0.1.0"
 description = "AI tutor API: concept graph, learner model, and LLM-backed teaching."
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi==0.143.3",
+    "fastapi==0.143.5",
     "uvicorn[standard]==0.54.0",
-    "pydantic-settings==2.16.0",
-    "sqlalchemy==2.1.5",
+    "pydantic-settings==2.16.1",
+    "sqlalchemy==2.1.6",
     "psycopg[binary]==3.3.6",
-    "alembic==1.20.0",
+    "alembic==1.20.1",
     "anthropic==1.15.0",
-    "openai==3.35.0",
+    "openai==3.35.1",
     "pyjwt[crypto]==2.15.1",
     "limits==5.8.0",
     "cryptography==50.0.2",  # secrets entered in the dashboard (app/vault.py)
     "httpx==0.28.1",  # the sign-in provider's userinfo endpoint
-    "boto3==1.43.114",  # Cognito admin calls on AWS: deleting an account (app/accounts/directory.py)
+    "boto3==1.43.118",  # Cognito admin calls on AWS: deleting an account (app/accounts/directory.py)
     "fsrs==6.3.2",  # when each learned idea is due for review (app/engine/memory.py, D73)
 ]
 
 [dependency-groups]
 dev = [
     "pytest==9.1.1",
-    "ruff==0.17.1",
+    "ruff==0.17.2",
     "pyright==1.1.414",
     "pytest-cov==7.1.0",
 ]
