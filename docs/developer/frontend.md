@@ -30,6 +30,7 @@ React 19, TypeScript and Vite, as a single-page app. It holds no curriculum logi
 | `/admin` | `AdminPage` (the API checks rights; this only hides it) | Admins |
 | `/legal`, `/legal/:kind` | The documents | Everyone, always |
 | `/verify-email`, `/auth/callback` | Finishing an email link or a sign-in | Everyone |
+| `/join?email=` | `JoinPage`: an invite's **Join** button. Straight to the sign-up form, the address passed as `login_hint`; signed in, or no accounts: the start page | Everyone |
 
 `AgreementGate` (`components/legal/AgreementScreen.tsx`) replaces every page but `/legal`, `/account`, `/auth/callback` and `/verify-email` with the agreement screen while something needs agreeing to.
 

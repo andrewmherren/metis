@@ -24,7 +24,7 @@
 
 | You see | Try |
 |---|---|
-| "We're invite only right now." | You need an invitation. Create your account with the email it was sent to |
+| "We're invite only right now." | You need an invitation. Its **Join** button takes you to create your account; use the email it was sent to |
 | "Confirm your email..." | Account menu > **Send me a link**, then open the email |
 | "Your account is locked." | Email the address the message gives, or the person who invited you. You can still download or delete your data |
 | A screen asking you to agree to updated terms | Read what changed, tick the box, **Agree and continue**. What you'd typed is kept |
