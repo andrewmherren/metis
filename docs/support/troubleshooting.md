@@ -45,6 +45,7 @@ Find the message or symptom, then the likely cause and what to do. The messages 
 | Learner sees | Likely cause | Do |
 |---|---|---|
 | **Sources** is red: "Couldn't look up sources this time." | The web search for that lesson failed (the provider's error or refusal); the lesson was written without sources (D88) | Nothing to do for one. Many: `review recent` for failed `Research via` calls, and Anthropic's status page |
+| "Something went wrong. ... Reloading usually fixes it." | The page crashed while drawing; it was reported (D87) | **Reload**. If it comes back, the `Client error:` lines in the API log say where |
 | "This looks like personal information" | The check found something like an email, phone or card number | Choose: Cancel, send without it, or Send anyway. A false alarm (a number that's an answer) is fine to send |
 | "Something went wrong drawing the map." / "Drawing the map was interrupted." | The AI failed, or a deploy cut it off | Discard and try again. Interrupted maps are redrawn by themselves after a deploy |
 | "The AI declined to draw a map for this topic." | The provider refused the topic | Rephrase it |
@@ -83,6 +84,7 @@ Emails from AWS to `ALERT_EMAIL`. Definitions: [cloud/infrastructure.md](../clou
 | `two-step-changes` without `two-step-enabled` | An authenticator changed outside the app | Treat as a stolen token: lock the account, sign it out, have them set up two-step again |
 | `iam-principals` | CloudTrail: who created the role, user or key | A deploy creating something new is normal; anything else, delete it and rotate the deploy role's trust |
 | `unhandled-errors` | `/teacher/api` logs around the time | Fix forward; a learner may need telling |
+| `client-errors` | `/teacher/api` logs: the `Client error:` lines (kind, page, build, browser, message). One page or one build? | A new build: fix forward or redeploy the last good commit. One browser: check it's one we expect to work |
 | Root sign-in | Was it you? | If not: the root password and MFA, now |
 | GuardDuty | The finding in the console | Follow its guidance; isolate the server if compromised |
 | Image scan | The CVE and package | Usually fixed by the next deploy (images upgrade OS packages at build) |

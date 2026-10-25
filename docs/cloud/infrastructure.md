@@ -84,6 +84,7 @@ All go to one SNS topic, which emails `ALERT_EMAIL` (confirm the subscription fi
 | `two-step-changes` | Cognito `AssociateSoftwareToken` or `SetUserMFAPreference`. Without `two-step-enabled` at the same time, it was done outside the app (D48) |
 | `iam-principals` | An IAM role, user or access key created, or a role's trust changed. Deploys rarely do this |
 | `unhandled-errors` | The API answered 500 |
+| `client-errors` | Browsers reported 5 or more web app errors in five minutes (D87) |
 | Root sign-in | The account's root user signing in |
 | GuardDuty | Any finding |
 | Image scan | HIGH or CRITICAL findings in a pushed image |

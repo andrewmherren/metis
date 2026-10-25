@@ -1003,6 +1003,13 @@ Launch stage 0. Lessons search the web before they're written (D33), and an erro
 - **Anything else still stops the request:** a spend limit (checked before the search), a bug.
 - **The learner is told:** the lesson keeps `sources_failed`, and **Sources** shows red with "Couldn't look up sources this time" (Drew asked for the red), so a lesson without numbers isn't taken for a checked one. The audit trail records the failed call as before.
 - **Alternatives:** retrying the search (doubles the wait on an outage that's usually more than a blip); failing quietly (a lesson that looks sourced but isn't).
+### D87. The web app reports its own errors: **Decided** (2026-10-25)
+Launch stage 0. If the web app crashed in a tester's browser, nothing said so: the API has alarms, the browser had none.
+- **Our own endpoint** (Drew's choice): `POST /api/client-errors`. The browser sends what broke (the error's message and stack, the page's path, the build), from an error boundary (a crash while drawing, which now shows "Something went wrong" and **Reload** instead of a blank page) and the window's `error` and `unhandledrejection` events. At most 5 a page load, each once; extensions' errors ignored.
+- **Kept:** a line in the API log (30 days), and the audit trail at the learner's own level, message and stack only at Full. Queries are stripped from pages and stack URLs, so nothing typed comes along. The Privacy Policy says so (D85).
+- **Alarm:** `client-errors`, on 5 or more in five minutes: one is a glitch, a burst is a broken release.
+- **Abuse:** anyone may report (errors happen before sign-in too), so reports past 10 a minute per address are dropped, on top of the write limit.
+- **Alternatives:** Sentry (better grouping and source maps, a free tier; but a new sub-processor, with its own consent review and Privacy Policy change).
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

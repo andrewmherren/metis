@@ -6,7 +6,8 @@ React 19, TypeScript and Vite, as a single-page app. It holds no curriculum logi
 
 | Path | Holds |
 |---|---|
-| `main.tsx`, `App.tsx` | Start-up (theme, router), the app shell: top bar, footer, routes, the agreement gate, the dialogs mounted once |
+| `main.tsx`, `App.tsx` | Start-up (theme, router, error reporting), the app shell: top bar, footer, routes, the agreement gate, the dialogs mounted once |
+| `components/ErrorBoundary.tsx`, `lib/errorReport.ts` | A crash while drawing shows "Something went wrong" with **Reload**; it, and window errors and unhandled promises, are reported to `POST /api/client-errors` with the path and build (`VITE_APP_VERSION`, the commit). Details: [privacy-and-data.md](privacy-and-data.md#browser-error-reports-d87) |
 | `account.tsx` | `AccountProvider` and `useAccount()`: client config, sign-in through react-oidc-context, `/api/me`, settings, sign-out. Reloads `me` when the API says `agreement_needed` |
 | `api.ts` | Every API call, through one `request()` (below). Types come from `generated/api.ts` |
 | `generated/api.ts` | Types generated from the backend's OpenAPI (`npm run gen:api`; `check:api` fails CI if stale) |
