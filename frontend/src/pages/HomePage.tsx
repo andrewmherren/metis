@@ -43,7 +43,11 @@ export default function HomePage() {
   const closedReason = !closed
     ? null
     : account.me?.locked
-      ? "Your account is locked. If you think that's a mistake, contact whoever runs this app."
+      ? `Your account is locked. If you think that's a mistake, ${
+          account.me.contact_email
+            ? `email ${account.me.contact_email}`
+            : "contact whoever runs this app"
+        }.`
       : !account.me?.signed_in
         ? "We're invite only right now. Have an invite? Log in or create an account with the email it went to."
       : !account.me.email_verified

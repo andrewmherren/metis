@@ -2153,6 +2153,8 @@ export interface components {
             may_use: boolean;
             /** Locked */
             locked: boolean;
+            /** Contact Email */
+            contact_email: string | null;
             settings: components["schemas"]["SettingsOut"];
             /** Maps */
             maps: number;
