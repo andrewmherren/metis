@@ -1,15 +1,30 @@
-"""What the browser needs to know: how to sign in, and the feedback endpoint (TECH_SPEC D29)."""
+"""What the browser needs to know: how to sign in, the feedback endpoint (TECH_SPEC D29), and
+where it reports its own errors (D87)."""
 
+import logging
 import uuid
 from dataclasses import asdict
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import audit
 from app.accounts import IdentityProvider, Unauthorized, public_auth_config
-from app.api.deps import FeedbackDep, PersonalInfoDep, PrincipalDep, get_identity, get_two_step
+from app.accounts.learners import Learners, cookie_name
+from app.api import client_errors
+from app.api.deps import (
+    FeedbackDep,
+    PersonalInfoDep,
+    PrincipalDep,
+    bearer_token,
+    get_identity,
+    get_learners,
+    get_two_step,
+)
+from app.api.limits import client_address
 from app.api.schemas import Checked, Out
+from app.audit.context import set_ids
 from app.config import get_settings
 from app.domain import AuthProviderName, FeedbackContext, LearnerKind
 from app.errors import ErrorCode
@@ -17,6 +32,8 @@ from app.privacy.guard import Where
 from app.privacy.scanners import Kind
 
 router = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
+_REPORTS = client_errors.ReportLimit()
 
 
 class AuthConfigOut(Out):
@@ -103,3 +120,52 @@ def personal_info_not_sent(body: NotSentRequest, personal_info: PersonalInfoDep)
     """The learner was asked about personal information and cancelled (D62): recorded, with
     what was found, in their security log. The other answers come with the resent text."""
     personal_info.cancelled(body.where, body.kinds)
+
+
+class ClientErrorReport(BaseModel):
+    """What broke in the browser (frontend src/lib/errorReport.ts). Never what was typed."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["error", "rejection", "render"]  # window error, unhandled promise, React
+    message: str = Field(max_length=client_errors.MESSAGE_CHARS)
+    stack: str = Field(default="", max_length=client_errors.STACK_CHARS)
+    page: str = Field(max_length=2000)
+    build: str = Field(default="dev", max_length=40)
+
+
+@router.post("/client-errors", status_code=status.HTTP_204_NO_CONTENT)
+def report_client_error(
+    body: ClientErrorReport,
+    request: Request,
+    learners: Annotated[Learners, Depends(get_learners)],
+) -> None:
+    """The web app broke in someone's browser (D87). It goes to the API log, which the
+    client-errors alarm watches, and to the audit trail at the learner's own level (Off by
+    default). Anyone may report, signed in or not, and a failed sign-in mustn't lose the
+    report: who it was is looked up here, best effort. A few a minute per address; the rest
+    are dropped."""
+    if not _REPORTS.allow(client_address(request)):
+        return
+    page = client_errors.page_path(body.page)
+    browser = client_errors.browser(request.headers.get("user-agent", ""))
+    logger.warning(
+        "Client error: %s on %s (build %s, %s): %s",
+        body.kind,
+        page,
+        body.build,
+        browser,
+        body.message.replace("\n", " ")[:200],
+    )
+    try:
+        cookie = request.cookies.get(cookie_name(get_settings().cookie_secure))
+        principal = learners.resolve(bearer_token(request), cookie)
+        set_ids(level=principal.settings.audit_level, learner_id=principal.learner_id)
+    except Exception:
+        return  # in the log, not the trail
+    audit.record(
+        audit.Kind.ERROR,
+        f"Browser error ({body.kind}) on {page}",
+        data={"kind": body.kind, "page": page, "build": body.build, "browser": browser},
+        sensitive={"message": body.message, "stack": client_errors.clean_stack(body.stack)},
+    )
