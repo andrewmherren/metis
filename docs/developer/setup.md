@@ -77,7 +77,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 
 ## Checks and tests
 
-CI (`.github/workflows/ci.yml`) runs all of these on every push, plus dependency audits. Run them before committing (all in Docker); `git config core.hooksPath .githooks` adds a pre-commit hook for the fast ones (lint and types). Backend coverage must stay at 85% or more (`pytest --cov`).
+CI (`.github/workflows/ci.yml`) runs all of these on every pull request and every push to `main`, plus dependency audits. Run them before committing (all in Docker); `git config core.hooksPath .githooks` adds a pre-commit hook for the fast ones (lint and types). Backend coverage must stay at 85% or more (`pytest --cov`).
 
 ```bash
 docker compose exec backend sh -c "ruff check . && pyright && pytest -q"

@@ -94,7 +94,7 @@ What to do about each: [support/troubleshooting.md](../support/troubleshooting.m
 
 | File | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | On every push and pull request. `checks`: backend and frontend lint, types and tests, the API types up to date, pip-audit and npm audit, Terraform fmt and validate, e2e. `production-images`: builds the production images, checks the API's Python imports the app and Caddy has its Route 53 module (D71) |
+| `.github/workflows/ci.yml` | On every pull request and every push to `main` (a branch without a pull request isn't checked). `checks`: backend and frontend lint, types and tests, the API types up to date, pip-audit and npm audit, Terraform fmt and validate, e2e. `production-images`: builds the production images, checks the API's Python imports the app and Caddy has its Route 53 module (D71); runs after `checks`, only when the change touches the images' inputs (Dockerfiles, `pyproject.toml`, `uv.lock`, `ci.yml`) or while the repository variable `PRODUCTION_IMAGES_CHECK` is `true`. A skipped run still passes the required check |
 | `.github/workflows/plan.yml` | By hand: `terraform plan` with `teacher-plan` |
 | `.github/workflows/deploy.yml` | By hand, `main` only, one at a time: `deploy`, `infra`, `site` or `prepare`. Building happens in jobs with no AWS access; only the last job has the role (D44) |
 | `.github/dependabot.yml` | Monthly pull requests: actions, base images, uv, npm, Terraform. No majors (D71) |

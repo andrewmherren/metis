@@ -1,9 +1,11 @@
-# Every check, on every push and pull request (review A1): the same Docker commands as
-# local development (docs/developer/setup.md), so CI and a laptop can't disagree.
+# Every check, on every pull request and every push to main (review A1): the same Docker
+# commands as local development (docs/developer/setup.md), so CI and a laptop can't disagree.
+# Branches are checked through their pull request only, so a push isn't checked twice.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -21,10 +23,32 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      images: ${{ steps.changes.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the changes step compares with the commit before
+
+      # Whether this change touches what the production images are built from, for the
+      # production-images job. A pull request's checkout is its merge commit, so its first
+      # parent is the base branch; a push compares with the commit main was at before.
+      - name: Changes to the production images' inputs
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base=HEAD^1; else base=$BEFORE; fi
+          if changed=$(git diff --name-only "$base" HEAD 2>/dev/null); then
+            if printf '%s\n' "$changed" | grep -qE \
+              '^(backend/(Dockerfile\.prod|\.dockerignore|pyproject\.toml|uv\.lock)$|deploy/proxy/|\.github/workflows/ci\.yml$)'
+            then images=true; else images=false; fi
+          else
+            images=true # no commit to compare with (a force push): check them to be safe
+          fi
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
 
       - name: Build images
         run: docker compose build backend frontend
@@ -81,6 +105,12 @@ jobs:
     # platform (production is arm64; the Dockerfiles are the same), then started, so a base
     # image that breaks them fails here and not in production. A Python version moved in one
     # build stage and not the other, for one, leaves the API unable to import its packages.
+    # To save Actions minutes (D71) it runs only when a change touches the images' inputs
+    # (the checks job's changes step), or on every run while the repository variable
+    # PRODUCTION_IMAGES_CHECK is "true". Skipped, it still satisfies the required check. It
+    # waits for checks to read that output.
+    needs: checks
+    if: vars.PRODUCTION_IMAGES_CHECK == 'true' || needs.checks.outputs.images == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
