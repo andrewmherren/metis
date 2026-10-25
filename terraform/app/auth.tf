@@ -55,9 +55,11 @@ resource "aws_cognito_user_pool" "main" {
     from_email_address    = var.cognito_email_via_ses ? "${var.app_name} <no-reply@${var.domain}>" : null
   }
 
-  # Only emails the app allows may sign up (invite only, D45).
+  # Only emails the app allows may sign up (invite only, D45); the code emails in the app's
+  # design (D89; the template below is the fallback if that trigger fails).
   lambda_config {
-    pre_sign_up = aws_lambda_function.pre_sign_up.arn
+    pre_sign_up    = aws_lambda_function.pre_sign_up.arn
+    custom_message = aws_lambda_function.custom_message.arn
   }
 
   verification_message_template {
