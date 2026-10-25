@@ -21,7 +21,7 @@ flowchart LR
 - **`StructuredLLM`** (`llm/client.py`): `generate` takes a system prompt and a prompt and returns a validated Pydantic object. `generate_streaming` is the same, with partial results (used to grow a map as it's drawn, D18).
 - **`Tutor`** owns the prompts (`tutor/prompts.py`) and output schemas (`tutor/schemas.py`), and checks every answer before it reaches the engine: graphs must be valid DAGs (one retry with the error fed back), scores must be 0–1, routed concepts must exist.
 - **`Tutors`** (`tutor/factory.py`) holds one connection for the app and hands out a `Tutor` per request, on that learner's profile and metered against their budget.
-- **`MeteredLLM`** asks `UsagePolicy.may_call_model` first (per-learner daily caps, the anonymous budget, the app's daily budget), then records tokens and cost in `model_usage` (prices in `llm/pricing.py`).
+- **`MeteredLLM`** asks `UsagePolicy.may_call_model` first (per-learner daily caps, the anonymous budget, the app's daily budget), then records tokens and cost in `model_usage` (prices in `llm/pricing.py`, checked against Anthropic's pricing page on 2026-10-25; an unlisted model is charged the dearest rate).
 - **`AuditedLLM`** records each call in the audit trail at the learner's level (D20, D27): task, model, effort, timing, and at Full the prompt and output.
 
 ## What the tutor does
