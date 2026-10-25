@@ -15,7 +15,7 @@ Find the message or symptom, then the likely cause and what to do. The messages 
 | "Your sign-in has expired. Please sign in again." | The session ended | Sign in again |
 | "You were signed out after a week away." / "...a sign-in lasts two weeks." | Working as intended (D75): a week unused on that device, or two weeks since signing in | Sign in again. It can't be made longer per person |
 | "Your sign-in ended." | The token couldn't be renewed: signed out everywhere (two-step set up, an admin's sign-out), or the provider refused it | Sign in again; if it keeps happening on one device, check its date and time are right |
-| "Your account is locked..." | An admin locked it | Admin > Users > **Unlock**, if that's right ([requests.md](requests.md#lock-or-unlock-an-account)) |
+| "Your account is locked... email (support address)" | An admin locked it. The address is Settings > Access > Support email, else `ADMIN_EMAIL` | Admin > Users > **Unlock**, if that's right ([requests.md](requests.md#lock-or-unlock-an-account)) |
 | A plain CloudFront error page (403), before the app loads | They're in, or appear to be in, the EU, EEA or UK (D69), or on a VPN that is | It's intended. A US learner on a VPN can turn it off |
 | "Already authenticated as a different user" (local only) | A leftover Keycloak session | Clear cookies for `localhost:8080` or use a private window |
 

@@ -26,7 +26,7 @@ Account menu > **Admin dashboard** (`/admin`). Only for the Admin group, and onl
 
 | Group | Settings |
 |---|---|
-| Access | Invite only |
+| Access | Invite only; support email (shown to a locked account; empty: `ADMIN_EMAIL`) |
 | Limits | Maps per anonymous learner and per account; daily spend per anonymous learner and per account; the app's daily budget; all anonymous learners' daily budget; new anonymous learners per address; model requests at once; writes per minute per address |
 | Models | Provider, smart model, fast model, default profile, reasoning effort (OpenAI-compatible), timeouts, retries |
 | Teaching | Citations, continuous placement, verify every N lessons, early review every N lessons, follow-up questions, lesson questions (`key_points` or `moving_average`), prerequisite questions, daily study minutes |

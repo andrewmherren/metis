@@ -26,7 +26,7 @@
 |---|---|
 | "We're invite only right now." | You need an invitation. Create your account with the email it was sent to |
 | "Confirm your email..." | Account menu > **Send me a link**, then open the email |
-| "Your account is locked." | Contact the person who invited you. You can still download or delete your data |
+| "Your account is locked." | Email the address the message gives, or the person who invited you. You can still download or delete your data |
 | A screen asking you to agree to updated terms | Read what changed, tick the box, **Agree and continue**. What you'd typed is kept |
 | "This looks like personal information" | Choose **Cancel**, send it **without** that part, or **Send anyway** if it's fine (a number that's an answer, say) |
 | A banner saying the app is updating | Wait a minute or two: what you sent goes through when it's back, and your typing is kept |

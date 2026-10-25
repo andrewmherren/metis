@@ -20,7 +20,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 
 ## Admin, invites and email
 
-- **The first admin:** set `ADMIN_EMAIL` in `.env` to your email. Sign in with it and confirm the email (account menu > Send me a link; the email arrives in Mailpit). You're then an admin, and **Admin dashboard** appears in the account menu.
+- **The first admin:** set `ADMIN_EMAIL` in `.env` to your email. Sign in with it and confirm the email (account menu > Send me a link; the email arrives in Mailpit). You're then an admin, and **Admin dashboard** appears in the account menu. Messages that tell someone to get in touch (a locked account) show `SUPPORT_EMAIL`, else `ADMIN_EMAIL`.
 - **Mailpit** (http://localhost:8025) catches every email the app sends locally: invites and verification links. Nothing leaves your machine. In production, set the `SMTP_*` settings to Amazon SES (see `env.example`).
 - **The dashboard** (`/admin`):
   - Feedback review, invites, usage and dev options.
