@@ -238,7 +238,9 @@ resource "aws_cloudwatch_event_target" "image_scan" {
 
 # --- the app's own log: admin changes and unhandled errors ---
 # The API logs "security event: <kind>" for every security-log entry (backend
-# app/accounts/security.py) and "Unhandled error" for every 500.
+# app/accounts/security.py), "Unhandled error" for every 500, and "Client error" for every
+# error a browser reports (app/api/client.py, TECH_SPEC D87). Each alarms on more than
+# `threshold` in five minutes (default 0: any).
 
 locals {
   log_alarms = {
@@ -253,6 +255,11 @@ locals {
     unhandled-errors = {
       pattern     = "\"Unhandled error\""
       description = "The API answered 500"
+    }
+    client-errors = {
+      pattern     = "\"Client error\""
+      description = "Browsers reported 5 or more web app errors in five minutes"
+      threshold   = 4 # one is a glitch; a burst is a broken release or a broken page
     }
   }
 }
@@ -279,7 +286,7 @@ resource "aws_cloudwatch_metric_alarm" "api" {
   statistic           = "Sum"
   period              = 300
   evaluation_periods  = 1
-  threshold           = 0
+  threshold           = lookup(each.value, "threshold", 0)
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]

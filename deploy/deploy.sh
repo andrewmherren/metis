@@ -106,14 +106,17 @@ build_images() {
 build_site() {
   local app_name=${APP_NAME:-}
   [[ -z $app_name ]] && app_name=$(tf output -raw app_name)
+  # The commit, as in the image tag: error reports from browsers name it (TECH_SPEC D87).
+  local version
+  version=$(git rev-parse --short=12 HEAD)
   say "Building the web app"
   if [[ -n $IN_CI ]]; then
     # Install scripts are other people's code: not run here (review S16).
     (cd frontend && rm -rf dist && npm ci --ignore-scripts --no-audit --no-fund &&
-      VITE_APP_NAME="$app_name" npm run build)
+      VITE_APP_NAME="$app_name" VITE_APP_VERSION="$version" npm run build)
   else
-    docker compose run --rm -T --no-deps -e VITE_APP_NAME="$app_name" frontend \
-      sh -c "rm -rf dist && npm run build"
+    docker compose run --rm -T --no-deps -e VITE_APP_NAME="$app_name" \
+      -e VITE_APP_VERSION="$version" frontend sh -c "rm -rf dist && npm run build"
   fi
 }
 
