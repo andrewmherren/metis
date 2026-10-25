@@ -92,6 +92,15 @@ docker compose --profile e2e run --rm e2e
 docker compose --profile e2e stop              # optional, afterwards
 ```
 
+**The grading eval** (D90) asks the real grader about 80 answers with known verdicts. It costs real money (well under $1 a run with Claude), so it's run by hand, not in CI. It uses the provider in `.env`; for production's, Claude:
+
+```bash
+docker compose exec -e LLM_PROVIDER=anthropic backend python -m evals.grading.run
+docker compose exec -e LLM_PROVIDER=anthropic backend python -m evals.grading.run --limit 5   # a quick try
+```
+
+It prints each disagreement side by side, then one summary line: agreement on the clear cases, false passes, partly right answers on their own, the cost, and whether it meets the bar (90% agreement, at most 5% of wrong answers passed). It exits non-zero below the bar. The cases and their labels are `backend/evals/grading/cases.toml`; a `--profile` other than `MODEL_PROFILE` compares profiles.
+
 ## Database
 
 - Migrations run automatically when the backend starts.

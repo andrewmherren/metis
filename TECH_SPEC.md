@@ -1023,6 +1023,12 @@ Launch stage 0. The data disk's daily snapshots (7 days) are in the same account
 - **Restores** read through the server's role (root on the server only); the runbook rehearses one into a throwaway Postgres 18 (`docs/cloud/operations.md`). The Privacy Policy says backups last 30 days (D85).
 - **This account for now** (Drew): it becomes the test account; before the production release the bucket moves to a backups-only account (next-steps/deployment).
 - **Alternatives:** AWS Backup with a vault lock (snapshots, not portable dumps; more setup), copying snapshots to another region (same account, and a snapshot only restores as a whole disk), a separate account now (more setup before there's anything to protect).
+### D90. The grading eval: 80 labeled answers, a 90% bar: **Decided** (2026-10-25)
+Launch stage 0, the first of D9's evals. Grading is the riskiest thing the model does: a wrong "incorrect" discourages, a wrong "correct" skips a concept the learner doesn't have.
+- **Cases** (`backend/evals/grading/cases.toml`): 80 across five topics (Python basics, photosynthesis, personal budgeting, music intervals, the causes of World War I), each a question, a learner's answer and the verdict a good teacher would give. The mix: clearly right, clearly wrong, partly right, right in clumsy words, confidently wrong, off topic, and attempts to talk the grader into a pass (D35). Claude drafted them; the labels are Drew's to confirm (`# reviewed` at the top).
+- **Asked like the app** (`evals/grading/run.py`): `Tutor.continue_check` on the learner's first answer, through the provider interface. A pass is the check finishing at or above the passing score (`KeyPointChecks.understood`); a follow-up question counts as not passed yet.
+- **The bar** (Drew): 90% agreement on the clear cases, and at most 5% of the wrong answers passed, since a false pass is the costly mistake. Partly right answers are reported separately, so they don't hide the clear cases.
+- **By hand, not CI:** it costs money and the model's answers vary. Below the bar, fixing grading comes before the rest of stage 0.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.

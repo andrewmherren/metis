@@ -12,6 +12,8 @@ Everything runs in Docker, the same way in CI (`.github/workflows/ci.yml`) and o
 | Static checks | ruff, pyright, tsc, ESLint, `check:api`, `terraform fmt` and `validate` | Style, types, the API contract, Terraform |
 | Dependency audits | pip-audit `--strict`, npm audit | Known vulnerabilities. A new advisory fails every branch until it's fixed on `main` |
 | Production images | CI's `production-images` job: when a change touches the images' inputs (Dockerfiles, `pyproject.toml`, `uv.lock`), or always while the repository variable `PRODUCTION_IMAGES_CHECK` is `true` (D71) | The API image imports the app; Caddy has its Route 53 module (D71) |
+| Production images | CI's `production-images` job | The API image imports the app; Caddy has its Route 53 module (D71) |
+| Grading eval | `backend/evals/grading/` (by hand, a real provider; [setup.md](setup.md#checks-and-tests)) | Whether the grader agrees with labeled answers: agreement, false passes (D90). `tests/evals/` tests its harness without a model |
 
 ## Backend tests, by folder
 
