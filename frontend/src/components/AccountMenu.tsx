@@ -51,7 +51,7 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
             Log in
           </button>
           {!compact && (
-            <button type="button" onClick={account.signUp}>
+            <button type="button" onClick={() => account.signUp()}>
               Create account
             </button>
           )}

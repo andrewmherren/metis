@@ -155,7 +155,7 @@ export default function HomePage() {
         {closedReason && <p className="note small invite-note">{closedReason}</p>}
         {error && <p className="error">{error}</p>}
         {atLimit && account.canSignIn && !account.me?.signed_in && (
-          <button type="button" onClick={account.signUp}>
+          <button type="button" onClick={() => account.signUp()}>
             Create a free account
           </button>
         )}

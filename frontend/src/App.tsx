@@ -15,6 +15,7 @@ import DevSettingsPage from "./pages/DevSettingsPage";
 import AdminPage from "./pages/AdminPage";
 import CoursesPage from "./pages/CoursesPage";
 import HomePage from "./pages/HomePage";
+import JoinPage from "./pages/JoinPage";
 import { LegalDocumentPage, LegalIndexPage } from "./pages/LegalPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import { useActivityHeartbeat } from "./hooks/useActivityHeartbeat";
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/learn/:id" element={<CurriculumPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/join" element={<JoinPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/account" element={<AccountPage />} />

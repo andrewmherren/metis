@@ -19,3 +19,10 @@ test("an anonymous learner is asked to create an account for a third map", async
 
   for (const id of made) await deleteMap(page, id);
 });
+
+// An invite's "Join" button opens sign-up; with sign-in off (here) it's the start page.
+test("an invite's join link lands somewhere useful even without sign-in", async ({ page }) => {
+  await page.goto("/join?email=friend%40example.test");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel("Topic")).toBeVisible();
+});
