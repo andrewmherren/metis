@@ -980,6 +980,11 @@ The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) t
 - **What changed upstream:** Vite builds with Rolldown instead of esbuild and Rollup, and the React plugin dropped its Babel options (React Refresh runs through Oxc).
 - **Effect here: none.** `vite.config.ts` sets only the dev server (the `/api` proxy, polling, allowed hosts) and uses no Babel options; Vitest 5 supports Vite 8. The production build, the unit tests and the e2e suite pass.
 
+### D82. React Router 8: **Decided** (2026-10-25)
+`react-router` 7.18 → 8.5.0, in the October dependency sweep (due since D71).
+- **What changed upstream:** the v7 `future.v8_*` flags became the defaults (middleware, pass-through requests, split route modules), `react-router-dom` and the `meta` functions' `data` field are gone, and it needs React 19.2.7 and Node 22.22 or later.
+- **Effect here: none.** The app uses declarative mode only (`BrowserRouter`, `Routes`, `Route`, `Link` and the hooks), imported from `react-router`; none of the changes reach it. Types, unit tests and the e2e suite pass.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 
