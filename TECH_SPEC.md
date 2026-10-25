@@ -992,6 +992,12 @@ The frontend's Node moves from 22 to 26, in the October dependency sweep: the de
 - **Effect here: none.** Node runs only the dev server, the tools and the static site build; the production site is static files.
 - **The Deploy workflow's `node:26-alpine` image is a manual edit** (`next-steps/`): the agent's GitHub token can't change workflows.
 
+### D85. Privacy Policy: 30-day backups and browser error reports: **Decided** (2026-10-25)
+For launch stage 0's nightly dumps (D86) and frontend error reports (D87), the Privacy Policy says what they keep, before either ships.
+- **Backups:** a nightly copy, kept 30 days in a second US region and locked against early deletion, so deleted data can take up to 30 days to leave them (it said 7, the disk snapshots).
+- **Error reports:** the error, the page, the kind of browser and the app's version, never what was typed; 30 days.
+- **No re-agreement:** `version` changes, `agree_from` doesn't. Drew's call: both are about keeping the service running, not new uses of anyone's data. `privacy-and-data.md`'s rule of thumb (a change to what's collected bumps both dates) is set aside for this one.
+
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
 

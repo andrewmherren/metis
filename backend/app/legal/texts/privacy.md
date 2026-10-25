@@ -22,6 +22,7 @@ This explains what {{app_name}} keeps about you, why, who else handles it, and w
 - **The activity log:** only if you turn it on in your settings, and only at the level you choose. Kept for 14 days. It helps us find and fix problems.
 - **Feedback notes** you send, with only the context you choose to send with them.
 - **Usage:** how much your use cost in AI fees, for limits.
+- **Error reports:** if {{app_name}} breaks in your browser, it sends us what went wrong: the error, the page, the kind of browser and the app's version. Not what you've typed. Kept for 30 days.
 - **How much you use it:** the minutes each day you're actively using {{app_name}}, counted while it's open in front of you and you've done something in the last few minutes. Nothing about what you did in those minutes. Kept for 25 months.
 - **Agreements:** which version of these documents you agreed to, and when.
 
@@ -55,8 +56,8 @@ We don't sell your data or share it for advertising.
 
 ## How long
 
-- Your account data: until you delete your account. Database backups are kept for 7 days, so deleted data can take up to 7 days to leave them.
-- The security log: 365 days. The activity log: 14 days. Unused anonymous learners: 90 days. Minutes of use per day: 25 months, to compare one year with the last.
+- Your account data: until you delete your account. A copy of the database is made every night and kept for 30 days, in a second place in the United States, where it can't be deleted early. So deleted data can take up to 30 days to leave the backups.
+- The security log: 365 days. The activity log: 14 days. Unused anonymous learners: 90 days. Minutes of use per day: 25 months, to compare one year with the last. Error reports: 30 days.
 - At the AI provider: up to 30 days, longer if flagged (see "Who else handles it"). Deleting your account doesn't shorten this.
 
 ## Your choices

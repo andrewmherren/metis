@@ -39,7 +39,8 @@ There's no paid plan yet (D8).
 | Anonymous learners and their maps | 90 days after last use |
 | Unsent drafts (in the browser only) | 3 days, or until sign-out |
 | A sign-in on a device | A week unused, or two weeks in all (admin tools: 12 hours) |
-| Database backups | 7 days |
+| Database backups | Nightly copies: 30 days, in a second US region, locked against early deletion. Disk snapshots: 7 days |
+| Error reports from the browser (the error, page, browser and build; nothing typed) | 30 days |
 
 ## Privacy promises
 
