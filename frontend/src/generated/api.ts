@@ -580,6 +580,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Client Error
+         * @description The web app broke in someone's browser (D87). It goes to the API log, which the
+         *     client-errors alarm watches, and to the audit trail at the learner's own level (Off by
+         *     default). Anyone may report, signed in or not, and a failed sign-in mustn't lose the
+         *     report: who it was is looked up here, best effort. A few a minute per address; the rest
+         *     are dropped.
+         */
+        post: operations["report_client_error_api_client_errors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -1533,6 +1557,31 @@ export interface components {
             lastAction?: string | null;
             /** Viewport */
             viewport?: string | null;
+        };
+        /**
+         * ClientErrorReport
+         * @description What broke in the browser (frontend src/lib/errorReport.ts). Never what was typed.
+         */
+        ClientErrorReport: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "error" | "rejection" | "render";
+            /** Message */
+            message: string;
+            /**
+             * Stack
+             * @default
+             */
+            stack: string;
+            /** Page */
+            page: string;
+            /**
+             * Build
+             * @default dev
+             */
+            build: string;
         };
         /** CohortOut */
         CohortOut: {
@@ -3774,6 +3823,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NotSentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_client_error_api_client_errors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientErrorReport"];
             };
         };
         responses: {
