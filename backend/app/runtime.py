@@ -45,6 +45,13 @@ KNOBS: tuple[Knob, ...] = (
         "bool",
     ),
     Knob(
+        "support_email",
+        "Access",
+        "Support email",
+        "Shown when someone needs to reach you, such as a locked account. Empty: ADMIN_EMAIL.",
+        "text",
+    ),
+    Knob(
         "anonymous_max_curricula",
         "Limits",
         "Maps without an account",

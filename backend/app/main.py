@@ -232,6 +232,14 @@ def health() -> dict[str, str]:
     }
 
 
+def _contact_email() -> str:
+    """SUPPORT_EMAIL or ADMIN_EMAIL for error sentences; never fails (errors must still go out)."""
+    try:
+        return get_runtime().latest().contact_email
+    except Exception:
+        return ""
+
+
 def _error(
     status_code: int, code: ErrorCode, params: dict | None = None, **extra: object
 ) -> JSONResponse:
@@ -239,7 +247,13 @@ def _error(
     # With the security headers itself: the 500 handler runs outside every middleware.
     return JSONResponse(
         status_code=status_code,
-        content={"detail": wording.error(code, params), "code": code.value, **extra},
+        content={
+            "detail": wording.error(
+                code, {"contact": wording.contact(_contact_email()), **(params or {})}
+            ),
+            "code": code.value,
+            **extra,
+        },
         headers=_SECURITY_HEADERS,
     )
 

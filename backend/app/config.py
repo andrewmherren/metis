@@ -9,7 +9,7 @@ insecure cookies, no rate limit, or any host allowed.
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 from app.domain import (
@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = False  # True when served over HTTPS (forced in prod)
     # The first admin (D38): an account that signs in with this email, once verified.
     admin_email: str = ""
+    # Where people reach whoever runs the app, shown in messages like a locked account's.
+    # Empty: ADMIN_EMAIL. Also an admin dashboard setting.
+    support_email: str = ""
     app_url: str = "http://localhost:5173"  # for links in emails
 
     # --- the legal documents' details (TECH_SPEC D67; app/legal/texts) ---
@@ -154,6 +157,19 @@ class Settings(BaseSettings):
     @property
     def hosts(self) -> list[str]:
         return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
+
+    @property
+    def contact_email(self) -> str:
+        """Where people reach whoever runs the app: SUPPORT_EMAIL, else ADMIN_EMAIL, or empty."""
+        return self.support_email.strip() or self.admin_email.strip()
+
+    @field_validator("support_email")
+    @classmethod
+    def _an_email_or_nothing(cls, value: str) -> str:
+        value = value.strip()
+        if value and (value.count("@") != 1 or any(c.isspace() for c in value)):
+            raise ValueError("an email address, or empty")
+        return value
 
     @model_validator(mode="after")
     def _safe_in_prod(self) -> Self:

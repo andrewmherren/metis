@@ -353,6 +353,44 @@ def test_admins_lock_and_unlock_accounts(admin, accounts, directory, session):
     assert accounts.get("/api/curricula").status_code == 200
 
 
+def test_a_locked_account_is_told_whom_to_email(admin, accounts, directory):
+    """SUPPORT_EMAIL, else ADMIN_EMAIL, finishes the locked account's sentence."""
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    friend_token = accounts.headers["Authorization"]
+    accounts.headers["Authorization"] = boss
+    [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
+    admin.put(f"/api/admin/users/{friend['id']}/locked", json={"locked": True})
+
+    def as_friend():
+        accounts.headers["Authorization"] = friend_token
+        detail = accounts.get("/api/curricula").json()["detail"]
+        me = accounts.get("/api/me").json()
+        accounts.headers["Authorization"] = boss
+        return detail, me["contact_email"]
+
+    detail, contact = as_friend()
+    assert "email boss@example.test" in detail and contact == "boss@example.test"
+
+    changed = admin.put("/api/admin/settings", json={"changes": {"support_email": "help@x.test"}})
+    assert changed.status_code == 200
+    detail, contact = as_friend()
+    assert "email help@x.test" in detail and contact == "help@x.test"
+
+    bad = admin.put("/api/admin/settings", json={"changes": {"support_email": "not an email"}})
+    assert bad.status_code == 422 and bad.json()["code"] == "bad_setting"
+
+
+def test_with_no_address_the_sentence_still_reads():
+    from app.api import wording
+    from app.errors import ErrorCode
+
+    assert "contact whoever runs this app." in wording.error(ErrorCode.ACCOUNT_LOCKED)
+    assert "email a@b.test." in wording.error(
+        ErrorCode.ACCOUNT_LOCKED, {"contact": wording.contact("a@b.test")}
+    )
+
+
 def test_accounts_from_an_open_period_keep_using_the_app(admin, accounts):
     """D61: invite-only decides who can create an account, not who keeps using one."""
     boss = accounts.headers["Authorization"]

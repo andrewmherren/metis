@@ -131,7 +131,7 @@ _ERRORS: dict[ErrorCode, str] = {
         "again tomorrow."
     ),
     ErrorCode.ACCOUNT_LOCKED: (
-        "Your account is locked. If you think that's a mistake, contact whoever runs this app. "
+        "Your account is locked. If you think that's a mistake, {contact}. "
         "You can still download or delete your data from Account and security."
     ),
     ErrorCode.AGREEMENT_NEEDED: (
@@ -166,11 +166,16 @@ _ERRORS: dict[ErrorCode, str] = {
 }
 
 
+def contact(email: str) -> str:
+    """How to reach whoever runs the app, to finish a sentence: SUPPORT_EMAIL or ADMIN_EMAIL."""
+    return f"email {email}" if email else "contact whoever runs this app"
+
+
 def error(code: ErrorCode, params: dict[str, Any] | None = None) -> str:
     """The sentence for an error code; never fails, whatever the params."""
     template = _ERRORS.get(code, _ERRORS[ErrorCode.INTERNAL])
     try:
-        return template.format(**(params or {}))
+        return template.format(**{"contact": contact(""), **(params or {})})
     except KeyError, ValueError, IndexError:
         return template.split("{")[0].strip() or _ERRORS[ErrorCode.INTERNAL]
 
