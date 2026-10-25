@@ -24,7 +24,7 @@ locals {
 locals {
   image_tag = nonsensitive(data.aws_ssm_parameter.image_tag.value)
   site_url  = "https://${var.domain}"
-  logs      = { for s in ["api", "db", "proxy"] : s => "/${var.name}/${s}" }
+  logs      = { for s in ["api", "db", "proxy", "backup"] : s => "/${var.name}/${s}" }
 
   api_environment = {
     ENVIRONMENT         = "prod"

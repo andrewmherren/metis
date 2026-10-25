@@ -75,6 +75,18 @@ variable "snapshot_days" {
   default     = 7
 }
 
+variable "backup_region" {
+  description = "Where the nightly database dumps go: another region than the app's (D86)."
+  type        = string
+  default     = "us-west-2"
+}
+
+variable "backup_days" {
+  description = "Nightly dumps kept, and locked against deletion, this many days (D86)."
+  type        = number
+  default     = 30
+}
+
 variable "monthly_budget_usd" {
   description = "AWS Budgets alerts at 80% (actual) and 100% (forecast) of this."
   type        = number

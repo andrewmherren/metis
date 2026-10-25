@@ -40,6 +40,15 @@ provider "aws" {
   }
 }
 
+# The nightly dumps' bucket, in another region than the app (backups.tf, TECH_SPEC D86).
+provider "aws" {
+  alias  = "backup"
+  region = var.backup_region
+  default_tags {
+    tags = { app = var.name, stack = "app", managed_by = "terraform" }
+  }
+}
+
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
