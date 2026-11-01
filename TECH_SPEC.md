@@ -1049,6 +1049,7 @@ Planned evals: grader agreement with a hand-graded answer set (top quality risk:
 
 ### D10. Python tooling: **Decided** (2026-10-17; pyright added 2026-10-18)
 `uv` for dependency management, `pytest` for tests, `ruff` for lint/format. The engine (graph, learner model, picker) gets thorough unit tests, since it's deterministic and it's the core of the project.
+- *Added 2026-11-01:* pyright runs on Node from `nodejs-wheel-binaries` (MIT; the `pyright[nodejs]` extra), pinned in `uv.lock`. Without it, pyright downloaded the latest Node at check time through `nodeenv`, which broke every CI run when nodejs.org listed a version `nodeenv` couldn't parse.
 
 ## 5. Known risks
 

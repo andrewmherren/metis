@@ -10,7 +10,7 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
 
 WORKDIR /app
 
-# libatomic1: the Node runtime pyright (the dev type checker) downloads needs it.
+# libatomic1: the Node runtime pyright (the dev type checker) runs on needs it.
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
