@@ -543,7 +543,7 @@ From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aw
   - CloudTrail (with log validation) and GuardDuty, both optional for an organization that runs them centrally.
   - One SNS topic for alarms on admin changes, two-step enrolments, 500s, root sign-ins, GuardDuty findings and HIGH/CRITICAL image findings. The app now logs at INFO, including `security event: <kind>` for the alarms.
 - **Patching (S25):**
-  - Base images pinned by digest; Postgres 17.11 and Caddy 2.11.7.
+  - Base images pinned by digest; Postgres 17.11 and Caddy 2.11.7. *Postgres 18.6 since D93.*
   - Dependabot for actions, images, uv, npm and Terraform.
   - The image builds upgrade the base's OS packages (2026-10-20), so a fix ships with the next deploy instead of waiting for a new base digest. That gives up byte-identical rebuilds of a commit, which a rerun never does anyway: it reuses the pushed image.
   - A monthly server replacement in DEPLOY.md.
@@ -1042,6 +1042,14 @@ Actions minutes ran out for a week in October. Each merged change was checked tw
 - **Pull requests only:** the run on `main` repeated what the pull request had checked. It added something only when `main` had moved since; updating the branch before merging closes that gap.
 - **Checked by hand, not enforced:** the repository is private on GitHub's free plan, which has no branch protection. Drew merges only once the checks have run and passed, with the branch up to date. *Alternatives:* keep the run on `main` as a backstop (twice the minutes), or a paid plan with required checks.
 - **Concurrency per pull request** (`ci-pr-<number>`), not per ref: a run that started after its pull request was merged took `main`'s ref and cancelled the run on `main`.
+
+### D93. Postgres 17 → 18: a dump and restore, beside the old files: **Decided** (2026-11-01)
+Left out of the October sweep (D77–D84): a major version can't start on the previous one's files.
+- **How:** stop the API, take a final dump, deploy Postgres 18 (empty), restore the dump, start the API. The runbook: `docs/cloud/operations.md` > Backups and recovery. Rehearsed first: the nightly dump restored into a throwaway Postgres 18 with matching counts (2026-11-01).
+- **Where its files go:** the same `/data/postgres` directory on the same disk, now mounted where Postgres 18 expects it (`/var/lib/postgresql`), so its files land in `18/docker` and 17's `pgdata` stays untouched. Rollback is a revert and a deploy; 17's files are deleted a week later. Drew had suggested replacing the files in place; this keeps his one directory and spares the step of emptying it.
+- *Alternatives:* `pg_upgrade` (needs both versions' binaries in one image: not the official ones); a new EBS volume (more Terraform, for nothing the subfolder doesn't give); emptying the directory first (rollback only from the dump or a snapshot).
+- **Locally:** a new `pgdata18` volume, so a fresh database; the old `pgdata` volume can be removed (`docker volume rm teacher_pgdata`).
+- `postgres:18.6-alpine`, pinned by digest in `ecs.tf` and `docker-compose.yml`, the same version as the backup image's `pg_dump` (D86).
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
