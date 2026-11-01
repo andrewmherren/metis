@@ -84,7 +84,7 @@ Two kinds (D86): the data disk's **snapshots** (daily, 7 days, same region: the 
      docker exec "$DB" createdb -U app app
      docker cp /data/final.dump "$DB":/tmp/final.dump
      docker exec "$DB" pg_restore -U app -d app --no-owner --exit-on-error /tmp/final.dump
-     docker exec "$DB" rm /tmp/final.dump && rm /data/final.dump
+     docker exec -u 0 "$DB" rm /tmp/final.dump; rm /data/final.dump   # docker cp made it root's
      ```
   7. The counts again (step 1's command): the same.
   8. Start the API: desired tasks `1`. Sign in; your maps are there; Admin > Usage and cost shows past days.
