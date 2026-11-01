@@ -893,7 +893,7 @@ Dependabot's first round grouped seven major npm upgrades into one pull request 
 - **Dependabot proposes no major versions** (`.github/dependabot.yml`). For images it proposes only same-version patches and digests, since moving Python means moving both build stages and the tool settings together. `@types/node` stays on Node 22, which the images run.
 - **Majors are deliberate upgrades:** one branch each, changelog read, the full suite run (ENGINEERING_STYLE). Due: react-router 8, Vite 8, ESLint 10, Python 3.14. TypeScript 7 waits until openapi-typescript and typescript-eslint support it.
 - **CI builds and starts the production images** (`production-images` job): the API's Python must import the app, and Caddy must list its Route 53 module.
-  - *Narrowed* (2026-10-25), to save Actions minutes during rapid development: it runs only when a change touches the images' inputs (`backend/Dockerfile.prod`, `.dockerignore`, `pyproject.toml`, `uv.lock`, `deploy/proxy/`, `ci.yml`), or on every run while the repository variable `PRODUCTION_IMAGES_CHECK` is `true`. CI also runs on pushes to `main` and on pull requests only, not on every branch push, which ran it twice per pull request. Not caught meanwhile: app code importing a package that's only a dev dependency; that shows up as an API that doesn't start after a deploy. Set the variable when development slows.
+  - *Narrowed* (2026-10-25), to save Actions minutes during rapid development: it runs only when a change touches the images' inputs (`backend/Dockerfile.prod`, `.dockerignore`, `pyproject.toml`, `uv.lock`, `deploy/proxy/`, `ci.yml`), or on every run while the repository variable `PRODUCTION_IMAGES_CHECK` is `true`. CI also runs on pushes to `main` and on pull requests only, not on every branch push, which ran it twice per pull request. Not caught meanwhile: app code importing a package that's only a dev dependency; that shows up as an API that doesn't start after a deploy. Set the variable when development slows. *Superseded in part by D91* (2026-11-01): CI no longer runs on pushes to `main`.
 - **Local AWS tools use `DEPLOY_AWS_PROFILE`**, not `AWS_PROFILE`, in `.env`: the backend reads all of `.env`, and a profile its container doesn't have broke its AWS client.
 
 ### D72. Documentation by reader; CLAUDE.md as a router: **Decided** (2026-10-20; rules layout superseded by D76)
@@ -1034,6 +1034,12 @@ Launch stage 0, the first of D9's evals. Grading is the riskiest thing the model
 - **Asked like the app** (`evals/grading/run.py`): `Tutor.continue_check` on the learner's first answer, through the provider interface. A pass is the check finishing at or above the passing score (`KeyPointChecks.understood`); a follow-up question counts as not passed yet.
 - **The bar** (Drew): 90% agreement on the clear cases, and at most 5% of the wrong answers passed, since a false pass is the costly mistake. Partly right answers are reported separately, so they don't hide the clear cases.
 - **By hand, not CI:** it costs money and the model's answers vary. Below the bar, fixing grading comes before the rest of stage 0.
+
+### D91. CI on pull requests only: **Decided** (2026-11-01)
+Actions minutes ran out for a week in October. Each merged change was checked twice: on its pull request, then again on `main` (D71).
+- **Pull requests only:** the run on `main` repeated what the pull request had checked. It added something only when `main` had moved since; updating the branch before merging closes that gap.
+- **Checked by hand, not enforced:** the repository is private on GitHub's free plan, which has no branch protection. Drew merges only once the checks have run and passed, with the branch up to date. *Alternatives:* keep the run on `main` as a backstop (twice the minutes), or a paid plan with required checks.
+- **Concurrency per pull request** (`ci-pr-<number>`), not per ref: a run that started after its pull request was merged took `main`'s ref and cancelled the run on `main`.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
