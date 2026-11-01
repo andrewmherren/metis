@@ -41,7 +41,7 @@ export interface Account {
   me: Me | null;
   refresh: () => Promise<void>;
   signIn: () => void;
-  signUp: (email?: string) => void; // email: filled in on the form where the provider can
+  signUp: () => void;
   signOut: () => void;
   saveSettings: (settings: Partial<AccountSettings>) => Promise<void>;
   twoStep: boolean; // learners can set up an authenticator app (Cognito; review S18)
@@ -79,11 +79,8 @@ function oauthEndpoints(base: string) {
 
 /** Cognito's sign-up page takes the same request as its sign-in page, at /signup. The
  * request is made and remembered like any sign-in, so the callback completes it. */
-async function cognitoSignUp(settings: UserManagerSettings, loginHint?: string) {
-  const request = await new OidcClient(settings).createSigninRequest({
-    request_type: "si:r",
-    login_hint: loginHint,
-  });
+async function cognitoSignUp(settings: UserManagerSettings) {
+  const request = await new OidcClient(settings).createSigninRequest({ request_type: "si:r" });
   window.location.assign(request.url.replace("/oauth2/authorize", "/signup"));
 }
 
@@ -172,10 +169,10 @@ function SignedInLearner({
       signIn={() => void auth.signinRedirect()}
       // Straight to the sign-up form, not the sign-in page (feedback note): Keycloak's with
       // prompt=create, Cognito's at its own address.
-      signUp={(email) =>
+      signUp={() =>
         void (config.provider === "keycloak"
-          ? auth.signinRedirect({ prompt: "create", login_hint: email })
-          : cognitoSignUp(auth.settings, email).catch(() => auth.signinRedirect()))
+          ? auth.signinRedirect({ prompt: "create" })
+          : cognitoSignUp(auth.settings).catch(() => auth.signinRedirect()))
       }
       signOut={() => {
         setAccessTokenSource(() => undefined);
@@ -216,7 +213,7 @@ function Learner({
   children: ReactNode;
   canSignIn: boolean;
   signIn?: () => void;
-  signUp?: (email?: string) => void;
+  signUp?: () => void;
   signOut?: () => void;
   identity?: string; // changes when the learner signs in or out
   twoStep?: boolean;

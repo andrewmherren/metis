@@ -499,6 +499,7 @@ Drew's request, once the code was on GitHub: deploy `main` from a workflow start
   - Everything an operator tunes is an admin setting (D38). That now includes the model connection: the OpenAI-compatible host, reasoning effort, timeouts and retries.
 - **Kept:** running `deploy/deploy.sh` from Drew's machine (with `terraform.tfvars`), for when GitHub isn't the right tool. The same state and lock serve both.
 - **Not done:** pinning actions to commit SHAs (Dependabot can keep them current, Deployment/07) and a required-reviewer environment (needs a paid plan for private repositories). *Changes how D41 deploys.*
+- *Added 2026-11-01:* `SUPPORT_EMAIL` comes from the repository variable of that name, like the legal details: a starting value the dashboard (Settings > Access) can override.
 
 ### D44. AWS security review fixes: **Decided** (2026-10-18)
 From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aws-security-review.md), before the first deploy. Drew chose: everything but S27 (off-account backups) now; admin MFA enforced by checking Cognito; the model's host taken out of the dashboard while keys stay there. Everything in production is https.

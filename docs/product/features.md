@@ -69,7 +69,7 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Activity log level | Off (default), Anonymous, Full: what the app may record for troubleshooting. Turning it down deletes the past | Per account | D27, D69 |
 | Download my data | Everything held about the account, as a file | | D52 |
 | Delete my account | Everything, including the sign-in; confirmed by typing the email | | D52 |
-| Invite someone | Up to 10 open invites, from the Account page. The email names them by their address; an admin's invite comes from the app. Its **Join** button opens the sign-up form (signed in already: the start page). In production the person types the address themselves: Cognito's sign-up form ignores the address the app passes (`login_hint`); the local Keycloak fills it in | Flag: invites | D56, D74 |
+| Invite someone | Up to 10 open invites, from the Account page. The email names them by their address; an admin's invite comes from the app. Its **Join** button opens the sign-up form, where they type the invited address (signed in already: the start page). The link doesn't carry the address: Cognito's form can't be filled in, and it would leak into browser history | Flag: invites | D56, D74 |
 | Emails | Invites, shared courses and email confirmations share one design: the app's colors, the brain at the top, a button, and a plain-text version. The sign-in service's code emails (confirming an email, resetting a password, a sign-in code) have it too, the code shown large | | D74, D89 |
 | Feedback | A note with chosen context: None, Anonymous, Full | Accounts | D29, D40 |
 | Personal-info check | Before sending, asks if text looks like an email, phone or card number and so on | Deep check (names, addresses): flag, off | D62 |

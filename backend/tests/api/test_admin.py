@@ -82,7 +82,8 @@ def test_invites_are_listed_sent_and_revoked(admin, mailbox):  # noqa: F811
     assert created.status_code == 201 and created.json()["sent_at"]
     assert [i["email"] for i in admin.get("/api/admin/invites").json()] == ["friend@example.test"]
     assert mailbox.sent[0][0] == "friend@example.test"
-    assert "/join?email=friend%40example.test" in mailbox.sent[0][2]  # straight to sign-up
+    body = mailbox.sent[0][2]
+    assert "/join" in body and "/join?" not in body  # straight to sign-up; no address in the link
     assert admin.delete("/api/admin/invites/friend@example.test").status_code == 204
     assert admin.get("/api/admin/invites").json() == []
 
