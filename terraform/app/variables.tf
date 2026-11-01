@@ -46,6 +46,13 @@ variable "alert_email" {
   sensitive   = true
 }
 
+# Not sensitive: the app shows it to anyone who needs to get in touch.
+variable "support_email" {
+  description = "Shown when someone needs to reach whoever runs the app, e.g. a locked account (SUPPORT_EMAIL). Empty: admin_email. The dashboard's Settings > Access overrides it."
+  type        = string
+  default     = ""
+}
+
 variable "name" {
   description = "Prefix for resource names."
   type        = string

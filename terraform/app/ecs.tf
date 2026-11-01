@@ -36,7 +36,8 @@ locals {
     COOKIE_SECURE       = "true"
     INVITE_ONLY         = "true" # until the admin says otherwise (dashboard > Settings)
     ADMIN_EMAIL         = var.admin_email
-    LLM_PROVIDER        = "anthropic" # the key is entered in the dashboard (D42)
+    SUPPORT_EMAIL       = var.support_email # empty: the app uses ADMIN_EMAIL
+    LLM_PROVIDER        = "anthropic"       # the key is entered in the dashboard (D42)
     AUTH_PROVIDER       = "cognito"
     OIDC_ISSUER         = local.cognito_issuer
     OIDC_CLIENT_ID      = aws_cognito_user_pool_client.web.id

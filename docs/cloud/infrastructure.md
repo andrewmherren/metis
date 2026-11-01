@@ -49,6 +49,7 @@ The Deploy and Plan workflows set them from the repository's settings as `TF_VAR
 | Variable `AWS_REGION` | `region` | Default `us-east-1` |
 | Variable `COGNITO_EMAIL_VIA_SES` | `cognito_email_via_ses` | `true` once SES is out of its sandbox |
 | Variables `PRIVACY_EMAIL`, `LEGAL_EMAIL`, `GOVERNING_LAW` | same names, lower case | The legal documents' details; defaults in `ecs.tf` |
+| Variable `SUPPORT_EMAIL` | `support_email` | Shown to a locked account; empty: `ADMIN_EMAIL`. The dashboard (Settings > Access) overrides it |
 
 Only in Terraform (defaults in `variables.tf`): `instance_type`, `data_volume_gb`, `snapshot_days`, `backup_region` (default `us-west-2`), `backup_days` (default 30), `monthly_budget_usd`, `enable_cloudtrail`, `enable_guardduty`, `log_retention_days`, `blocked_countries` (default: the EU, the EEA and the UK, D69; an empty list opens it).
 
@@ -57,7 +58,7 @@ Only in Terraform (defaults in `variables.tf`): `instance_type`, `data_volume_gb
 `api_environment` in `ecs.tf` holds only infrastructure facts and two starting values (D43):
 - `ENVIRONMENT=prod`, which refuses to start on unsafe settings (`app/config.py`).
 - Addresses (`APP_URL`, `ALLOWED_HOSTS`), sign-in (`AUTH_PROVIDER=cognito`, the issuer and URLs), SMTP, the region, `APP_VERSION` (the image tag, for release markers, D70), the legal details.
-- Starting values: `INVITE_ONLY=true` and `LLM_PROVIDER=anthropic`. An admin changes both in the dashboard.
+- Starting values: `INVITE_ONLY=true`, `LLM_PROVIDER=anthropic` and `SUPPORT_EMAIL` (the repository variable). An admin changes them in the dashboard.
 - Secrets come from SSM at start: the database URL, `SECRETS_KEY`, the sign-up check's secret, the SMTP login.
 
 Everything else (limits, models, teaching, retention, model keys) is an admin setting in the database (`app/runtime.py`, D38, D42).

@@ -30,6 +30,7 @@ Deploy rights follow from GitHub access, so lock GitHub down first.
    | Variable | `PRIVACY_EMAIL` | optional: privacy questions and data requests, in the privacy policy (default `privacy@liminalspark.com`) |
    | Variable | `LEGAL_EMAIL` | optional: questions about the terms (default `legal@liminalspark.com`) |
    | Variable | `GOVERNING_LAW` | optional: the US state whose law governs the terms (default `Tennessee`) |
+   | Variable | `SUPPORT_EMAIL` | optional: shown to a locked account, to get in touch (default: `ADMIN_EMAIL`) |
 
    The emails are secrets because anyone with access to the repository can see workflow logs. Terraform keeps them out of plans too.
 

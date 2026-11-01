@@ -927,6 +927,7 @@ Drew found the invite email plain, now that SES sends it to anyone, and asked wh
 - **The start page's brain at the top,** linked from the site (`frontend/public/email/brain.jpg`, 62 KB, rendered by `frontend/scripts/render-email-image.mjs`) rather than attached: the email stays small, and a mail app that hides images until asked still shows everything that matters. Attaching it was the alternative: always shown, but tens of KB per email and listed as an attachment in some apps.
 - **Invites say who they're from:** one sent by a person with the invites feature (D56), or with a shared course (D60), names them by email ("drew@example.com invited you to Metis"). One sent by an admin comes from the app itself, so the admin's own address isn't handed out with every alpha invite. Course-share notices already named the sharer.
 - **Privacy:** the policy now says the person you invite or share with sees your email (version 2026-10-23). Not a new `agree_from`: it only happens when you choose to invite or share, and both forms say so right there.
+- *Added 2026-11-01:* the **Join** link (`/join`) no longer carries the invited address. Cognito's sign-up form ignored it (`login_hint` fills in its sign-in page only), and an address in a link ends up in browser history and server logs. The email itself names the address to sign up with.
 
 ### D75. How long a sign-in lasts: **Decided** (2026-10-24)
 Drew noticed a phone signed him out after a few hours while a computer stayed signed in for days, and asked for one consistent rule that leans to security.
