@@ -88,5 +88,5 @@ Emails from AWS to `ALERT_EMAIL`. Definitions: [cloud/infrastructure.md](../clou
 | `client-errors` | `/teacher/api` logs: the `Client error:` lines (kind, page, build, browser, message). One page or one build? | A new build: fix forward or redeploy the last good commit. One browser: check it's one we expect to work |
 | Root sign-in | Was it you? | If not: the root password and MFA, now |
 | GuardDuty | The finding in the console | Follow its guidance; isolate the server if compromised |
-| Image scan | The CVE and package | Usually fixed by the next deploy (images upgrade OS packages at build) |
+| Image scan | The CVE and package: ECR > the repository > the image's findings. A Python package (has a fixed version)? An OS package Debian hasn't fixed yet (no fixed version)? | Python: bump it in `uv.lock`, or, if it isn't the app's, find what brings it in (pip's vendored copies did, D94). Debian, fixed: the next deploy picks it up (images upgrade OS packages at build). Debian, not fixed yet: nothing to do; the next deploy after Debian ships one takes it (D94) |
 | Budget | AWS Billing | Look for something unexpected running |

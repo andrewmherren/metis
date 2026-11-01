@@ -19,9 +19,12 @@ COPY app ./app
 # links and compiled packages resolve.
 FROM python:3.14-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
 # The pinned base doesn't get Debian's security fixes until Dependabot bumps it: take them
-# at build time, so each deploy ships whatever has been fixed (S25).
+# at build time, so each deploy ships whatever has been fixed (S25). pip goes: nothing runs
+# it (uv built the virtualenv), and its vendored urllib3, msgpack and setuptools lag behind
+# and show up in the image scans (D94).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes --no-cache-dir pip \
     && useradd --system --uid 10001 --no-create-home app
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app /app
