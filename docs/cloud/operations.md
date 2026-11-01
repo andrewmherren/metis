@@ -66,7 +66,32 @@ Two kinds (D86): the data disk's **snapshots** (daily, 7 days, same region: the 
      docker exec "$(docker ps -q --filter label=com.amazonaws.ecs.container-name=db)" psql -U app -d app -c "$COUNTS"
      ```
   5. Clean up: `docker rm -f restore-test && rm -rf /data/restore-test /data/restore-test.dump`.
-- **Restore a dump for real** (the database is lost or wrong, and no snapshot will do): stop the `api` service (desired count 0), run a backup first if the database still works, then on the server copy the dump into the `db` container and `pg_restore -U app -d app --clean --if-exists --no-owner` it, check the counts as above, and start `api` again. Dumps are made by `pg_dump` 18: restore them with Postgres 18's `pg_restore` (the `restore-test` image above can run it against the live server over `--network host`).
+- **Restore a dump for real** (the database is lost or wrong, and no snapshot will do): stop the `api` service (desired count 0), run a backup first if the database still works, then on the server copy the dump into the `db` container and `pg_restore -U app -d app --clean --if-exists --no-owner` it, check the counts as above, and start `api` again. The server and the dumps are both Postgres 18 (D93).
+- **The Postgres 17 → 18 cutover** (once, D93; the API is down for 15–30 minutes). The branch moves the `db` service to Postgres 18, whose files go in `/data/postgres/18/docker`; 17's stay in `/data/postgres/pgdata`, untouched, which is the way back.
+  1. On the server (Session Manager, `sudo -i`), note the live counts: `COUNTS` and the `docker exec` line from the rehearsal above, step 4.
+  2. Stop the API: ECS > Clusters > `teacher` > Services > `api` > **Update service**, desired tasks `0`. Or in CloudShell: `aws ecs update-service --cluster teacher --service api --desired-count 0`.
+  3. **Run a backup now** (above): the final dump, with nothing writing. Wait for `Backed up:` in `/teacher/backup`.
+  4. Merge the branch, then **Deploy** with `deploy`. Postgres 18 starts empty; the deploy also starts the API again, which makes empty tables.
+  5. Stop the API again, as in step 2.
+  6. On the server, load the final dump into a fresh database:
+     ```bash
+     BUCKET=teacher-backups-<account id>
+     KEY=$(aws s3 ls "s3://$BUCKET/nightly/" --region us-west-2 | tail -1 | awk '{print $4}')
+     aws s3 cp "s3://$BUCKET/nightly/$KEY" /data/final.dump --region us-west-2
+     DB=$(docker ps -q --filter label=com.amazonaws.ecs.container-name=db)
+     docker exec "$DB" psql -U app -d postgres -c "select version()"   # 18.x
+     docker exec "$DB" dropdb -U app --force app
+     docker exec "$DB" createdb -U app app
+     docker cp /data/final.dump "$DB":/tmp/final.dump
+     docker exec "$DB" pg_restore -U app -d app --no-owner --exit-on-error /tmp/final.dump
+     docker exec "$DB" rm /tmp/final.dump && rm /data/final.dump
+     ```
+  7. The counts again (step 1's command): the same.
+  8. Start the API: desired tasks `1`. Sign in; your maps are there; Admin > Usage and cost shows past days.
+  9. The next morning: the nightly dump ran, and no `backup-missed` alarm.
+  10. A week later, on the server: `rm -rf /data/postgres/pgdata` (17's files).
+
+  **Rollback** (a step fails, or something's wrong soon after): GitHub > the merged pull request > **Revert**, merge that, and **Deploy** with `deploy`. Postgres 17 starts on its untouched files, as they were at step 2; anything written on 18 since is lost. The disk's daily snapshots and the dumps are there too.
 - **Restore the database from a snapshot:**
   1. EC2 > Snapshots: create a volume from the snapshot, in the server's availability zone.
   2. Stop the `db` service (desired count 0).
