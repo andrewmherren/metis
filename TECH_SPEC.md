@@ -761,6 +761,7 @@ Drew found "Member" puzzling. For anyone invited it meant "has an account", and 
   - A locked account can't use the app or the admin tools (`account_locked`). It can still download or delete its data (D52).
   - Locking signs it out everywhere at Cognito (`AdminUserGlobalSignOut`, which the API's role already had).
   - Never yourself or the `ADMIN_EMAIL` account, so an admin can always unlock. Both events show in the account's own security log.
+  - *Superseded in part by D92* (2026-11-01): what a locked account may still do is now an allowlist.
 - **The sign-up check** lets a let-in, unlocked account sign up again (a rebuilt pool), as before.
 
 ### D62. Asking before personal information goes out: **Decided** (2026-10-19)
@@ -1042,6 +1043,13 @@ Actions minutes ran out for a week in October. Each merged change was checked tw
 - **Pull requests only:** the run on `main` repeated what the pull request had checked. It added something only when `main` had moved since; updating the branch before merging closes that gap.
 - **Checked by hand, not enforced:** the repository is private on GitHub's free plan, which has no branch protection. Drew merges only once the checks have run and passed, with the branch up to date. *Alternatives:* keep the run on `main` as a backstop (twice the minutes), or a paid plan with required checks.
 - **Concurrency per pull request** (`ci-pr-<number>`), not per ref: a run that started after its pull request was merged took `main`'s ref and cancelled the run on `main`.
+
+### D92. A locked account gets an allowlist, not a blocklist: **Decided** (2026-11-01)
+Drew found a locked account could still change settings, use dev settings and send invites: D61 checked the lock only on learning and the admin tools, so every route added since was open to it.
+- **Refused by default:** `get_principal`, which nearly every route depends on, refuses a locked account. A new route is closed to it unless it takes `PrincipalEvenIfLockedDep` on purpose.
+- **The allowlist:** seeing its state (`GET /api/me`, which lists no features for it), signing in (`POST /api/session`), its terms agreements and security log, and downloading or deleting its data (GDPR). Its password changes at Cognito directly, not through the API.
+- **Kept honest by a test** (`test_only_the_allowlist_skips_the_lock_check`): it walks every route's dependencies and fails when a route outside the list skips the lock check.
+- *Alternative:* checking the lock route by route (D61 as built), which forgets new routes.
 
 ### D93. Postgres 17 → 18: a dump and restore, beside the old files: **Decided** (2026-11-01)
 Left out of the October sweep (D77–D84): a major version can't start on the previous one's files.

@@ -7,7 +7,7 @@ The rules the product runs by. The legal texts themselves are in the app at `/le
 - **Adults in the United States.** The agreement box says so; there are no accounts for children (a children's notice is drafted but not in force).
 - **Not the EU, the EEA or the UK:** visitors from there are turned away before the app loads, since the app doesn't meet the GDPR yet (D69).
 - **Invite only** (on in production): only invited emails can create an account. Accounts created while the app was open keep working when it's turned on (D61).
-- **Locked accounts** can't use the app, but can still download or delete their data.
+- **Locked accounts** can't use the app, but can still change their password, see their recent activity and the terms they agreed to, and download or delete their data. Nothing else, including features added later (D92).
 
 ## Limits
 

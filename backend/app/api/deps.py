@@ -19,7 +19,7 @@ from app.accounts import (
 )
 from app.accounts.directory import AccountDirectory, account_directory
 from app.accounts.email import EmailSender, email_sender
-from app.accounts.invites import Invites
+from app.accounts.invites import AccountLocked, Invites
 from app.accounts.two_step import TwoStep, two_step
 from app.accounts.usage import UsageMeter
 from app.accounts.verification import EmailVerifications
@@ -176,10 +176,12 @@ def get_invites(
     return Invites(session, clock, mailer, settings.app_url, settings.app_name)
 
 
-async def get_principal(
+async def get_principal_even_if_locked(
     request: Request, learners: Annotated[Learners, Depends(get_learners)]
 ) -> Principal:
     """Who's asking: an account (bearer token), an anonymous learner (cookie), or a visitor.
+    Only for the few routes a locked account may still use (D92); everything else takes
+    get_principal.
 
     Async on purpose: the audit level set here must be visible to the endpoint, and context
     variables only flow forward from the request's own task.
@@ -187,6 +189,16 @@ async def get_principal(
     cookie = request.cookies.get(cookie_name(get_settings().cookie_secure))
     principal = await run_in_threadpool(learners.resolve, bearer_token(request), cookie)
     set_ids(level=principal.settings.audit_level, learner_id=principal.learner_id)
+    return principal
+
+
+def get_principal(
+    principal: Annotated[Principal, Depends(get_principal_even_if_locked)],
+) -> Principal:
+    """Who's asking, refused if an admin locked the account (D61). An allowlist (D92): a
+    new route is closed to locked accounts unless it takes PrincipalEvenIfLockedDep."""
+    if principal.locked:
+        raise AccountLocked(ErrorCode.ACCOUNT_LOCKED)
     return principal
 
 
@@ -353,6 +365,8 @@ def startup_job_runner() -> JobRunner:
 # starts a reassessment that takes seconds, and "Next lesson" mustn't be refused meanwhile.
 ModelCall = Depends(one_model_request_at_a_time, scope="function")
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
+# A locked account may still see its state, take or delete its data (D92): only for those.
+PrincipalEvenIfLockedDep = Annotated[Principal, Depends(get_principal_even_if_locked)]
 MemberDep = Annotated[Principal, Depends(get_member)]  # may use the app (invite only, D38)
 LearnerDep = Annotated[Principal, Depends(get_learner)]
 AgreementsDep = Annotated[Agreements, Depends(get_agreements)]

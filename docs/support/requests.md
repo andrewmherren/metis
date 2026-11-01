@@ -28,7 +28,7 @@ Self-service: Account and security > **Your data** > **Download my data**. It's 
 ## Lock or unlock an account
 
 For abuse or a suspected leaked password.
-- Admin > Users > **Lock**. It signs them out everywhere and stops them using the app. They can still download or delete their data.
+- Admin > Users > **Lock**. It signs them out everywhere and stops them using the app. They can still sign in to change their password, see their recent activity and the terms, and download or delete their data (D92). Everything else, invites and settings included, is refused.
 - **Unlock** when it's resolved. Both show in their Recent activity.
 - You can't lock yourself or the first admin.
 

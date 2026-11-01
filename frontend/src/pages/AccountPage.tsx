@@ -39,6 +39,14 @@ export default function AccountPage() {
     <div className="account-page">
       <h1>Account and security</h1>
       <p className="muted">{me.email}</p>
+      {/* Locked (TECH_SPEC D92): only the password, the activity, the terms and the data. */}
+      {me.locked && (
+        <p className="card error">
+          Your account is locked. You can still change your password, see its activity and the
+          terms, and download or delete your data.
+          {me.contact_email && ` If you think that's a mistake, email ${me.contact_email}.`}
+        </p>
+      )}
       <div className="mode-switch account-tabs" role="tablist" aria-label="Account sections">
         {tabs.map((key) => (
           <button
@@ -57,7 +65,7 @@ export default function AccountPage() {
         {tab === "security" && (
           <>
             {account.password && <Password how={account.password} />}
-            {account.twoStep && (
+            {account.twoStep && !me.locked && (
               <section className="card">
                 <TwoStepSetup />
               </section>
