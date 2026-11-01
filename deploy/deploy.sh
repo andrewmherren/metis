@@ -109,7 +109,13 @@ build_site() {
   [[ -z $app_name ]] && app_name=$(tf output -raw app_name)
   # The commit, as in the image tag: error reports from browsers name it (TECH_SPEC D87).
   local version
-  version=$(git rev-parse --short=12 HEAD)
+  # In CI the build runs as root in a container, and git won't read a checkout another user
+  # owns ("dubious ownership"): GitHub names the commit instead.
+  if [[ -n ${GITHUB_SHA:-} ]]; then
+    version=${GITHUB_SHA:0:12}
+  else
+    version=$(git rev-parse --short=12 HEAD)
+  fi
   say "Building the web app"
   if [[ -n $IN_CI ]]; then
     # Install scripts are other people's code: not run here (review S16).
