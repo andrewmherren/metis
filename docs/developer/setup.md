@@ -16,7 +16,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 | Frontend | http://localhost:5173 | Vite dev server, reloads on save |
 | Backend | http://localhost:8000 (API docs at `/docs`) | FastAPI, reloads on save; runs migrations on start |
 | Keycloak | http://localhost:8080 | Local sign-in provider |
-| Postgres | localhost:5432 | Data in the `pgdata` volume |
+| Postgres 18 | localhost:5432 | Data in the `pgdata18` volume |
 
 ## Admin, invites and email
 

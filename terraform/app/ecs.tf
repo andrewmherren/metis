@@ -140,7 +140,7 @@ resource "aws_ecs_task_definition" "db" {
   container_definitions = jsonencode([{
     name              = "db"
     user              = "70:70" # postgres, from the start: no root step (review S19)
-    image             = "postgres:17.11-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb"
+    image             = "postgres:18.6-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5"
     essential         = true
     memoryReservation = 256
     memory            = 512
@@ -148,10 +148,11 @@ resource "aws_ecs_task_definition" "db" {
     environment = [
       { name = "POSTGRES_USER", value = "app" },
       { name = "POSTGRES_DB", value = "app" },
-      { name = "PGDATA", value = "/var/lib/postgresql/data/pgdata" },
     ]
-    secrets          = [{ name = "POSTGRES_PASSWORD", valueFrom = aws_ssm_parameter.secret["postgres_password"].arn }]
-    mountPoints      = [{ sourceVolume = "data", containerPath = "/var/lib/postgresql/data" }]
+    secrets = [{ name = "POSTGRES_PASSWORD", valueFrom = aws_ssm_parameter.secret["postgres_password"].arn }]
+    # Postgres 18's layout (D93): its files in /data/postgres/18/docker. 17's stay in
+    # /data/postgres/pgdata, untouched, until they're deleted after the cutover.
+    mountPoints      = [{ sourceVolume = "data", containerPath = "/var/lib/postgresql" }]
     stopTimeout      = 30 # time to shut down cleanly
     healthCheck      = { command = ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app"], interval = 10, timeout = 5, retries = 5, startPeriod = 30 }
     logConfiguration = local.log_options["db"]

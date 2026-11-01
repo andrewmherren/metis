@@ -8,7 +8,7 @@ set -euo pipefail
 
 key="nightly/$(date -u +%Y-%m-%dT%H%M%SZ).dump"
 echo "Dumping the database to s3://${BACKUP_BUCKET}/${key}"
-# pg_dump 18 reads a Postgres 17 server too, so this doesn't change at the 18 upgrade.
+# pg_dump 18, the same major version as the server (D93).
 pg_dump --host=127.0.0.1 --username=app --dbname=app --format=custom --no-owner |
   aws s3 cp - "s3://${BACKUP_BUCKET}/${key}" --region "$BACKUP_REGION" --no-progress \
     --expected-size 21474836480 # up to 20 GB: sizes the upload's parts
