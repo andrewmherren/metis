@@ -88,7 +88,7 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
       <Link className="button-link menu-courses" to="/courses" onClick={onClose}>
         📚 My courses
       </Link>
-      {!me.email_verified && <ConfirmEmail />}
+      {!me.email_verified && !me.locked && <ConfirmEmail />}
       <h2>Appearance</h2>
       <div className="mode-switch" role="radiogroup" aria-label="Theme">
         {THEMES.map((option) => (
@@ -105,38 +105,41 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
         ))}
       </div>
 
-      {/* Rarely changed, so folded away with the current choice showing (feedback note). */}
-      <details className="menu-section">
-        <summary>
-          <h2>Activity log</h2>
-          <span className="muted small">
-            {AUDIT_LEVELS.find((option) => option.value === audit)?.title}
-          </span>
-        </summary>
-        <p className="muted small">
-          What we may record to troubleshoot problems you run into. Applies to all your maps.
-          Turning it down deletes what's been recorded so far.
-        </p>
-        <div className="mode-picker" role="radiogroup" aria-label="Activity log">
-          {AUDIT_LEVELS.map((option) => (
-            <label
-              key={option.value}
-              className={`mode ${audit === option.value ? "selected" : ""}`}
-              title={option.detail}
-            >
-              <input
-                type="radio"
-                name="audit-level"
-                checked={audit === option.value}
-                onChange={() => account.saveSettings({ audit_level: option.value })}
-              />
-              <strong>{option.title}</strong>
-              <span className="muted small">{option.detail}</span>
-            </label>
-          ))}
-        </div>
-      </details>
-      {account.twoStep && <TwoStepSetup onlyWhileNeeded />}
+      {/* Rarely changed, so folded away with the current choice showing (feedback note).
+          Not for a locked account: the API refuses it (TECH_SPEC D92). */}
+      {!me.locked && (
+        <details className="menu-section">
+          <summary>
+            <h2>Activity log</h2>
+            <span className="muted small">
+              {AUDIT_LEVELS.find((option) => option.value === audit)?.title}
+            </span>
+          </summary>
+          <p className="muted small">
+            What we may record to troubleshoot problems you run into. Applies to all your maps.
+            Turning it down deletes what's been recorded so far.
+          </p>
+          <div className="mode-picker" role="radiogroup" aria-label="Activity log">
+            {AUDIT_LEVELS.map((option) => (
+              <label
+                key={option.value}
+                className={`mode ${audit === option.value ? "selected" : ""}`}
+                title={option.detail}
+              >
+                <input
+                  type="radio"
+                  name="audit-level"
+                  checked={audit === option.value}
+                  onChange={() => account.saveSettings({ audit_level: option.value })}
+                />
+                <strong>{option.title}</strong>
+                <span className="muted small">{option.detail}</span>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+      {account.twoStep && !me.locked && <TwoStepSetup onlyWhileNeeded />}
       <p className="muted small">
         {me.maps} of {me.max_maps} maps used
       </p>
