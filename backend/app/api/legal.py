@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.accounts import Principal, Unauthorized
-from app.api.deps import AgreementsDep, PrincipalDep, get_agreeing_learner
+from app.api.deps import AgreementsDep, PrincipalEvenIfLockedDep, get_agreeing_learner
 from app.api.schemas import Out
 from app.config import get_settings
 from app.errors import ErrorCode
@@ -87,7 +87,9 @@ def agree(
 
 
 @router.get("/me/agreements")
-def my_agreements(principal: PrincipalDep, agreements: AgreementsDep) -> list[AgreedOut]:
+def my_agreements(
+    principal: PrincipalEvenIfLockedDep, agreements: AgreementsDep
+) -> list[AgreedOut]:
     """What this learner agreed to and when, newest first. Open without the gate, so someone
     who hasn't agreed to an update can still see what they agreed to before."""
     if principal.learner_id is None:

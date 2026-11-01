@@ -43,7 +43,8 @@ Each route depends on the gate it needs. They build on each other:
 
 ```mermaid
 flowchart LR
-    G0["get_principal<br/>who"] --> G1["get_admitted<br/>invite only, locked"]
+    GL["get_principal_even_if_locked<br/>who"] --> G0["get_principal<br/>not locked"]
+    G0 --> G1["get_admitted<br/>invite only"]
     G1 --> G2["get_member<br/>agreed to the terms"]
     G2 --> G3["get_learner<br/>makes an anonymous learner<br/>if needed (5 a day per address)"]
     G0 --> GA["get_admin<br/>Admin group + two-step session"]
@@ -52,12 +53,15 @@ flowchart LR
 
 | Gate | Refuses with | Rule |
 |---|---|---|
-| `get_admitted` | `invite_only`, `account_locked` | While invite only, only admins, let-in accounts (`admitted_at`) and proven emails with an open invite. A locked account never (D61) |
+| `get_principal` | `account_locked` | Not locked by an admin (D61). An allowlist (D92): only the routes that take `PrincipalEvenIfLockedDep` skip it |
+| `get_admitted` | `invite_only` | While invite only, only admins, let-in accounts (`admitted_at`) and proven emails with an open invite |
 | `get_member` | `agreement_needed` | Every current document that needs agreeing to has been agreed to at its `agree_from` version (D67) |
 | `get_learner` | `too_many_new_learners` | A visitor making something becomes an anonymous learner, after agreeing |
 | `get_admin` | `admin_needs_mfa`, `admin_sign_in_again`, `admin_sign_in_old` | In the Admin group, two-step set up through the app, this session signed in after that (D48), and in the last 12 hours (D75) |
 
 Use cases made with `_use_case` start from `get_member`, so a new endpoint is gated by default. Routes that stay open: the legal documents, agreeing, `/api/me`, the account's own data (download, delete), signing out, feedback (accounts only, D40).
+
+**A locked account** (D92) gets only: `GET /api/me` (to show it's locked), `POST /api/session` (signing in), its terms agreements, its security log, downloading and deleting its data. Changing its password goes to Cognito directly. `/api/me` lists no features for it, so their screens don't show. `test_only_the_allowlist_skips_the_lock_check` lists these routes: a new route that skips the check fails it until it's added there on purpose.
 
 ## Owner scoping
 

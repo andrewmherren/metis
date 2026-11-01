@@ -27,6 +27,7 @@ from app.api.deps import (
     CurrentSettings,
     LearnersDep,
     PrincipalDep,
+    PrincipalEvenIfLockedDep,
     bearer_token,
     get_clock,
     get_directory,
@@ -149,7 +150,9 @@ class MeOut(Out):
 def _me(principal: Principal, session: Session, settings: Settings, invited: bool) -> MeOut:
     maps = _maps(session, principal)
     needed = Agreements(session, get_clock()).needed(principal.learner_id)
-    return MeOut.of(principal, maps, settings, invited, features_of(session, principal), needed)
+    # A locked account sees no features, so the screens for them don't show (D92).
+    features = () if principal.locked else features_of(session, principal)
+    return MeOut.of(principal, maps, settings, invited, features, needed)
 
 
 class AccountSettingsRequest(BaseModel):
@@ -167,9 +170,14 @@ def _maps(session: Session, principal: Principal) -> int:
     return Repository(session, principal.learner_id).count_curricula()
 
 
+# The routes a locked account may still use take PrincipalEvenIfLockedDep (D92): what
+# state it's in, signing in to see that, its data and security log, and leaving.
 @router.get("/me")
 def me(
-    principal: PrincipalDep, session: SessionDep, settings: CurrentSettings, invites: InvitesDep
+    principal: PrincipalEvenIfLockedDep,
+    session: SessionDep,
+    settings: CurrentSettings,
+    invites: InvitesDep,
 ) -> MeOut:
     invited = invites.is_invited(principal.email)
     return _me(principal, session, settings, invited)
@@ -318,7 +326,7 @@ def change_dev_options(
 @router.get("/me/export")
 def export_my_data(
     request: Request,
-    principal: PrincipalDep,
+    principal: PrincipalEvenIfLockedDep,
     session: SessionDep,
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict[str, Any]:
@@ -338,7 +346,7 @@ class DeleteAccountRequest(BaseModel):
 def delete_my_account(
     body: DeleteAccountRequest,
     request: Request,
-    principal: PrincipalDep,
+    principal: PrincipalEvenIfLockedDep,
     session: SessionDep,
     clock: Annotated[Clock, Depends(get_clock)],
     invites: InvitesDep,
@@ -371,7 +379,7 @@ class SecurityEntryOut(Out):
 
 @router.get("/me/security")
 def security_log(
-    request: Request, principal: PrincipalDep, session: SessionDep
+    request: Request, principal: PrincipalEvenIfLockedDep, session: SessionDep
 ) -> list[SecurityEntryOut]:
     """The latest security events on this account: sign-ins and where from, changes to
     two-step and settings, and what admins did to it. So a learner can spot what wasn't them."""
@@ -472,7 +480,7 @@ def two_step_confirm(
 def sign_in(
     request: Request,
     response: Response,
-    principal: PrincipalDep,
+    principal: PrincipalEvenIfLockedDep,
     learners: LearnersDep,
     session: SessionDep,
     settings: CurrentSettings,

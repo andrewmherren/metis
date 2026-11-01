@@ -355,6 +355,73 @@ def test_admins_lock_and_unlock_accounts(admin, accounts, directory, session):
     assert accounts.get("/api/curricula").status_code == 200
 
 
+# What a locked account may still do (D92). The routes' dependencies are checked, so a new
+# route can't open to locked accounts without being added here on purpose.
+LOCKED_MAY = {
+    ("GET", "/api/me"),
+    ("POST", "/api/session"),
+    ("GET", "/api/me/agreements"),
+    ("GET", "/api/me/security"),
+    ("GET", "/api/me/export"),
+    ("DELETE", "/api/me"),
+}
+
+
+def test_only_the_allowlist_skips_the_lock_check():
+    from fastapi.routing import APIRoute
+
+    from app.api.deps import get_principal, get_principal_even_if_locked
+    from app.main import app
+
+    def skips(dependant) -> bool:
+        for sub in dependant.dependencies:
+            if sub.call is get_principal:
+                continue  # checked there
+            if sub.call is get_principal_even_if_locked or skips(sub):
+                return True
+        return False
+
+    def api_routes(routes):
+        for route in routes:
+            if isinstance(route, APIRoute):
+                yield route
+            elif included := getattr(route, "original_router", None):  # include_router
+                yield from api_routes(included.routes)
+
+    open_to_locked = {
+        (method, route.path)
+        for route in api_routes(app.routes)
+        if skips(route.dependant)
+        for method in route.methods or ()
+    }
+    assert open_to_locked == LOCKED_MAY
+
+
+def test_a_locked_account_only_sees_its_state_and_data(admin, accounts, directory):
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    friend_token = accounts.headers["Authorization"]
+    accounts.headers["Authorization"] = boss
+    [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
+    admin.put(f"/api/admin/users/{friend['id']}/locked", json={"locked": True})
+
+    accounts.headers["Authorization"] = friend_token
+    me = accounts.get("/api/me").json()
+    assert me["locked"] and me["features"] == [] and me["dev_options"] is None
+    for path in ("/api/me/security", "/api/me/export"):  # agreements: faked in these tests
+        assert accounts.get(path).status_code == 200, path
+    for method, path, body in (
+        ("put", "/api/me/settings", {"theme": "dark"}),
+        ("get", "/api/me/invites", None),
+        ("post", "/api/me/verify-email", None),
+        ("get", "/api/me/two-step", None),
+        ("post", "/api/feedback", {"kind": "idea", "text": "hi"}),
+    ):
+        response = getattr(accounts, method)(path, **({"json": body} if body else {}))
+        assert response.status_code == 403, path
+        assert response.json()["code"] == "account_locked", path
+
+
 def test_a_locked_account_is_told_whom_to_email(admin, accounts, directory):
     """SUPPORT_EMAIL, else ADMIN_EMAIL, finishes the locked account's sentence."""
     boss = accounts.headers["Authorization"]
