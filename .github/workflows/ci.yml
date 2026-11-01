@@ -1,18 +1,18 @@
-# Every check, on every pull request and every push to main (review A1): the same Docker
-# commands as local development (docs/developer/setup.md), so CI and a laptop can't disagree.
-# Branches are checked through their pull request only, so a push isn't checked twice.
+# Every check, on every pull request (review A1, D91): the same Docker commands as local
+# development (docs/developer/setup.md), so CI and a laptop can't disagree. Not again after a
+# merge: update the branch with main before merging, so what was checked is what lands.
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+# Per pull request: a new push cancels the run it replaces. Not github.ref, which a run that
+# starts after its pull request is merged takes from main, cancelling another run (D91).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 env:
@@ -29,24 +29,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the changes step compares with the commit before
+          fetch-depth: 2 # the merge commit and its parents, for the changes step
 
       # Whether this change touches what the production images are built from, for the
       # production-images job. A pull request's checkout is its merge commit, so its first
-      # parent is the base branch; a push compares with the commit main was at before.
+      # parent is the base branch.
       - name: Changes to the production images' inputs
         id: changes
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$EVENT" = pull_request ]; then base=HEAD^1; else base=$BEFORE; fi
-          if changed=$(git diff --name-only "$base" HEAD 2>/dev/null); then
+          if changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null); then
             if printf '%s\n' "$changed" | grep -qE \
               '^(backend/(Dockerfile\.prod|\.dockerignore|pyproject\.toml|uv\.lock)$|deploy/(proxy|backup)/|\.github/workflows/ci\.yml$)'
             then images=true; else images=false; fi
           else
-            images=true # no commit to compare with (a force push): check them to be safe
+            images=true # no parent to compare with: check them to be safe
           fi
           echo "images=$images" | tee -a "$GITHUB_OUTPUT"
 

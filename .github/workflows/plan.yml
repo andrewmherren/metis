@@ -37,6 +37,7 @@ jobs:
       TF_VAR_privacy_email: ${{ vars.PRIVACY_EMAIL }}
       TF_VAR_legal_email: ${{ vars.LEGAL_EMAIL }}
       TF_VAR_governing_law: ${{ vars.GOVERNING_LAW }}
+      TF_VAR_support_email: ${{ vars.SUPPORT_EMAIL }} # optional; empty: ADMIN_EMAIL
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -8,6 +8,8 @@
 #              COGNITO_EMAIL_VIA_SES (true once SES is out of its sandbox),
 #              PRIVACY_EMAIL, LEGAL_EMAIL, GOVERNING_LAW (optional; the
 #              legal documents' details, D67)
+#              SUPPORT_EMAIL (optional; shown to a locked account,
+#              default ADMIN_EMAIL)
 #
 # Building runs other people's code (npm and Python packages, base images), so it happens in
 # jobs with no AWS access. Only the last job holds AWS credentials (the teacher-deploy role,
@@ -103,6 +105,7 @@ jobs:
       TF_VAR_privacy_email: ${{ vars.PRIVACY_EMAIL }}
       TF_VAR_legal_email: ${{ vars.LEGAL_EMAIL }}
       TF_VAR_governing_law: ${{ vars.GOVERNING_LAW }}
+      TF_VAR_support_email: ${{ vars.SUPPORT_EMAIL }} # optional; empty: ADMIN_EMAIL
       IMAGES_DIR: images
       SITE_BUILT: "1"
     steps:
