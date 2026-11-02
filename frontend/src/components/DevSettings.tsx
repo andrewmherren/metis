@@ -17,14 +17,9 @@ const MAP_VIEW_NAMES: Record<string, { title: string; detail: string }> = {
   },
 };
 
-const PROFILE_DETAILS: Record<string, string> = {
-  mixed: "The smart model where mistakes matter (maps, lessons, grading), the fast one elsewhere.",
-  smart: "The smart model for everything: best quality, slowest and dearest.",
-  fast: "The fast model for everything: quickest and cheapest.",
-};
-
 /** Dev settings (TECH_SPEC D57): alternatives to try before one becomes everyone's default.
- * Saved on the account; only for those the dev_settings feature is on for. */
+ * Saved on the account; only for those the dev_settings feature is on for. AI models and web
+ * search are set per user by an admin instead (D96). */
 export default function DevSettings({ options }: { options: Options }) {
   const account = useAccount();
   const [status, setStatus] = useState<string | null>(null);
@@ -64,36 +59,6 @@ export default function DevSettings({ options }: { options: Options }) {
         ))}
       </fieldset>
 
-      <fieldset className="admin-group">
-        <legend>AI models</legend>
-        {[null, ...options.profiles].map((profile) => (
-          <label key={profile ?? "default"} className="admin-knob">
-            <input
-              type="radio"
-              name="model-profile"
-              checked={options.model_profile === profile}
-              onChange={() => void change({ model_profile: profile ?? "default" })}
-            />{" "}
-            <strong>{profile ?? `The default (${options.default_profile})`}</strong>
-            {profile && <span className="muted small"> {PROFILE_DETAILS[profile]}</span>}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className="admin-group">
-        <legend>Course advisor</legend>
-        <label className="admin-knob">
-          <input
-            type="checkbox"
-            checked={options.advisor_search}
-            onChange={(e) => void change({ advisor_search: e.target.checked })}
-          />{" "}
-          <strong>May search the web</strong>
-          <span className="muted small">
-            {" "}
-            When it's unsure of a fact, it looks it up and cites the pages. Slower and dearer.
-          </span>
-        </label>
-      </fieldset>
       {status && <p className="muted small">{status}</p>}
     </section>
   );

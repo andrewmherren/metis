@@ -60,8 +60,7 @@ class FeatureInfo:
 FEATURES: dict[Feature, FeatureInfo] = {
     Feature.DEV_SETTINGS: FeatureInfo(
         "Dev settings",
-        "Alternatives to try before choosing one: the map's layout, which AI models teach "
-        "you, whether the course advisor may search the web.",
+        "Alternatives to try before choosing one: the map's layout.",
     ),
     Feature.INVITES: FeatureInfo(
         "Sending invites",

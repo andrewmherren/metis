@@ -40,6 +40,7 @@ ROUTES = [
     ("delete", f"/api/admin/groups/{uuid.uuid4()}"),
     ("put", "/api/admin/invites/a@b.test/groups"),
     ("put", f"/api/admin/users/{uuid.uuid4()}/profile"),
+    ("put", f"/api/admin/users/{uuid.uuid4()}/advisor-search"),
     ("get", "/api/admin/features"),
     ("put", "/api/admin/features/invites"),
     ("post", "/api/admin/feedback/resolved"),
@@ -739,17 +740,15 @@ def test_people_with_the_invites_feature_invite_from_their_account(
 
 def test_dev_settings_are_saved_on_the_account_for_those_with_the_flag(admin, accounts):
     options = admin.get("/api/me").json()["dev_options"]
-    assert options["map_view"] == "layers" and options["model_profile"] is None
-    assert set(options["profiles"]) == {"mixed", "smart", "fast"}
+    assert options == {"map_view": "layers", "map_views": ["fit", "focus", "layers"]}
 
-    changed = admin.put(
-        "/api/me/dev-options",
-        json={"map_view": "fit", "model_profile": "fast", "advisor_search": True},
-    ).json()
-    assert changed["map_view"] == "fit" and changed["model_profile"] == "fast"
-    assert admin.get("/api/me").json()["dev_options"]["advisor_search"] is True
-    reset = admin.put("/api/me/dev-options", json={"model_profile": "default"}).json()
-    assert reset["model_profile"] is None
+    changed = admin.put("/api/me/dev-options", json={"map_view": "fit"}).json()
+    assert changed["map_view"] == "fit"
+    assert admin.get("/api/me").json()["dev_options"]["map_view"] == "fit"
+    # Models and web search are an admin's to set per user now (D96), not Dev settings.
+    admin.put("/api/me/dev-options", json={"model_profile": "fast", "advisor_search": True})
+    [me] = admin.get("/api/admin/users?admins_only=true").json()["users"]
+    assert me["model_profile"] is None and me["advisor_search"] is False
     assert admin.put("/api/me/dev-options", json={"map_view": "3d"}).status_code == 422
     # The outline is a tab of every course now (D63), not a graph style.
     assert admin.put("/api/me/dev-options", json={"map_view": "outline"}).status_code == 422
@@ -772,6 +771,18 @@ def test_admins_set_someones_model_profile(admin, accounts):
     assert cleared.json()["model_profile"] is None
     bad = admin.put(f"/api/admin/users/{friend['id']}/profile", json={"profile": "turbo"})
     assert bad.status_code == 422
+
+
+def test_admins_let_the_advisor_search_the_web_for_someone(admin, accounts):
+    """D96: set per user, whether or not they have Dev settings."""
+    boss = accounts.headers["Authorization"]
+    _account(accounts, "friend", "friend@example.test")
+    accounts.headers["Authorization"] = boss
+    [friend] = admin.get("/api/admin/users?query=friend").json()["users"]
+    assert friend["advisor_search"] is False
+    url = f"/api/admin/users/{friend['id']}/advisor-search"
+    assert admin.put(url, json={"allowed": True}).json()["advisor_search"] is True
+    assert admin.put(url, json={"allowed": False}).json()["advisor_search"] is False
 
 
 def test_an_admin_may_step_down_but_admin_email_stays(admin, accounts):

@@ -968,6 +968,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{learner_id}/advisor-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Advisor Search */
+        put: operations["set_advisor_search_api_admin_users__learner_id__advisor_search_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{learner_id}/locked": {
         parameters: {
             query?: never;
@@ -1447,6 +1464,11 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
         };
+        /** AdvisorSearchChange */
+        AdvisorSearchChange: {
+            /** Allowed */
+            allowed: boolean;
+        };
         /**
          * AgreeRequest
          * @description Each document agreed to, at the version the learner was shown.
@@ -1779,10 +1801,6 @@ export interface components {
         DevOptionsChange: {
             /** Map View */
             map_view?: string | null;
-            /** Advisor Search */
-            advisor_search?: boolean | null;
-            /** Model Profile */
-            model_profile?: string | null;
         };
         /**
          * DevOptionsOut
@@ -1791,14 +1809,6 @@ export interface components {
         DevOptionsOut: {
             /** Map View */
             map_view: string;
-            /** Advisor Search */
-            advisor_search: boolean;
-            /** Model Profile */
-            model_profile: string | null;
-            /** Default Profile */
-            default_profile: string;
-            /** Profiles */
-            profiles: string[];
             /** Map Views */
             map_views: string[];
         };
@@ -2683,6 +2693,8 @@ export interface components {
             groups: string[];
             /** Model Profile */
             model_profile: string | null;
+            /** Advisor Search */
+            advisor_search: boolean;
             /**
              * Created At
              * Format: date-time
@@ -4516,6 +4528,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProfileChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_advisor_search_api_admin_users__learner_id__advisor_search_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorSearchChange"];
             };
         };
         responses: {

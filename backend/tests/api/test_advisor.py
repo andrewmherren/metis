@@ -36,7 +36,7 @@ def test_the_advisor_answers_points_to_lessons_and_remembers(client):
     assert client.get(f"/api/curricula/{cid}/advisor").json() == []
 
 
-def test_it_searches_the_web_only_with_the_learners_dev_setting(admin, llm):  # noqa: F811
+def test_it_searches_the_web_only_when_an_admin_allows_it_for_them(admin, llm):  # noqa: F811
     tutors = Tutors(
         AuditedLLM(llm, "fake"), TierModels("s", "f"), profile_assignment("mixed"), FakeResearcher()
     )
@@ -47,7 +47,8 @@ def test_it_searches_the_web_only_with_the_learners_dev_setting(admin, llm):  # 
     _, plain = admin.post(f"/api/curricula/{cid}/advisor", json=ask).json()
     assert plain["sources"] == []  # the setting is off
 
-    admin.put("/api/me/dev-options", json={"advisor_search": True})
+    [me] = admin.get("/api/admin/users?admins_only=true").json()["users"]
+    admin.put(f"/api/admin/users/{me['id']}/advisor-search", json={"allowed": True})
     _, searched = admin.post(f"/api/curricula/{cid}/advisor", json=ask).json()
     assert searched["sources"] and "[1]" in searched["text"]
 

@@ -45,7 +45,6 @@ from app.learning import Clock, InvalidInput
 from app.learning.repository import Repository
 from app.legal.agreements import Agreements
 from app.legal.documents import Document
-from app.llm.profiles import PROFILES
 from app.models import LearnerRow, SecurityEventRow
 
 logger = logging.getLogger(__name__)
@@ -62,22 +61,11 @@ class DevOptionsOut(Out):
     """Dev settings (D57), for those the flag is on for."""
 
     map_view: str
-    advisor_search: bool  # the course advisor may search the web (D59)
-    model_profile: str | None  # their own; None: the default
-    default_profile: str
-    profiles: list[str]
     map_views: list[str]
 
     @classmethod
-    def of(cls, principal: Principal, settings: Settings) -> DevOptionsOut:
-        return cls(
-            map_view=principal.dev_options.map_view,
-            advisor_search=principal.dev_options.advisor_search,
-            model_profile=principal.model_profile,
-            default_profile=settings.model_profile,
-            profiles=sorted(PROFILES),
-            map_views=list(MAP_VIEWS),
-        )
+    def of(cls, principal: Principal) -> DevOptionsOut:
+        return cls(map_view=principal.dev_options.map_view, map_views=list(MAP_VIEWS))
 
 
 class DocumentRefOut(Out):
@@ -138,9 +126,7 @@ class MeOut(Out):
             if account
             else settings.anonymous_max_curricula,
             features=sorted(features),
-            dev_options=DevOptionsOut.of(principal, settings)
-            if Feature.DEV_SETTINGS in features
-            else None,
+            dev_options=DevOptionsOut.of(principal) if Feature.DEV_SETTINGS in features else None,
             agreements_needed=[
                 DocumentRefOut(kind=d.kind, title=d.title, version=d.version) for d in needed
             ],
@@ -286,8 +272,6 @@ def _my_invite(invite: Invite) -> MyInviteOut:
 
 class DevOptionsChange(BaseModel):
     map_view: str | None = Field(default=None, max_length=20)
-    advisor_search: bool | None = None
-    model_profile: str | None = Field(default=None, max_length=32)  # "default": none of their own
 
 
 @router.put("/me/dev-options")
@@ -296,7 +280,6 @@ def change_dev_options(
     request: Request,
     principal: PrincipalDep,
     session: SessionDep,
-    settings: CurrentSettings,
 ) -> DevOptionsOut:
     learner_id, _ = _signed_in(principal, request)
     if not has(session, principal, Feature.DEV_SETTINGS):
@@ -308,16 +291,9 @@ def change_dev_options(
         if body.map_view not in MAP_VIEWS:
             raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="map_view")
         options = replace(options, map_view=body.map_view)
-    if body.advisor_search is not None:
-        options = replace(options, advisor_search=body.advisor_search)
-    if body.model_profile is not None:
-        if body.model_profile != "default" and body.model_profile not in PROFILES:
-            raise InvalidInput(ErrorCode.UNKNOWN_OPTION, field="model_profile")
-        row.model_profile = None if body.model_profile == "default" else body.model_profile
     row.dev_options = options.to_json()
     session.commit()
-    updated = replace(principal, dev_options=options, model_profile=row.model_profile)
-    return DevOptionsOut.of(updated, settings)
+    return DevOptionsOut.of(replace(principal, dev_options=options))
 
 
 # --- your data (D52) ---

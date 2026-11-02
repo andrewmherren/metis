@@ -74,9 +74,11 @@ class LearnerRow(Base):
     # When two-step sign-in was last set up through the app; admin sessions must sign in
     # after it (D48).
     two_step_enrolled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Their own model profile (app/llm/profiles.py, D32): chosen in their Dev settings, or set
-    # by an admin (D57). None: the default.
+    # Their own model profile (app/llm/profiles.py, D32), set by an admin (D57, D96). None: the
+    # default.
     model_profile: Mapped[str | None] = mapped_column(String(32))
+    # The course advisor may search the web for them (D59), set by an admin (D96).
+    advisor_search: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Their Dev settings (app/accounts/dev_options.py, D57).
     dev_options: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     # An anonymous learner who later signed in: their maps moved to this account.

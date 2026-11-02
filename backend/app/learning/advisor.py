@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from sqlalchemy import delete, select
 
 from app import audit
-from app.accounts.features import Feature, has
 from app.domain import Complexity
 from app.learning.base import UseCase
 from app.learning.curricula import MAX_TEXT_LENGTH, clean
@@ -122,10 +121,7 @@ class Advisor(UseCase):
         return [Turn("learner" if m["role"] == "learner" else "tutor", m["text"]) for m in messages]
 
     def _may_search(self) -> bool:
-        principal = self._principal
-        return principal.dev_options.advisor_search and has(
-            self._session, principal, Feature.DEV_SETTINGS
-        )
+        return self._principal.advisor_search  # set by an admin (D96)
 
 
 def _message(row: AdvisorMessageRow) -> AdvisorMessage:

@@ -176,6 +176,7 @@ class UserOut(Out):
     locked_at: datetime | None  # locked by an admin (D61)
     groups: list[uuid.UUID]  # the user groups they're in (D55)
     model_profile: str | None  # their own AI models (D57); None: the default
+    advisor_search: bool  # the course advisor may search the web for them (D59, D96)
     created_at: datetime
     last_seen_at: datetime
     maps: int
@@ -254,6 +255,17 @@ class ProfileChange(BaseModel):
 @router.put("/users/{learner_id}/profile")
 def set_profile(learner_id: uuid.UUID, body: ProfileChange, admin: AdminDep) -> UserOut:
     return UserOut.of(admin.set_profile(learner_id, body.profile))
+
+
+class AdvisorSearchChange(BaseModel):
+    allowed: bool
+
+
+@router.put("/users/{learner_id}/advisor-search")
+def set_advisor_search(
+    learner_id: uuid.UUID, body: AdvisorSearchChange, admin: AdminDep
+) -> UserOut:
+    return UserOut.of(admin.set_advisor_search(learner_id, body.allowed))
 
 
 class LockChange(BaseModel):

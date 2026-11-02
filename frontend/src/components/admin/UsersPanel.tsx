@@ -126,6 +126,7 @@ export default function UsersPanel() {
                 <th>Terms</th>
                 <th>Groups</th>
                 <th>AI models</th>
+                <th>Web search</th>
                 <th />
               </tr>
             </thead>
@@ -149,6 +150,14 @@ export default function UsersPanel() {
                     act(
                       () => api.admin.setProfile(user.id, profile),
                       `${user.email ?? "The learner"} now uses ${profile ?? "the default"} models.`,
+                    )
+                  }
+                  onAdvisorSearch={(allowed) =>
+                    act(
+                      () => api.admin.setAdvisorSearch(user.id, allowed),
+                      allowed
+                        ? `The course advisor may now search the web for ${user.email ?? "the learner"}.`
+                        : `The course advisor no longer searches the web for ${user.email ?? "the learner"}.`,
                     )
                   }
                   onLock={(locked) =>
@@ -205,6 +214,7 @@ function UserRow({
   me,
   onGroups,
   onProfile,
+  onAdvisorSearch,
   onLock,
   onDelete,
 }: {
@@ -214,6 +224,7 @@ function UserRow({
   onGroups: (ids: string[], steppingDown: boolean) => void;
   onLock: (locked: boolean) => void;
   onProfile: (profile: string | null) => void;
+  onAdvisorSearch: (allowed: boolean) => void;
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -277,6 +288,17 @@ function UserRow({
             <option value="smart">smart</option>
             <option value="fast">fast</option>
           </select>
+        )}
+      </td>
+      <td>
+        {account && (
+          <input
+            type="checkbox"
+            aria-label="Web search"
+            title="The course advisor may search the web for them (TECH_SPEC D96)"
+            checked={user.advisor_search}
+            onChange={(e) => onAdvisorSearch(e.target.checked)}
+          />
         )}
       </td>
       <td>

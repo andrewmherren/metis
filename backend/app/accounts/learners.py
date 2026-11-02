@@ -60,6 +60,7 @@ class Principal:
     email: str | None = None
     settings: LearnerSettings = LearnerSettings()
     model_profile: str | None = None  # an operator's assignment (TECH_SPEC D32)
+    advisor_search: bool = False  # the course advisor may search the web (D59, D96)
     email_verified: bool = False
     is_admin: bool = False  # in the Admin group (D55)
     admitted: bool = False  # let in: may use the app while it's invite only (D61)
@@ -334,6 +335,7 @@ def _principal(row: LearnerRow, session: Session) -> Principal:
         email=row.email,
         settings=LearnerSettings.from_json(row.settings),
         model_profile=row.model_profile,
+        advisor_search=row.advisor_search,
         email_verified=row.email_verified,
         is_admin=ADMIN_GROUP in groups,
         admitted=row.admitted_at is not None,

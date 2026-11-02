@@ -5,8 +5,8 @@ docker compose exec backend python -m app.accounts.admin find you@example.com  #
 docker compose exec backend python -m app.llm.assign set <learner id> fast
 docker compose exec backend python -m app.llm.assign set <learner id> default  # back to default
 
-A learner's own profile wins over MODEL_PROFILE (D57); they can also choose it in Dev
-settings. It takes effect on their next request. It takes a learner id, not an email:
+A learner's own profile wins over MODEL_PROFILE (D57); an admin can also set it in Users
+(D96). It takes effect on their next request. It takes a learner id, not an email:
 emails aren't verified (review S12).
 """
 

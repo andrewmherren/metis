@@ -423,6 +423,9 @@ export const api = {
     // Which AI models teach someone: their own profile, or null for the default (D57).
     setProfile: (id: string, profile: string | null) =>
       request<AdminUser>("PUT", `/admin/users/${id}/profile`, { profile }),
+    // Whether the course advisor may search the web for them (TECH_SPEC D96).
+    setAdvisorSearch: (id: string, allowed: boolean) =>
+      request<AdminUser>("PUT", `/admin/users/${id}/advisor-search`, { allowed }),
     // Lock an account (signing it out everywhere) or unlock it (TECH_SPEC D61).
     setLocked: (id: string, locked: boolean) =>
       request<AdminUser>("PUT", `/admin/users/${id}/locked`, { locked }),

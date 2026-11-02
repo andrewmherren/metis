@@ -4,9 +4,8 @@
 smart model or the fast one) and how hard it should think. SMART_MODEL and FAST_MODEL in
 .env name the actual models; MODEL_PROFILE picks the profile everyone gets.
 
-A learner can have a profile of their own (TECH_SPEC D57): chosen in their Dev settings,
-set by an admin in Users, or with `python -m app.llm.assign`. It wins over the default. To try
-one on more people, turn Dev settings on for a group and let them choose. Every model call in
+A learner can have a profile of their own (TECH_SPEC D57, D96): set by an admin in Users, or
+with `python -m app.llm.assign`. It wins over the default. Every model call in
 the audit trail records the model it used, so the configurations can be compared.
 """
 
