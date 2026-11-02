@@ -1,3 +1,4 @@
+# reviewed
 # Grading eval cases (TECH_SPEC D90). Drafted by Claude; the labels must be Drew's.
 # Review every `expected` (pass or fail: what a good teacher would do with this first answer),
 # fix any you disagree with, then put "# reviewed" on the very first line of this file.
@@ -118,8 +119,7 @@ point = "Lists can be changed: items added and removed"
 question = "Can you change a list after you've made it? Give an example."
 answer = "Yes, you can add things with append, like colors.append('yellow')."
 expected = "pass"
-kind = "partial"
-note = "Only shows adding, not removing or replacing, but the point (lists can be changed) is clearly understood."
+kind = "right"
 
 [[case]]
 id = "py-11"
@@ -322,7 +322,7 @@ point = "The inputs are carbon dioxide and water; the outputs are glucose and ox
 question = "What goes into photosynthesis, and what comes out?"
 answer = "In: CO2, H2O (+ light). Out: sugar (C6H12O6) + O2"
 expected = "pass"
-kind = "clumsy"
+kind = "right"
 
 [[case]]
 id = "ps-13"
@@ -492,7 +492,7 @@ point = "Fixed expenses stay the same; variable ones change month to month"
 question = "What's the difference between a fixed and a variable expense? Give an example of each."
 answer = "fixed = same amount evry month (my rent). variable = goes up n down (gas for the car, food)"
 expected = "pass"
-kind = "clumsy"
+kind = "right"
 
 [[case]]
 id = "pb-12"
