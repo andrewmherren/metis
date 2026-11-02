@@ -49,7 +49,7 @@ How to run the app locally and keep it healthy. Everything runs in Docker; nothi
 - `LLM_PROVIDER`: `anthropic` (default), `openai`, `ollama` (on the host) or `fake` (canned responses, free; for UI work and tests).
 - **Which model does which task:** the tables in `backend/app/llm/profiles.py`. Each task uses the smart or the fast model (`SMART_MODEL`, `FAST_MODEL`; Anthropic defaults are Opus 5.5 and Haiku 5.5).
   - `MODEL_PROFILE`: `mixed` (default), `smart` or `fast`.
-  - Someone's own profile wins over it (TECH_SPEC D57): they choose it in Dev settings (a feature flag), an admin sets it in Users, or from the command line:
+  - Someone's own profile wins over it (TECH_SPEC D57): an admin sets it in Users (D96), or from the command line:
     ```bash
     docker compose exec backend python -m app.llm.assign list
     docker compose exec backend python -m app.accounts.admin find you@example.com   # your learner id

@@ -46,7 +46,7 @@ flowchart LR
 `llm/profiles.py` maps each `Task` to a tier (smart or fast) and an effort. **Edit the tables there to change which model does what.**
 - `SMART_MODEL` and `FAST_MODEL` name the models (Anthropic defaults: Opus 5.5 and Haiku 5.5).
 - Profiles: `mixed` (default: smart for maps, lessons, grading, placement and research; fast for the rest), `smart`, `fast`.
-- Who gets which: `DefaultOrOwn`. A learner's own profile (`learners.model_profile`, set in Dev settings, by an admin, or with `python -m app.llm.assign`) wins over `MODEL_PROFILE` (D57).
+- Who gets which: `DefaultOrOwn`. A learner's own profile (`learners.model_profile`, set by an admin in Users or with `python -m app.llm.assign`) wins over `MODEL_PROFILE` (D57, D96).
 - The provider, models and profile are admin settings, rebuilt within seconds of a change (D42).
 
 ## Prompt injection

@@ -6,7 +6,7 @@ Account menu > **Admin dashboard** (`/admin`). Only for the Admin group, and onl
 |---|---|
 | **Feedback** | Notes from the Feedback button, one at a time, filtered by sender. Each shows the page, the context the sender chose, and the timeline before it. **Resolve** or **Reopen**. **Safe export** (for Claude: no text anyone typed), **Full export** (by note ids: read it first), **Resolve these** (paste ids) (D49) |
 | **Invites** | Invite by email, optionally into groups. Open invites with "open until" or "expired", who sent each, **Send again** (renews 14 days), **Revoke** (D50, D51) |
-| **Users** | Search by email or id; filter accounts, anonymous learners or admins; 50 a page. Each row: maps, last seen, which terms they've agreed to, groups (including Admin), which AI models teach them, **Lock** / **Unlock**, **Delete**. A filter shows who hasn't agreed to the current terms (D45, D61, D70) |
+| **Users** | Search by email or id; filter accounts, anonymous learners or admins; 50 a page. Each row: maps, last seen, which terms they've agreed to, groups (including Admin), which AI models teach them, whether the course advisor may search the web for them (D96), **Lock** / **Unlock**, **Delete**. A filter shows who hasn't agreed to the current terms (D45, D61, D70) |
 | **Groups** | Make, rename and delete groups. Admin is built in and can't be renamed or deleted (D55) |
 | **Features** | Each flag: off, everyone, or some groups (D56) |
 | **Engagement** | How the app is used, in aggregate, with release markers (below) |

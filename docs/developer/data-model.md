@@ -35,7 +35,7 @@ There's one learner per map, so `concept_states` and `lessons` hang off the map,
 
 | Table | Holds |
 |---|---|
-| `learners` | Anonymous learners (a cookie's SHA-256) and accounts (OIDC issuer and subject, email, whether it's proven). `admitted_at` (D61), `locked_at`, `two_step_enrolled_at` (D48), own model profile, Dev settings, `settings` (theme, activity-log level). `merged_into`: an anonymous learner who later signed in |
+| `learners` | Anonymous learners (a cookie's SHA-256) and accounts (OIDC issuer and subject, email, whether it's proven). `admitted_at` (D61), `locked_at`, `two_step_enrolled_at` (D48), own model profile, `advisor_search` (D96), Dev settings, `settings` (theme, activity-log level). `merged_into`: an anonymous learner who later signed in |
 | `groups`, `group_members` | Named sets of accounts. The Admin group has a fixed id (`ADMIN_GROUP`); being in it is being an admin (D55) |
 | `feature_flags`, `feature_flag_groups` | A flag's mode and groups. No row: on for admins only (D56) |
 | `invites`, `invite_groups` | Open invites by email (lower case), and the groups the person joins (D51) |

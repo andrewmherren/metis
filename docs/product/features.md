@@ -44,7 +44,7 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Review the lesson | A quick check can show its idea's lesson | | D68 |
 | Looking back | A learned idea's lesson as left, with "Quiz me on this" | | D34 |
 | Learning load | The gauge: green, yellow, red, with advice | Admin setting (daily minutes) | D26 |
-| Course advisor | "Ask about this course": how ideas fit, what next, anything at the course's level | Web search for it: Dev settings | D59 |
+| Course advisor | "Ask about this course": how ideas fit, what next, anything at the course's level | Web search for it: per user, by an admin in Users | D59, D96 |
 | Map views | Outline (default) and Graph tabs; the graph's style | Graph style: Dev settings (Levels default) | D58, D63 |
 | Phone layout | The conversation fills the screen; the map in a drawer | | D64, D68 |
 | Drafts | Unsent text kept in the browser for 3 days, cleared at sign-out | | D66 |
@@ -80,7 +80,7 @@ An anonymous learner is someone using the app without an account; their maps liv
 
 | Flag | Gives | Starts |
 |---|---|---|
-| Dev settings | The Dev settings page: graph style, which AI models teach them, web search for the advisor | Admins only |
+| Dev settings | The Dev settings page: the graph's style | Admins only |
 | Sending invites | Invite from the Account page; invites when sharing with someone new | Admins only |
 | Deep personal-info check | Amazon Comprehend's check for names and addresses (costs per use) | Off for everyone |
 

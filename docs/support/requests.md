@@ -60,6 +60,10 @@ For abuse or a suspected leaked password.
 
 Admin > Users > their row > **AI models**: Default, mixed, smart or fast. For comparing quality or cost; it's in Usage and cost by profile.
 
+## Let the course advisor search the web for them
+
+Admin > Users > their row > **Web search**. The advisor then looks up facts it's unsure of and cites the pages; slower and dearer (D59, D96). Works whether or not they have Dev settings.
+
 ## After the user pool is rebuilt
 
 Everyone signs up again with the same email. Then, for each, from the api container: `python -m app.accounts.relink <email>` (shows what it would do), then `--apply`. Their history moves to the new sign-in. [cloud/operations.md](../cloud/operations.md#backups-and-recovery)

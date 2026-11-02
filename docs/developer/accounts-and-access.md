@@ -84,7 +84,7 @@ Every lookup of a map, lesson or assessment goes through a `Repository` built fo
 
 | Flag | Gives |
 |---|---|
-| `dev_settings` | The Dev settings page: graph style, own model profile, web search for the advisor (D57) |
+| `dev_settings` | The Dev settings page: the graph's style (D57; models and web search are set by an admin, D96) |
 | `invites` | Inviting people from the Account page, and invite emails when sharing a course with someone new (D56, D60) |
 | `personal_info_deep_check` | Amazon Comprehend's check for names and addresses, on AWS (D62) |
 

@@ -702,7 +702,7 @@ To try features on some people before everyone, and to hand out abilities such a
 ### D57. Dev settings on the account, behind a flag; each person's own models: **Decided** (2026-10-19)
 Dev settings were admin-only and kept in each browser. Trying model profiles relied on a percentage of learners.
 - **Dev settings belong to the `dev_settings` flag (D56)** and are saved on the account (`learners.dev_options`), so they follow it to any device. `/api/me` includes them for those with the flag; everyone else gets the defaults. They moved from the admin dashboard to a Dev settings page of their own, in the account menu.
-- **They hold:** the map view (D58 adds more), and whether the course advisor may search the web (D59).
+- **They hold:** the map view (D58 adds more), and whether the course advisor may search the web (D59). *Changed 2026-11-02 (D96):* only the map view now; web search and the model profile are set per user by an admin.
 - **Each person's model profile** (D32) can be their own:
   - chosen in their Dev settings;
   - set by an admin in Users;
@@ -737,7 +737,7 @@ Drew asked for someone to talk a whole course over with: how its ideas fit toget
   - It answers at the course's level, even about ideas well beyond where you are (`advisor_system`).
   - It points to up to 3 ideas whose lessons go deeper; clicking one goes there on the map.
   - It changes nothing.
-- **Web research** only with your Dev setting (D57). It works the way Ask mode does (D33): the first answer may ask for a search, then it answers again from what was found, with citations.
+- **Web research** only with your Dev setting (D57; *since D96, when an admin turns it on for you in Users*). It works the way Ask mode does (D33): the first answer may ask for a search, then it answers again from what was found, with citations.
 - **Model:** the fast tier at medium effort (`Task.ADVISOR`), like Ask mode. What you typed and what the model wrote are fenced (review S5).
 
 ### D60. Sharing a course by email: **Decided** (2026-10-19)
@@ -1071,6 +1071,13 @@ The grading eval's only misses (D90), and Drew's experience in the app, were the
 - **Tested with the eval first:** 15 new cases (10 answers that do what was asked; 5 guards that leave out something the question asked for, which must still not pass). Before: 70/76 clear cases (92%), and four of the ten got a follow-up. After, in two runs: 76/76 (100%), no false passes, every guard held.
 - **What it leaves to the question:** a narrow question now passes its key point on a narrow answer, so a question should ask for what the point needs. If lessons start passing points too easily, the next step is the question writer, not the grader.
 - *Alternatives:* lowering the pass score in `checks.py` (would also pass answers that really are partial); a "pass with a nudge" outcome in code (the aside in the feedback does that without a new state); a variable number of questions per key point, asking more until every critical part has been asked about (Drew's suggestion; a new check in `checks.py`, D65, and the likely next step if narrow questions let points pass too easily).
+
+### D96. AI models and web search are set per user by an admin, not in Dev settings: **Decided** (2026-11-02)
+Drew wanted admins to change a user's settings for them (a support request, say), including for someone without the Dev settings flag. Of the three Dev settings, only the model profile already applied without the flag; the map view and the advisor's web search applied only with it, so an admin's change would do nothing for most people.
+- **Dev settings keep only the map's graph style** (D58): an alternative to compare before one becomes the default, as D57 meant.
+- **The model profile** (D32) is no longer chosen in Dev settings: an admin sets it in Users (as before), or `python -m app.llm.assign`.
+- **Web search for the course advisor** (D59) moves from `learners.dev_options` to its own column, `learners.advisor_search`, set by an admin in Users. It applies whether or not they have the flag. The migration keeps it on for those who had turned it on.
+- *Alternatives:* an admin editing someone's whole Dev settings page from Users (but the saved settings only applied with the flag, so it would mean changing that rule, or marking which settings an admin set); leaving it as it was.
 
 ### D8. Billing for other users: **Open** (decide at Stage 3)
 Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
