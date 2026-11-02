@@ -322,15 +322,21 @@ def check_turn_prompt(
         text = _learner_input(turn.text) if turn.role == "learner" else turn.text
         lines.append(f"{turn.role.upper()}: {text}")
     conversation = "\n\n".join(lines)
+    # Judged against what the question asked, not the whole key point (D95).
     finish = (
         "This is the last turn: set done to true and give feedback."
         if must_finish
         else """\
+Judge the answer against what the question asked, not against everything the concept or \
+key point covers. An answer that fully and correctly answers the question as asked is \
+clearly understood, even if the idea has more to it.
+
 Decide the next move:
-- Clearly understood: done = true, with brief encouraging feedback.
-- Partly right but something important is missing: done = false. In reply, say what they \
-got right, then ask about the specific missing piece (without revealing it), to learn \
-whether they know it and just didn't mention it.
+- Clearly understood: done = true, with brief encouraging feedback. If a further piece is \
+worth knowing, mention it in a sentence as an aside, without asking about it.
+- Partly right but something the question asked for is missing or confused: done = false. \
+In reply, say what they got right, then ask about the specific missing piece (without \
+revealing it), to learn whether they know it and just didn't mention it.
 - Wrong, or they don't know: done = true, with feedback that gently explains the key idea."""
     )
     lesson = ""
@@ -359,8 +365,10 @@ Conversation so far:
 
 {finish}
 
-Score the understanding shown across the whole conversation, from 0.0 to 1.0:
-- 1.0: correct and clearly understood, volunteered in their own words.
+Score the understanding shown across the whole conversation, from 0.0 to 1.0, against \
+what the question asked:
+- 1.0: correct and clearly understood, volunteered in their own words: everything the \
+question asked for.
 - 0.8: correct, but an important piece only came out after a follow-up question.
 - 0.5: partly right; an important piece is missing or confused even after follow-up.
 - 0.0: wrong, off-topic, or blank.

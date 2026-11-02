@@ -32,7 +32,7 @@ flowchart LR
 | `score_concepts` | `scoring` | Importance and goal relevance for old maps |
 | `write_lesson` | `lesson` | A lesson, its example, new terms and key points, from its sources |
 | `write_check_question` | `question` | Quick checks and "More questions" |
-| `continue_check` | `grading` | Grading a round, with up to 2 follow-ups |
+| `continue_check` | `grading` | Grading a round, with up to 2 follow-ups. Judged against what the question asked, not the whole key point (D95) |
 | `discuss` | `discussion` | Ask mode; may ask for a web search |
 | `route_question` | `routing` | Which idea an out-of-order question belongs to |
 | `assess` | `placement` | The brief assessment |

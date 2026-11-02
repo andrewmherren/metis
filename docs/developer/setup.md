@@ -92,7 +92,7 @@ docker compose --profile e2e run --rm e2e
 docker compose --profile e2e stop              # optional, afterwards
 ```
 
-**The grading eval** (D90) asks the real grader about 80 answers with known verdicts. It costs real money (well under $1 a run with Claude), so it's run by hand, not in CI. It uses the provider in `.env`; for production's, Claude:
+**The grading eval** (D90) asks the real grader about 95 answers with known verdicts. It costs real money (well under $1 a run with Claude), so it's run by hand, not in CI. It uses the provider in `.env`; for production's, Claude:
 
 ```bash
 docker compose exec -e LLM_PROVIDER=anthropic backend python -m evals.grading.run
