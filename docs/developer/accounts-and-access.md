@@ -20,9 +20,9 @@ sequenceDiagram
     participant P as Sign-in provider
     participant API
     B->>P: sign in (PKCE, react-oidc-context)
-    P-->>B: access token (5 minutes on Cognito; refresh tokens rotate)
+    P-->>B: access token (5 minutes on Cognito, refresh tokens rotate)
     B->>API: POST /api/session (Bearer token, anonymous cookie if any)
-    API->>API: verify the token; find or create the account
+    API->>API: verify the token, find or create the account
     API->>API: move the anonymous learner's maps, agreements and activity to it
     API-->>B: /api/me: who, settings, features, what to agree to
     Note over API: Cognito's access tokens carry no email:<br/>read from userinfo, remembered 10 minutes

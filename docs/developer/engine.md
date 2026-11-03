@@ -94,7 +94,7 @@ sequenceDiagram
     UC->>T: write_lesson (or write_check_question)
     loop each round
         L->>UC: answer
-        UC->>T: continue_check (grade, maybe follow up; at most 2)
+        UC->>T: continue_check (grade, maybe follow up, at most 2)
         UC->>E: SessionPolicy.grade_round, CheckPolicy
         E-->>UC: standing, confidence, next key point, passed?
     end

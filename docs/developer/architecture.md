@@ -62,19 +62,19 @@ sequenceDiagram
     B->>MW: POST /lessons/{id}/reply
     MW->>MW: bind AuditContext, size and write-rate checks
     MW->>D: route dependencies
-    D->>D: Principal (token or cookie) → audit level; one model call in flight
+    D->>D: Principal (token or cookie) → audit level, one model call in flight
     D->>UC: Lessons(session, tutor for this learner's profile + budget, ...)
     UC->>R: lesson + its map, scoped to the owner
     UC->>UC: end the read transaction (no DB transaction during a model call)
     UC->>T: continue_check(transcript)
     T->>M: Metered → Audited → provider (structured output)
     M-->>T: CheckTurn (score, reply, misconceptions)
-    UC->>E: SessionPolicy.grade_round on a copy; asks_again?
+    UC->>E: SessionPolicy.grade_round on a copy, then asks_again?
     opt still learning
         UC->>T: write_check_question (the next round)
     end
     UC->>R: SELECT ... FOR UPDATE, check version, save learner + messages, commit
-    UC-->>D: ReplyResult (plain view; reassess? if a lesson was just learned)
+    UC-->>D: ReplyResult (plain view, reassess? if a lesson was just learned)
     D->>D: submit Job(REASSESS) to the JobQueue
     D-->>B: ReplyOut (codes phrased by wording.py)
 ```
