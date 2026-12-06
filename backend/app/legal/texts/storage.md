@@ -1,6 +1,6 @@
 ---
 title: Cookies and Local Storage
-version: 2026-10-24
+version: 2026-12-06
 agree_from: 2026-10-20
 ---
 *Part of the [Privacy Policy](/legal/privacy).*
@@ -9,7 +9,7 @@ agree_from: 2026-10-20
 
 | What | Why | How long |
 |---|---|---|
-| A learner cookie | Your maps and progress when you use {{app_name}} without an account | Until 90 days unused |
+| A learner cookie | Your maps and progress when you use {{app_name}} without an account | A year from your first visit; the maps and progress it leads to are deleted after 90 days unused |
 | Sign-in session | Keeps you signed in | Until you sign out, a week unused, or two weeks after signing in |
 | When you last used it | Signs you out after a week unused, in case you left it signed in somewhere | Until you sign out |
 | Theme | Light, dark, or as your system is | Until you change it |
