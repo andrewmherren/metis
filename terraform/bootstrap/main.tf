@@ -131,7 +131,7 @@ variable "github_repository_ids" {
   description = "The repository as GitHub's OIDC subject names it: owner@<id>/name@<id>."
   type        = string
   # The repository's id: gh api repos/andrewmherren/metis --jq .id
-  default = "andrewmherren@9617845/metis@REPLACE_WITH_REPOSITORY_ID"
+  default = "andrewmherren@9617845/metis@1486285755"
 }
 
 locals {
