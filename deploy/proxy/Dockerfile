@@ -3,11 +3,11 @@
 # Base images are pinned by digest; Dependabot bumps them (review S25).
 # The build stage runs on the builder's own platform and cross-compiles for the server's: Go
 # compiled under arm64 emulation took over half an hour in CI.
-FROM --platform=$BUILDPLATFORM caddy:2.11.7-builder@sha256:c2fc374fd352439d76e1777b28d97d9f6d9c1dd86116db9227460374d46097d5 AS build
+FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 AS build
 ARG TARGETOS TARGETARCH
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build --with github.com/caddy-dns/route53@v1.6.2
 
-FROM caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # The pinned base doesn't get Alpine's security fixes until Dependabot bumps it: take them
 # at build time, so each deploy ships whatever has been fixed (S25).
 RUN apk upgrade --no-cache
