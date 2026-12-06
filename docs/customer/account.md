@@ -50,7 +50,7 @@ Turning it down deletes what was recorded about you so far. What Anonymous recor
 ## Feedback
 
 **💬 Feedback** (bottom corner, or in the lesson bar on a phone) sends us a note: what worked, what didn't. Choose what comes with it:
-- **None:** just your note.
+- **None:** just your note, and which screen you sent it from.
 - **Anonymous:** what was on screen and where you were in your course, without anything you typed or who you are.
 - **Full:** everything about the moment, including your recent answers and your account, so we can reproduce it and reply.
 

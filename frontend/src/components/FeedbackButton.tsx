@@ -13,7 +13,7 @@ const LEVELS: { value: ContextLevel; title: string; detail: string }[] = [
   {
     value: "none",
     title: "None",
-    detail: "Just your note. Nothing about what you were doing is sent with it.",
+    detail: "Just your note and which screen you sent it from. Nothing else about what you were doing.",
   },
   {
     value: "anonymous",
@@ -90,13 +90,17 @@ export default function FeedbackButton() {
     const pathId = location.pathname.match(/^\/learn\/([0-9a-f-]{36})/)?.[1] ?? null;
     const sameMap = pathId !== null && context.curriculumId === pathId;
     try {
+      // At None only the note and the page go; the server drops the ids below Full.
+      const withContext = level !== "none";
       await api.sendFeedback({
         text,
         page: location.pathname,
         context_level: level,
-        curriculum_id: pathId,
-        lesson_id: sameMap ? (context.lessonId ?? null) : null,
-        client: { ...context, viewport: `${window.innerWidth}x${window.innerHeight}` },
+        curriculum_id: withContext ? pathId : null,
+        lesson_id: withContext && sameMap ? (context.lessonId ?? null) : null,
+        client: withContext
+          ? { ...context, viewport: `${window.innerWidth}x${window.innerHeight}` }
+          : {},
       });
       setText("");
       setOpen(false);

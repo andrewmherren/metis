@@ -14,7 +14,7 @@ What the app did and why, for reconstructing odd behavior.
 
 ## Feedback notes (D29, D40, D49)
 
-Accounts send notes with the Feedback button and choose the context: None, Anonymous (the screen and a snapshot of their map with their words reduced to lengths), or Full (with ids, so the audit trail can be replayed). Notes are product data in `feedback`, not purged with the trail.
+Accounts send notes with the Feedback button and choose the context: None (the note and the page, with ids as `<id>`), Anonymous (the screen and a snapshot of their map with their words reduced to lengths), or Full (with ids, so the audit trail can be replayed). Notes are product data in `feedback`, not purged with the trail.
 
 Exports for Claude come in two levels, because a note is text anyone with an account wrote:
 - **Safe** (default): only what the app recorded, with concept keys as stand-ins (`k1`) and other text as lengths. Nothing in it can carry instructions.
