@@ -39,7 +39,7 @@ Eventual users are mostly non-AI people: zero setup, plain-language UI.
 - Gauge validation: `docker compose exec backend python -m app.learning.load_report` (TECH_SPEC D26).
 - How the code fits together: [docs/developer/](../../docs/developer/README.md), starting with `architecture.md` (layers, a request end to end, checklists for common changes). Setup and settings: `docs/developer/setup.md`.
 - Agents run in the Linux dev VM; Drew's own machine is Windows, so keep scripts cross-platform.
-- Pull requests: besides `gh pr list/view/diff`, read-only `gh api repos/andrewmherren/teacher/pulls/...` (line comments: `pulls/<n>/comments`) and `gh api repos/andrewmherren/teacher/actions/runs...` (GET only). CI results come from the runs API (`actions/runs?head_sha=<sha>`, then `actions/runs/<id>/jobs`): `gh pr checks` uses GraphQL, which the fine-grained token can't read checks through.
+- Pull requests: besides `gh pr list/view/diff`, read-only `gh api repos/andrewmherren/metis/pulls/...` (line comments: `pulls/<n>/comments`) and `gh api repos/andrewmherren/metis/actions/runs...` (GET only). CI results come from the runs API (`actions/runs?head_sha=<sha>`, then `actions/runs/<id>/jobs`): `gh pr checks` uses GraphQL, which the fine-grained token can't read checks through.
 
 ## Debuggability: full (investigating odd behavior)
 
