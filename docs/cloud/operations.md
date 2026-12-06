@@ -43,7 +43,7 @@ What happens during a deploy (TECH_SPEC D66):
 
 Two kinds (D86): the data disk's **snapshots** (daily, 7 days, same region: the fast way back from a dead disk) and **nightly dumps** (08:00 UTC, 30 days, the `teacher-backups-<account>` bucket in us-west-2, locked against deletion: the way back if the region, the account or the disk's history is lost). The `backup-missed` alarm emails when a day passes without a dump.
 
-- **Run a backup now** (after the first deploy, before a risky change, before the Postgres 18 cutover): ECS > Clusters > `teacher` > Tasks > **Run new task**: launch type EC2, task definition `teacher-backup` (latest revision), **Create**. Or in CloudShell: `aws ecs run-task --cluster teacher --task-definition teacher-backup --launch-type EC2`. It takes a minute; its log is `/teacher/backup` and ends `Backed up: <bytes>`.
+- **Run a backup now** (after the first deploy, before a risky change, before a Postgres major upgrade): ECS > Clusters > `teacher` > Tasks > **Run new task**: launch type EC2, task definition `teacher-backup` (latest revision), **Create**. Or in CloudShell: `aws ecs run-task --cluster teacher --task-definition teacher-backup --launch-type EC2`. It takes a minute; its log is `/teacher/backup` and ends `Backed up: <bytes>`.
 - **Rehearse a restore** (into a throwaway Postgres 18 on the server; never the live database, never a laptop: it's real learners' data):
   1. EC2 > the server > Connect > **Session Manager**, then `sudo -i` (only root can use the server's credentials) and `df -h /data` (room for the dump and a copy).
   2. The latest dump (`BUCKET=teacher-backups-<account id>`):
@@ -67,7 +67,7 @@ Two kinds (D86): the data disk's **snapshots** (daily, 7 days, same region: the 
      ```
   5. Clean up: `docker rm -f restore-test && rm -rf /data/restore-test /data/restore-test.dump`.
 - **Restore a dump for real** (the database is lost or wrong, and no snapshot will do): stop the `api` service (desired count 0), run a backup first if the database still works, then on the server copy the dump into the `db` container and `pg_restore -U app -d app --clean --if-exists --no-owner` it, check the counts as above, and start `api` again. The server and the dumps are both Postgres 18 (D93).
-- **The Postgres 17 → 18 cutover** (once, D93; the API is down for 15–30 minutes). The branch moves the `db` service to Postgres 18, whose files go in `/data/postgres/18/docker`; 17's stay in `/data/postgres/pgdata`, untouched, which is the way back.
+- **The Postgres 17 → 18 cutover** (done 2026-11-01, D93; kept as the runbook for the next major version; the API is down for 15–30 minutes). The branch moves the `db` service to Postgres 18, whose files go in `/data/postgres/18/docker`; 17's stay in `/data/postgres/pgdata`, untouched, which is the way back.
   1. On the server (Session Manager, `sudo -i`), note the live counts: `COUNTS` and the `docker exec` line from the rehearsal above, step 4.
   2. Stop the API: ECS > Clusters > `teacher` > Services > `api` > **Update service**, desired tasks `0`. Or in CloudShell: `aws ecs update-service --cluster teacher --service api --desired-count 0`.
   3. **Run a backup now** (above): the final dump, with nothing writing. Wait for `Backed up:` in `/teacher/backup`.

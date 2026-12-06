@@ -3,7 +3,7 @@
 Sign-up, sign-in, passwords and MFA all live in an OpenID Connect provider; this app never
 sees a password. It only verifies the signed access token the browser sends, with PyJWT
 against the provider's published keys (JWKS). Keycloak (local dev and testing) and AWS
-Cognito (planned for AWS) are both plain OIDC, so they differ only in configuration:
+Cognito (production) are both plain OIDC, so they differ only in configuration:
 
 - Keycloak puts the client's id in `azp`; Cognito puts it in `client_id` (its access tokens
   carry no `aud`), so the claim naming the client is part of the preset.

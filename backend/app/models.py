@@ -459,7 +459,7 @@ class AuditEventRow(Base):
     """What the app did and why, for debugging odd behavior (TECH_SPEC D20).
 
     Not linked by foreign keys: events outlive deleted curricula and lessons. Purged after
-    AUDIT_RETENTION_DAYS, except dev notes that haven't been resolved.
+    AUDIT_RETENTION_DAYS.
     """
 
     __tablename__ = "audit_events"

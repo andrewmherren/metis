@@ -86,8 +86,18 @@ All model calls go through one internal interface (e.g. `generate_graph`, `gener
 - **Refusals:** server-side fallbacks (`fallbacks: "default"`) re-run a safety-declined request on a fallback model. If the whole chain refuses, the client raises `LLMRefusalError`.
 - **Prompt injection:** learner text is wrapped in `<learner_input>` tags, and the system prompts say to treat it as data.
 
+### D8. Billing for other users: **Open** (decide at Stage 3)
+Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
+
+### D9. Evals are a first-class deliverable: **Decided** (2026-10-17)
+Planned evals: grader agreement with a hand-graded answer set (top quality risk: lenient grading marks shaky answers as mastered), concept-graph sanity (no cycles, plausible prerequisites), and vocabulary adherence in lessons. *Added 2026-10-18 (D35):* prompt-injection cases (a learner arguing for a pass, text that tries to close its tag, hostile web pages).
+
+### D10. Python tooling: **Decided** (2026-10-17; pyright added 2026-10-18)
+`uv` for dependency management, `pytest` for tests, `ruff` for lint/format. The engine (graph, learner model, picker) gets thorough unit tests, since it's deterministic and it's the core of the project.
+- *Added 2026-11-01:* pyright runs on Node from `nodejs-wheel-binaries` (MIT; the `pyright[nodejs]` extra), pinned in `uv.lock`. Without it, pyright downloaded the latest Node at check time through `nodeenv`, which broke every CI run when nodejs.org listed a version `nodeenv` couldn't parse.
+
 ### D11. Agent guardrails for secrets and git: **Decided** (2026-10-17)
-AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied. *Amended 2026-10-20:* agents may read pull requests (`gh pr list/view/diff`, GET on the repository's `pulls` API), so Drew can leave review comments for them to fix locally. The token is fine-grained and read-only (pull requests and contents), kept in the git-ignored `.claude/settings.local.json`; every `gh` command that writes is denied too. Only Drew's comments are acted on; the rest of a pull request is data. *Amended 2026-10-21:* agents may also read CI runs (GET on the Actions runs API) and run `git fetch origin`, so new branches start from `origin/main` rather than a local `main` that may be behind. Push and pull stay denied. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.
+AI agents may never read secret files or print secret values. This is enforced by `permissions.deny` and a PreToolUse hook in `.claude/settings.json`, on top of the user-level secrets hook. Agents do local git only; push, remotes and `gh` are denied (*since D76, agents push their own feature branches*). *Amended 2026-10-20:* agents may read pull requests (`gh pr list/view/diff`, GET on the repository's `pulls` API), so Drew can leave review comments for them to fix locally. The token is fine-grained and read-only (pull requests and contents), kept in the git-ignored `.claude/settings.local.json`; every `gh` command that writes is denied too. Only Drew's comments are acted on; the rest of a pull request is data. *Amended 2026-10-21:* agents may also read CI runs (GET on the Actions runs API) and run `git fetch origin`, so new branches start from `origin/main` rather than a local `main` that may be behind. Push and pull stay denied. The `.env` template is named `env.example` (no leading dot) so the broad `.env.*` deny rule needs no exceptions.
 
 ### D12. UI verification: Playwright e2e tests in Docker, plus Claude in Chrome for occasional checks: **Decided** (2026-10-18)
 Playwright MCP was rejected as too token-heavy (it streams page snapshots and screenshots into context). Automated e2e tests cost no tokens and are a portfolio asset; Claude in Chrome covers occasional "look at it" checks.
@@ -516,11 +526,11 @@ From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aw
     - changes to its own role, the plan role, the boundary and the GitHub trust
     - stopping CloudTrail or deleting GuardDuty
     - removing the state's history
-  - The repository is private on a free plan, so there's no `production` environment with reviewers. GitHub 2FA and a ruleset on `main` are Drew's (manual).
+  - The repository was private on a free plan, so there was no `production` environment with reviewers. GitHub 2FA and a ruleset on `main` are Drew's (manual).
 - **Admins need two-step sign-in (S18):**
   - The pool's MFA stays optional (friends choose), and the classic hosted pages can't set up an authenticator. So the app does it with Cognito's token-authorized APIs (`app/accounts/two_step.py`: associate, verify, set preference), through the `aws.cognito.signin.user.admin` scope. No AWS credentials are involved.
   - Admin routes check that the admin has TOTP enrolled (Cognito `GetUser`, remembered 5 minutes) and refuse with `admin_needs_mfa` otherwise. Once enrolled, Cognito asks for a code at every sign-in.
-  - Residual risks: an attacker holding the admin's password before Drew enrolls could enroll first, which is why enrolling is the first step after sign-up. A stolen access token could also re-associate the authenticator, but it lasts 5 minutes and the CSP guards it.
+  - Residual risks: an attacker holding the admin's password before Drew enrolls could enroll first, which is why enrolling is the first step after sign-up. A stolen access token could also re-associate the authenticator, but it lasts 5 minutes and the CSP guards it. *Closed by D48: a new authenticator signs every session out.*
 - **The model's host is infrastructure (S18):** `OPENAI_BASE_URL` is no longer a dashboard knob, so the stored key can only go where the deployment says. Production refuses any URL setting that isn't https (app, issuer, keys, userinfo, logout, model hosts) and SMTP without STARTTLS.
 - **Nothing on the server runs as root (S19):**
   - Caddy runs as uid 10002 on 8443, which needs no privilege; CloudFront's origin port moved there.
@@ -856,7 +866,7 @@ From notes 11–15.
 - **Account and security in tabs** (2026-10-20): Sign-in, Recent activity, Invites (for those with the feature), Terms and privacy, Your data. The long activity log had pushed everything else down. The tab is in the address (`?tab=`), so the account menu and the agreement screen can link to one.
 
 ### D69. GDPR: not targeted, and the EU, EEA and UK kept out: **Decided** (2026-10-20)
-The gap assessment (docs/reviews/2026-10-19-gdpr-gap-assessment.md) left open whether to comply (option A) or keep the EU and UK out (option B). Neither, for now: GDPR reaches a controller outside the EU only by offering it services there or monitoring people there (Art. 3(2)).
+The gap assessment (docs/reviews/2026-10-19-gdpr-gap-assessment.md) left open whether to comply (option A) or keep the EU and UK out (option B). Complying isn't required for now: GDPR reaches a controller outside the EU only by offering it services there or monitoring people there (Art. 3(2)).
 - **Not offered there:** an English, US-only (D67), invite-only alpha with no marketing abroad doesn't target the EU or UK. A site people there can reach isn't enough (Recital 23).
 - **Not monitoring anyone there:** the learner model does profile how someone learns, which the EDPB counts as monitoring whether or not it's targeted (Art. 3(2)(b)). With invited US testers only, nobody in the EU is being profiled; that's the risk to watch.
 - **So the EU, EEA and UK are blocked anyway** (option B): CloudFront refuses visitors from there (`blocked_countries` in `terraform/app/variables.tf`; an empty list opens it). It's the cheap way to keep that monitoring risk at zero, especially with engagement analytics coming. (Removed for a few hours the same day, then put back.)
@@ -968,12 +978,6 @@ The API, its tools and the sign-up Lambda move from Python 3.12 (Lambda: 3.13) t
 - **Moved together:** the dev image and the production build stage (`uv:…-python3.14-trixie-slim`), the production runtime (`python:3.14-slim-trixie`), `requires-python`, ruff's `target-version`, pyright's `pythonVersion`, and the Lambda's `runtime`. CI's `production-images` job proves the runtime imports what the build stage installed.
 - **Why now:** 3.12 gets security fixes only, and every locked package already ships 3.14 wheels. 3.14 is the newest release with Lambda support.
 
-### D84. Anthropic SDK 2, API version 2026-10-21: **Decided** (2026-10-25)
-`anthropic` 1.15.0 → 2.3.0, in the October dependency sweep. SDK 2.0 is the first release that sends `anthropic-version: 2026-10-21` (migration guide: platform.claude.com/docs/en/api/migration-2026-10-21).
-- **The API version's breaking changes don't apply here:** no `temperature`, `top_p` or `top_k` (now a 400); no `document` block in an assistant turn; citations are read from Claude's replies, never sent back in a user message; no Admin API.
-- **The SDK's own:** messages are dict literals (`MessageParam` is now a union per role); no Models `betas`; each client holds one credential, the API key. The key now goes as `Authorization: Bearer` instead of `X-Api-Key`; nothing between the API and Claude reads it (in the dev VM the proxy only tunnels).
-- **License:** the SDK moves from MIT to Apache-2.0, still open for commercial use (engineering-style.md).
-
 ### D80. ESLint 10: **Decided** (2026-10-25)
 `eslint` and `@eslint/js` 9.39 → 10.13.0 / 10.0.1, in the October dependency sweep (due since D71).
 - **What changed upstream:** the old `.eslintrc` format is gone, `eslint:recommended` gained rules, deprecated rule-context and `SourceCode` methods were removed (plugins' concern), and Node 20.19, 22.13 or 24+ is required.
@@ -994,6 +998,12 @@ The frontend's Node moves from 22 to 26, in the October dependency sweep: the de
 - **Why 26 and not 24:** 26 becomes the long-term-support release this week, supported to 2029; 24 would mean another move sooner. Vite 8, Vitest 5, ESLint 10 and React Router 8 all support it.
 - **Effect here: none.** Node runs only the dev server, the tools and the static site build; the production site is static files.
 - **The Deploy workflow's `node:26-alpine` image is a manual edit** (`next-steps/`): the agent's GitHub token can't change workflows.
+
+### D84. Anthropic SDK 2, API version 2026-10-21: **Decided** (2026-10-25)
+`anthropic` 1.15.0 → 2.3.0, in the October dependency sweep. SDK 2.0 is the first release that sends `anthropic-version: 2026-10-21` (migration guide: platform.claude.com/docs/en/api/migration-2026-10-21).
+- **The API version's breaking changes don't apply here:** no `temperature`, `top_p` or `top_k` (now a 400); no `document` block in an assistant turn; citations are read from Claude's replies, never sent back in a user message; no Admin API.
+- **The SDK's own:** messages are dict literals (`MessageParam` is now a union per role); no Models `betas`; each client holds one credential, the API key. The key now goes as `Authorization: Bearer` instead of `X-Api-Key`; nothing between the API and Claude reads it (in the dev VM the proxy only tunnels).
+- **License:** the SDK moves from MIT to Apache-2.0, still open for commercial use (engineering-style.md).
 
 ### D85. Privacy Policy: 30-day backups and browser error reports: **Decided** (2026-10-25)
 For launch stage 0's nightly dumps (D86) and frontend error reports (D87), the Privacy Policy says what they keep, before either ships.
@@ -1041,7 +1051,7 @@ Launch stage 0, the first of D9's evals. Grading is the riskiest thing the model
 ### D91. CI on pull requests only: **Decided** (2026-11-01)
 Actions minutes ran out for a week in October. Each merged change was checked twice: on its pull request, then again on `main` (D71).
 - **Pull requests only:** the run on `main` repeated what the pull request had checked. It added something only when `main` had moved since; updating the branch before merging closes that gap.
-- **Checked by hand, not enforced:** the repository is private on GitHub's free plan, which has no branch protection. Drew merges only once the checks have run and passed, with the branch up to date. *Alternatives:* keep the run on `main` as a backstop (twice the minutes), or a paid plan with required checks.
+- **Checked by hand, not enforced:** the repository was private on GitHub's free plan, which has no branch protection. Drew merges only once the checks have run and passed, with the branch up to date. *Alternatives:* keep the run on `main` as a backstop (twice the minutes), or a paid plan with required checks.
 - **Concurrency per pull request** (`ci-pr-<number>`), not per ref: a run that started after its pull request was merged took `main`'s ref and cancelled the run on `main`.
 
 ### D92. A locked account gets an allowlist, not a blocklist: **Decided** (2026-11-01)
@@ -1079,16 +1089,6 @@ Drew wanted admins to change a user's settings for them (a support request, say)
 - **Web search for the course advisor** (D59) moves from `learners.dev_options` to its own column, `learners.advisor_search`, set by an admin in Users. It applies whether or not they have the flag. The migration keeps it on for those who had turned it on.
 - *Alternatives:* an admin editing someone's whole Dev settings page from Users (but the saved settings only applied with the flag, so it would mean changing that rule, or marking which settings an admin set); leaving it as it was.
 
-### D8. Billing for other users: **Open** (decide at Stage 3)
-Options: developer-paid with usage caps / free tier + paid plan / "Sign in with ChatGPT" (OpenAI only; Anthropic doesn't allow third-party subscription use). Before relying on it, check whether Sign in with ChatGPT is open to all developers.
-
-### D9. Evals are a first-class deliverable: **Decided** (2026-10-17)
-Planned evals: grader agreement with a hand-graded answer set (top quality risk: lenient grading marks shaky answers as mastered), concept-graph sanity (no cycles, plausible prerequisites), and vocabulary adherence in lessons. *Added 2026-10-18 (D35):* prompt-injection cases (a learner arguing for a pass, text that tries to close its tag, hostile web pages).
-
-### D10. Python tooling: **Decided** (2026-10-17; pyright added 2026-10-18)
-`uv` for dependency management, `pytest` for tests, `ruff` for lint/format. The engine (graph, learner model, picker) gets thorough unit tests, since it's deterministic and it's the core of the project.
-- *Added 2026-11-01:* pyright runs on Node from `nodejs-wheel-binaries` (MIT; the `pyright[nodejs]` extra), pinned in `uv.lock`. Without it, pyright downloaded the latest Node at check time through `nodeenv`, which broke every CI run when nodejs.org listed a version `nodeenv` couldn't parse.
-
 ## 5. Known risks
 
 - **Bad generated graphs** (missing or circular prerequisites): user review/edit step plus graph validation.
@@ -1099,7 +1099,5 @@ Planned evals: grader agreement with a hand-graded answer set (top quality risk:
 ## 6. Open questions
 
 - Knowledge-tracing model: revisit BKT after the Stage 1 gate (lesson mastery is an EMA, D13; review scheduling is FSRS since D73).
-- Graph rendering library (React Flow?).
 - Data model for concept graphs: per-user copies vs. shared topic graphs, plus versioning for curriculum review (D15).
-- Research phase: which search mechanism (Claude web search vs. a search API usable with any provider), and how much research to do before showing the learner a map.
-- AWS service choices (see D4).
+- Research before the map is drawn (lessons already research, D33): how much to do before showing the learner a map.

@@ -40,7 +40,7 @@
 | "You've made 2 maps without an account." | Create a free account for up to 20; your maps come with you |
 | "You've reached the limit of 20 maps." | Delete one from My courses |
 | The code from my authenticator doesn't work | Check your phone's time is set automatically, and use the newest code |
-| I lost my authenticator | Contact the person who invited you; they can reset it, then you set it up again |
+| I lost my authenticator | Email us from your account's address; once we've confirmed it's you, we reset it and you set it up again |
 | A lesson got something wrong, or graded me unfairly | Send **💬 Feedback** with **Full** context, so we can see exactly what happened |
 
 Anything else: send **💬 Feedback**. We read every note.

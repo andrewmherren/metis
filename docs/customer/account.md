@@ -8,7 +8,7 @@ You stay signed in on that device, with the app open or not, until:
 - you haven't used the app there for **a week**, or
 - it's been **two weeks** since you signed in.
 
-Then the app signs you out and a note at the top says why; sign in again to carry on. Signing out yourself (account menu > **Sign out**) works any time, and is worth doing on a shared computer.
+Then the app signs you out and a note at the top says why; sign in again to carry on. Signing out yourself (account menu > **Log out**) works any time, and is worth doing on a shared computer.
 
 ## The account menu
 
@@ -52,7 +52,7 @@ Turning it down deletes what was recorded about you so far. What Anonymous recor
 **💬 Feedback** (bottom corner, or in the lesson bar on a phone) sends us a note: what worked, what didn't. Choose what comes with it:
 - **None:** just your note, and which screen you sent it from.
 - **Anonymous:** what was on screen and where you were in your course, without anything you typed or who you are.
-- **Full:** everything about the moment, including your recent answers and your account, so we can reproduce it and reply.
+- **Full:** everything about the moment, including your recent answers and your account, so we can reproduce it and follow up with you.
 
 You need an account to send feedback.
 

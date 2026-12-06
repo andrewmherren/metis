@@ -15,7 +15,7 @@ Earlier reviews, with their findings and what was fixed: [docs/reviews/](../revi
 - [ ] [README](../../README.md), then TECH_SPEC §1–3 (the product, the core principle, the stages).
 - [ ] [architecture.md](architecture.md): the layers and one request traced end to end.
 - [ ] [data-model.md](data-model.md): the tables.
-- [ ] Skim the decision log's titles (D1–D71). Most "why" questions are answered there.
+- [ ] Skim the decision log's titles (D1–D96). Most "why" questions are answered there.
 
 ## 2. The engine (`backend/app/engine`)
 
@@ -45,7 +45,7 @@ Earlier reviews, with their findings and what was fixed: [docs/reviews/](../revi
 - [ ] Every call is metered and audited (built only through `Tutors`).
 - [ ] Citations: numbers point at real passages; nothing invented survives `citations.py`.
 - [ ] Profiles: every `Task` in every table.
-- **Known:** model output isn't moderated (D36, open). Evals (grader agreement, graph sanity, vocabulary, injection cases) are planned, not built (D9). `prompts.py` is long (670 lines).
+- **Known:** model output isn't moderated (D36, open). The grading eval is built (D90, `backend/evals/grading`); evals for graph sanity, vocabulary and injection are planned (D9). `prompts.py` is long (about 680 lines).
 
 ## 5. Accounts and security (`app/accounts`, `app/api/deps.py`, `limits.py`)
 
