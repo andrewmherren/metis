@@ -69,7 +69,7 @@ export default function FeedbackButton() {
   const [status, setStatus] = useState<string | null>(null);
 
   // Suggest what the learner already allows, and at least Anonymous: enough context to look
-  // into a problem (feedback #9). They can still pick less.
+  // into a problem (learner feedback). They can still pick less.
   const suggestedLevel: ContextLevel =
     account.me?.settings.audit_level === "full" ? "full" : "anonymous";
 

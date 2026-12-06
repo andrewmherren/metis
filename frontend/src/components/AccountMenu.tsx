@@ -84,7 +84,7 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
 
   return (
     <div className="flyout card account-panel" role="dialog" aria-label="Account settings">
-      {/* The way to your maps: a button like the menu's others, first (feedback note). */}
+      {/* The way to your maps: a button like the menu's others, first (learner feedback). */}
       <Link className="button-link menu-courses" to="/courses" onClick={onClose}>
         📚 My courses
       </Link>
@@ -105,7 +105,7 @@ function AccountSettingsPanel({ me, onClose }: { me: Me; onClose: () => void }) 
         ))}
       </div>
 
-      {/* Rarely changed, so folded away with the current choice showing (feedback note).
+      {/* Rarely changed, so folded away with the current choice showing (learner feedback).
           Not for a locked account: the API refuses it (TECH_SPEC D92). */}
       {!me.locked && (
         <details className="menu-section">

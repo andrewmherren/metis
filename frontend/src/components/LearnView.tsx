@@ -103,7 +103,7 @@ export default function LearnView({ curriculum, onProgress, startWithAssessment 
           {heading.eyebrow && <span className="eyebrow">{heading.eyebrow}</span>}
           <span className="learn-bar-heading">{heading.title}</span>
         </div>
-        {/* On the main screen, not in the drawer (feedback note). */}
+        {/* On the main screen, not in the drawer (learner feedback). */}
         <FeedbackLink />
         <AccountMenu compact />
       </div>

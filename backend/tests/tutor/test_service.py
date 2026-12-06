@@ -349,7 +349,7 @@ def test_discuss_sets_aside_the_check_question_the_learner_hasnt_answered(graph)
     conversation, waiting = prompt.split("A check question is waiting")
     assert "who sets prices" not in conversation  # their questions follow the last reply
     assert "TUTOR (check): Good. Now: who sets prices?" in waiting
-    # Not used as the example for something else, which gave answers away (feedback note).
+    # Not used as the example for something else, which gave answers away (learner feedback).
     assert "as your example or analogy" in waiting and "give a hint" in waiting
 
 

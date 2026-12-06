@@ -79,7 +79,7 @@ def test_what_a_lesson_taught_is_fenced_and_bounds_its_questions():
 
 
 def test_grading_credits_the_idea_however_its_framed():
-    # A right answer was "corrected" for its framing (feedback note).
+    # A right answer was "corrected" for its framing (learner feedback).
     from app.domain import Complexity
 
     for level in Complexity:
@@ -89,7 +89,7 @@ def test_grading_credits_the_idea_however_its_framed():
 
 
 def test_a_quick_check_doesnt_expect_details_from_a_lesson_never_given():
-    # Placement skips ideas; their checks asked for a lesson's specifics (feedback note).
+    # Placement skips ideas; their checks asked for a lesson's specifics (learner feedback).
     grading = prompts.check_turn_prompt(CONCEPT, [Turn("learner", "a")], False, None)
     assert "no lesson before it" in grading
     question = prompts.check_question_prompt(CONCEPT, [])

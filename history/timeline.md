@@ -1,6 +1,6 @@
 # Project Timeline
 
-A documentary-style account of how this project evolved: the turning points, the reasoning, the dead ends. Not a log of every change. For the raw conversation that started it all, see [Inception.md](Inception.md).
+A documentary-style account of how this project evolved: the turning points, the reasoning, the dead ends. Not a log of every change. For the raw conversation that started it all, see [inception.md](inception.md).
 
 ---
 

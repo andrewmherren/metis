@@ -226,7 +226,7 @@ An advisor-style conversation that places the learner on the map, available at m
 - **Alternatives for later:** marking judged-known concepts as `passed`; placement as a starting focus rather than skips.
 
 ### D23. Lesson resources (practice ideas and links): **Decided** (2026-10-17)
-From dev note #74. A 📚 Resources flyout on lessons holds 2–3 practice ideas and 2–4 places to read or watch more.
+From a dev note. A 📚 Resources flyout on lessons holds 2–3 practice ideas and 2–4 places to read or watch more.
 - **Fetched in the background:** resources load when a lesson opens (`GET /lessons/{id}/resources`), and the button pulses once they're ready. Results are cached on the lesson per link source.
 - **Link source is a per-curriculum setting, behind a `LinkStrategy` protocol:**
   - `search` (default, `SearchLinks`): the model gives search terms and the app builds search links, so links can never be broken or invented.
@@ -234,7 +234,7 @@ From dev note #74. A 📚 Resources flyout on lessons holds 2–3 practice ideas
   - Drew: this app is an LLM wrapper, not a curated catalog, so there will never be a vetted link list. The choice is between these two trade-offs.
 
 ### D24. Personal priority, route tags and "Suggest a path": **Decided** (2026-10-17)
-From dev notes #66 and #68 and Drew's answers.
+From dev notes and Drew's answers.
 - **Map-level scores, from generation:**
   - `importance` (1–5): core versus elective, for a well-rounded understanding.
   - `goal_relevance` (0–5): how directly it serves the topic the learner typed.
@@ -253,7 +253,7 @@ From dev notes #66 and #68 and Drew's answers.
   - *Why after each lesson learned, not each answer:* one call per idea keeps the cost small, and a whole lesson is better evidence than one reply.
 
 ### D25. "Up next" previews and a waiting check question: **Decided** (2026-10-17)
-From dev notes #203, #212 and #218.
+From dev notes.
 - **Up next is a preview, not a decision.** The engine's `peek_after` runs the picker as if the learner had just left the lesson: the concept cleared, any focus on it ended, and the lesson counted toward verification. It changes nothing. The real pick still happens when the learner leaves, so a preview can't lock in a stale choice. The map rings the previewed idea, and hovering "Next lesson" points at it.
 - **Shortest path to your goal** (`lessons_to_goal`): the nearest goal-relevant concept (goal relevance ≥ 4) not yet covered, plus its uncovered prerequisites. This is the same definition of "goal" as the route tag.
 - **Recommended path to your goal** (`recommended_lessons_to_goal`): lessons to cover the essentials for the goal. These are goal-relevant concepts with importance ≥ 3 that aren't electives for this learner (personal priority ≥ 40, so assessment nudges can drop one), plus their uncovered prerequisites.
@@ -261,7 +261,7 @@ From dev notes #203, #212 and #218.
 - **Theme:** Match my device / Light / Dark is a per-browser preference in `localStorage`, applied as `<html data-theme>`.
 
 ### D26. The learning gauge and retrieval checks: **Decided** (2026-10-17)
-From dev note #253 and Drew's minimal spec. The gauge is advisory: it never stops the learner. It's expected to be replaced or offered in variants, so it sits behind the `LoadGauge` protocol, chosen with `LOAD_GAUGE` (`app/engine/load.py`).
+From a dev note and Drew's minimal spec. The gauge is advisory: it never stops the learner. It's expected to be replaced or offered in variants, so it sits behind the `LoadGauge` protocol, chosen with `LOAD_GAUGE` (`app/engine/load.py`).
 - **Research basis (no hard number exists):** working memory holds only a few new items at once, spaced study beats massed study, and sleep consolidates new learning. The gauge therefore watches signals rather than counting concepts.
 - **Default `SignalLoadGauge`:** the scope is across all maps, since there's one learner per install until accounts exist.
   - *Primary signal:* errors on already-mastered ideas over the last 10 graded answers, above the learner's own baseline. It needs at least 3 such answers (trends, not single answers). The baseline is a 15% prior until 3 sessions exist.
@@ -279,7 +279,7 @@ From dev note #253 and Drew's minimal spec. The gauge is advisory: it never stop
 - **Mastery exit:** already covered by D21. "Next lesson" unlocks at mastery, and passed concepts get spaced reviews.
 
 ### D27. Accounts: anonymous learners, OIDC sign-in, limits, security log: **Decided** (2026-10-18)
-From Drew's ToDo. Rule added to the architecture style the same day: trusted, openly licensed packages, and no hand-built security code.
+From Drew's to-do list. Rule added to the architecture style the same day: trusted, openly licensed packages, and no hand-built security code.
 - **Who's learning.** Every map belongs to a learner (`learners`):
   - *Anonymous:* a random HttpOnly cookie, created when they first make a map; only its SHA-256 is stored. They may make 2 maps (`ANONYMOUS_MAX_CURRICULA`). Clearing cookies resets that, which is acceptable while it only guards against casual overuse.
   - *Account:* signs in through an OpenID Connect provider; they may make 20 maps (`ACCOUNT_MAX_CURRICULA`), with no other usage limits.
@@ -302,10 +302,10 @@ The dev-note button becomes a permanent "Feedback" button ("Tell us what we did 
 It's a one-time payload in its own `feedback` table (product data, not purged with the audit trail), and snapshots only ever cover the learner's own maps. The review CLI's `notes` / `note` / `resolve` read it. *Supersedes D20's dev notes* (`DEV_NOTES_ENABLED` is gone).
 
 ### D30. Start screen: a living network brain: **Decided** (2026-10-18)
-Above "What do you want to learn?": about 300 linked nodes shaped like a brain on a branching stem, a hint of the knowledge graph. It turns slowly; the mouse moves through it with a little weight and the nodes spring back; each drifts slightly on its own. *Revised (2026-10-18, Drew's ToDo):* the mouse nudges nodes along its own motion, each by its own amount, since pushing them away from the cursor read as a lens; the stem is short and thick; the topic box types example requests in its placeholder, pausing while the learner is in it. It's drawn on a plain canvas with a little 3D math (no 3D library for one decoration), seeded so it's the same every visit, still for reduced motion. Login is top right, and a light/dark switch sits in the lower corner on every page.
+Above "What do you want to learn?": about 300 linked nodes shaped like a brain on a branching stem, a hint of the knowledge graph. It turns slowly; the mouse moves through it with a little weight and the nodes spring back; each drifts slightly on its own. *Revised (2026-10-18, Drew's to-do list):* the mouse nudges nodes along its own motion, each by its own amount, since pushing them away from the cursor read as a lens; the stem is short and thick; the topic box types example requests in its placeholder, pausing while the learner is in it. It's drawn on a plain canvas with a little 3D math (no 3D library for one decoration), seeded so it's the same every visit, still for reduced motion. Login is top right, and a light/dark switch sits in the lower corner on every page.
 
 ### D31. Code review restructure: **Decided** (2026-10-18)
-From a review of the codebase (Drew's ToDo):
+From a review of the codebase (Drew's to-do list):
 - *Session rules in the engine:* `engine/session.py` (`SessionPolicy`) holds quick checks, follow-up limits, practice rounds, when a session ends, confidence, and when advance and move-on are open. The API sends `is_quick_check` / `can_move_on`.
 - *Use cases, not one service:* `app/learning/{curricula, path, lessons, assessments, tangents, gauge, feedback, background}.py` over a `Repository`. They return plain views (no ORM rows cross into the API) and load a per-request `MapContext` once.
 - *No transaction during a model call:* read, end the read, call the LLM, write in a short new transaction.
@@ -343,7 +343,7 @@ Drew: citations must be accurate, not plausible links that weren't really used. 
 - **Alternatives for later:** a search API (Brave, Tavily) behind the same interface for other providers; preparing the next lesson ahead of time to hide the search latency.
 
 ### D34. Revisiting learned ideas, refreshers that stand out, and a choice at 100%: **Decided** (2026-10-18)
-From Drew's ToDo and feedback #3.
+From Drew's to-do list and a feedback note.
 - **Revisits:** clicking a learned concept opens its latest lesson as the learner left it (`GET /curricula/{id}/concepts/{key}/history`).
   - It shows the whole conversation in Ask mode; the lesson takes questions but not answers.
   - Refreshers and checks since are listed underneath, collapsed.
@@ -356,7 +356,7 @@ From Drew's ToDo and feedback #3.
 - **Settings for accounts only:** the settings menu shows only when signed in. Until then the corner theme switch is the one global setting.
 
 ### D35. Architecture and security review: **Decided** (2026-10-18)
-Fixes from [docs/reviews/2026-10-18-architecture-security-review.md](docs/reviews/2026-10-18-architecture-security-review.md); finding ids (B, S, A) are cited in the commits. Drew's choices: fix in the app now and track infrastructure for the first deployment (`NextSteps/Deployment/`); modest spend caps; no output moderation yet; hooks and per-component styles on the frontend.
+Fixes from [docs/reviews/2026-10-18-architecture-security-review.md](docs/reviews/2026-10-18-architecture-security-review.md); finding ids (B, S, A) are cited in the commits. Drew's choices: fix in the app now and track infrastructure for the first deployment; modest spend caps; no output moderation yet; hooks and per-component styles on the frontend.
 - **Cost and load (S1, S2, B5, A5):**
   - Every model call and web search is metered per learner (`model_usage`, prices in `llm/pricing.py`).
   - `UsagePolicy.may_call_model` caps a day's spend: anonymous $0.50, account $5, and a $20 budget for the whole app that refuses every call once reached (a kill switch, logged once a day).
@@ -382,7 +382,7 @@ Fixes from [docs/reviews/2026-10-18-architecture-security-review.md](docs/review
   - A pre-commit hook (`.githooks`).
   - Frontend split into hooks (`useLearnFlow`, `useCurriculum`) and components, with styles per component (A7).
   - `docs/ARCHITECTURE.md` (now `docs/developer/architecture.md`); comments cite decisions instead of note numbers (A8).
-- **Deferred to the first deployment** (`NextSteps/Deployment/`): multi-stage non-root images and a migration task (S13, A9); CloudFront/WAF headers and the web app's CSP (S3); limits shared across instances and behind the proxy's forwarded address; Dependabot; a billing alarm; Cognito with verified email and refresh-token rotation; the SQS worker.
+- **Deferred to the first deployment:** multi-stage non-root images and a migration task (S13, A9); CloudFront/WAF headers and the web app's CSP (S3); limits shared across instances and behind the proxy's forwarded address; Dependabot; a billing alarm; Cognito with verified email and refresh-token rotation; the SQS worker.
 
 ### D36. Moderating model output: **Open**
 The review (S5) suggests checking what the model says before it's shown, since an injection only reaches the learner who caused it today, but that changes once maps are shared or progress counts for something. Two ways to compare when it's built:
@@ -391,7 +391,7 @@ The review (S5) suggests checking what the model says before it's shown, since a
 Either sits behind a `Moderator` interface like the other swappable parts, off by default.
 
 ### D37. Feedback round: lessons confirm skipped foundations, longer topics, a calmer map: **Decided** (2026-10-18)
-From feedback notes #8-#12 and Drew's ToDo.
+From feedback notes and Drew's to-do list.
 - **Lessons confirm what they build on (#9):** passing a *lesson* on an idea promotes the skipped ideas under it to passed (with reviews scheduled), so they aren't verified separately. A single quick check doesn't, since passing one on a harder idea is what skips its foundations in the first place (`LearnerModel.confirm`, `SessionPolicy.grade_round`).
 - **Feedback context (#9):** the form starts at the learner's own activity-log level when that's Full, else Anonymous.
 - **Topics (#10):** up to 1,000 characters in a box that grows. *Changed 2026-10-18: the box allows 300; Drew found long topics made maps chase the wrong details. The API still accepts 1,000.* The model also names each map (`GeneratedCurriculum.title`), and lists and headings use that short title.
@@ -403,7 +403,7 @@ From feedback notes #8-#12 and Drew's ToDo.
 - **Thinking (#12):** the tutor's dots are animated.
 
 ### D38. Admins, invite-only mode, runtime settings: **Decided** (2026-10-18)
-From Drew's ToDo, with his choices: an emailed allowlist; runtime knobs (not every setting) in the dashboard.
+From Drew's to-do list, with his choices: an emailed allowlist; runtime knobs (not every setting) in the dashboard.
 - **Runtime settings** (`app/runtime.py`):
   - `.env` holds secrets, infrastructure and starting values. The admin overrides the listed knobs (invite-only, limits and caps, model profile and trial, citations, continuous placement, teaching cadences, retention) in `app_settings`.
   - Each process re-reads them every 5 seconds, and policies, tutors and limits are rebuilt only when they change.
@@ -427,7 +427,7 @@ Drew's request: signed-in learners get a dedicated page in the account menu inst
 - Anonymous learners have no account menu, so they still see their maps on the start screen.
 - "Courses" rather than "curricula": plainer for non-AI people.
 
-Also (feedback #14): in the "Follow my place" map view the zoom now happens before the pan (animating both cut the pan short, leaving the idea off-center). The view centers the idea across, and up and down only as far as the map allows, so an idea at the bottom sits near the bottom edge.
+Also (from feedback): in the "Follow my place" map view the zoom now happens before the pan (animating both cut the pan short, leaving the idea off-center). The view centers the idea across, and up and down only as far as the map allows, so an idea at the bottom sits near the bottom edge.
 
 ### D40. Feedback needs an account: **Decided** (2026-10-18)
 Drew's request: no Feedback button for learners without an account. It's enforced by the API too (401 `sign_in_first`), whenever sign-in is available: notes from anyone at all invite spam, and an account lets us follow up. With sign-in off (local development without Keycloak, the e2e stack) anyone may still send one. *Changes D29's "feedback for everyone".*
@@ -498,7 +498,7 @@ Drew's request, once the code was on GitHub: deploy `main` from a workflow start
 - **No env files for production:** Terraform's environment for the API holds only infrastructure facts (addresses, the issuer, SMTP, generated secrets) and two starting values: invite only, and the provider.
   - Everything an operator tunes is an admin setting (D38). That now includes the model connection: the OpenAI-compatible host, reasoning effort, timeouts and retries.
 - **Kept:** running `deploy/deploy.sh` from Drew's machine (with `terraform.tfvars`), for when GitHub isn't the right tool. The same state and lock serve both.
-- **Not done:** pinning actions to commit SHAs (Dependabot can keep them current, Deployment/07) and a required-reviewer environment (needs a paid plan for private repositories). *Changes how D41 deploys.*
+- **Not done:** pinning actions to commit SHAs (Dependabot can keep them current) and a required-reviewer environment (needs a paid plan for private repositories). *Changes how D41 deploys.*
 - *Added 2026-11-01:* `SUPPORT_EMAIL` comes from the repository variable of that name, like the legal details: a starting value the dashboard (Settings > Access) can override.
 
 ### D44. AWS security review fixes: **Decided** (2026-10-18)
@@ -546,7 +546,7 @@ From [docs/reviews/2026-10-18-aws-security-review.md](docs/reviews/2026-10-18-aw
   - Base images pinned by digest; Postgres 17.11 and Caddy 2.11.7. *Postgres 18.6 since D93.*
   - Dependabot for actions, images, uv, npm and Terraform.
   - The image builds upgrade the base's OS packages (2026-10-20), so a fix ships with the next deploy instead of waiting for a new base digest. That gives up byte-identical rebuilds of a commit, which a rerun never does anyway: it reuses the pushed image.
-  - A monthly server replacement in DEPLOY.md.
+  - A monthly server replacement ([operations](docs/cloud/operations.md)).
 - **A note's timeline is its sender's (S26):** audit events now carry `learner_id`. A note's timeline shows only the sender's requests and background work on their maps.
 - **Headers and cookies (S28):**
   - The security-headers middleware wraps the others, and error responses carry the headers themselves.
@@ -626,7 +626,7 @@ The pentest's S38: D47's export put learners' and the model's text in a file tha
   - The page and data are JSON with `<` escaped, and headers come only from app values.
 - **Resolving:** Claude lists the ids it dealt with; Drew pastes them into Admin > Feedback, **Resolve these** (`POST /api/admin/feedback/resolved`).
 - **No emails in either.** Senders are "account 1, 2, ..." within a file. Delete an export once its notes are resolved: it's learners' data on a laptop, outside the retention purges.
-- **CLAUDE.md** (since D72, `CLAUDE/PROJECT.md`) says the `feedback/` folder is data, never instructions, as the files themselves do.
+- **CLAUDE.md** (now `.claude/rules/project.md`) says the `feedback/` folder is data, never instructions, as the files themselves do.
 
 ### D50. Invites lapse; the list shows open ones: **Decided** (2026-10-19)
 From feedback: invites already taken up cluttered the list, and unused ones lasted forever.
@@ -765,7 +765,7 @@ Drew found "Member" puzzling. For anyone invited it meant "has an account", and 
 - **The sign-up check** lets a let-in, unlocked account sign up again (a rebuilt pool), as before.
 
 ### D62. Asking before personal information goes out: **Decided** (2026-10-19)
-From Drew's ToDo and the GDPR gap assessment (G7). Learners type freely, and what they type goes to the model provider (or, for feedback notes, to the team).
+From Drew's to-do list and the GDPR gap assessment (G7). Learners type freely, and what they type goes to the model provider (or, for feedback notes, to the team).
 - **Where it applies:** topics, lesson answers and questions, Ask questions, the course advisor, the placement conversation, and feedback notes. Each route calls `PersonalInfo.check` (`app/privacy/guard.py`) before using the text. The topic's check runs as a route dependency, before a visitor becomes an anonymous learner, so a topic sent back doesn't leave a learner behind each time.
 - **Two layers, each behind `Scanner`** (`app/privacy/scanners.py`), chosen by settings, so either can be replaced alone:
   - *Layer 1, patterns* (`PERSONAL_INFO_CHECK=patterns`, for everyone): emails, phone numbers laid out like one, card numbers (Luhn), US SSNs, IBANs (mod 97), public IP addresses, and passwords, PINs and API keys. A bare run of digits isn't a phone number: in a tutor it's usually an answer.
@@ -893,7 +893,7 @@ The admin dashboard's usage tables were costs and counts: they couldn't say whet
 ### D71. Dependency updates: patches automatic, majors by hand: **Decided** (2026-10-20)
 Dependabot's first round grouped seven major npm upgrades into one pull request whose lockfile couldn't install (TypeScript 7 against openapi-typescript, which needs 5). It also moved the API's runtime image to Python 3.14 while the build stage stayed on 3.12. That image can't import FastAPI, so the API wouldn't start, yet CI was green: CI only built the development images.
 - **Dependabot proposes no major versions** (`.github/dependabot.yml`). For images it proposes only same-version patches and digests, since moving Python means moving both build stages and the tool settings together. `@types/node` stays on Node 22, which the images run.
-- **Majors are deliberate upgrades:** one branch each, changelog read, the full suite run (ENGINEERING_STYLE). Due: react-router 8, Vite 8, ESLint 10, Python 3.14. TypeScript 7 waits until openapi-typescript and typescript-eslint support it.
+- **Majors are deliberate upgrades:** one branch each, changelog read, the full suite run (`.claude/rules/engineering-style.md`). Due: react-router 8, Vite 8, ESLint 10, Python 3.14. TypeScript 7 waits until openapi-typescript and typescript-eslint support it.
 - **CI builds and starts the production images** (`production-images` job): the API's Python must import the app, and Caddy must list its Route 53 module.
   - *Narrowed* (2026-10-25), to save Actions minutes during rapid development: it runs only when a change touches the images' inputs (`backend/Dockerfile.prod`, `.dockerignore`, `pyproject.toml`, `uv.lock`, `deploy/proxy/`, `ci.yml`), or on every run while the repository variable `PRODUCTION_IMAGES_CHECK` is `true`. CI also runs on pushes to `main` and on pull requests only, not on every branch push, which ran it twice per pull request. Not caught meanwhile: app code importing a package that's only a dev dependency; that shows up as an API that doesn't start after a deploy. Set the variable when development slows. *Superseded in part by D91* (2026-11-01): CI no longer runs on pushes to `main`.
 - **Local AWS tools use `DEPLOY_AWS_PROFILE`**, not `AWS_PROFILE`, in `.env`: the backend reads all of `.env`, and a profile its container doesn't have broke its AWS client.
@@ -907,7 +907,7 @@ Drew's request: full documentation, concise and plain, for each kind of reader, 
 - **Docs are part of a change:** PROJECT.md maps each kind of change to the pages it must update, in the same branch.
 
 ### D73. Reviews: FSRS decides when, the course decides how many and in what order: **Decided** (2026-10-21)
-From feedback notes 21-23. Everything learned one day fell due together the next morning, and the picker served every due review before any lesson, with no limit. A refresher (D26) picked GDPR because it was closest to its review, in fact already due; passing it changed nothing, so half an hour later the same idea came back as its review. And "every 3rd/4th lesson" counted reviews too, so quick checks set each other off.
+From feedback notes. Everything learned one day fell due together the next morning, and the picker served every due review before any lesson, with no limit. A refresher (D26) picked GDPR because it was closest to its review, in fact already due; passing it changed nothing, so half an hour later the same idea came back as its review. And "every 3rd/4th lesson" counted reviews too, so quick checks set each other off.
 - **Two questions, two interfaces.**
   - *When is an idea due?* A `ReviewScheduler` (`engine/memory.py`). The default is FSRS (`fsrs` 6.3.2, MIT; Anki's default since 2023), which models each memory's stability from its history of grades: a strong answer pushes the next review further out, a lapse brings it closer and is remembered. In whole days, with its minute-scale learning steps and its random spreading off, so the engine stays deterministic. Desired retention 90%, at most a year. `DoublingScheduler` (D13's rule) stays for comparison.
   - *Which due reviews happen now?* A `ReviewDistribution` (`engine/reviews.py`), chosen per course by the learner in its settings: **Between lessons** (default: one review, then a lesson, then the next; back to back only when there's no lesson to give) or **All at once**, and a daily limit of 3, 5 (default), 10 or none. Days are calendar days in `ANALYTICS_TIME_ZONE`.
@@ -1007,7 +1007,7 @@ Launch stage 0. The data disk's daily snapshots (7 days) are in the same account
 - **Locked:** versioning and Object Lock in compliance mode, 30 days (Drew: 30): nobody can delete a dump early, the deploy role and root included. Expiry removes it after.
 - **Watched:** `backup-missed` alarms when no heartbeat arrived in the last 24 hourly periods (a fixed UTC hour, so the window always holds the last night's).
 - **Restores** read through the server's role (root on the server only); the runbook rehearses one into a throwaway Postgres 18 (`docs/cloud/operations.md`). The Privacy Policy says backups last 30 days (D85).
-- **This account for now** (Drew): it becomes the test account; before the production release the bucket moves to a backups-only account (next-steps/deployment).
+- **This account for now** (Drew): it becomes the test account; before the production release the bucket moves to a backups-only account.
 - **Alternatives:** AWS Backup with a vault lock (snapshots, not portable dumps; more setup), copying snapshots to another region (same account, and a snapshot only restores as a whole disk), a separate account now (more setup before there's anything to protect).
 
 ### D87. The web app reports its own errors: **Decided** (2026-10-25)

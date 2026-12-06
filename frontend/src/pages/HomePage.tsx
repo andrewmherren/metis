@@ -99,7 +99,7 @@ export default function HomePage() {
           starting wherever you like.
         </p>
         <form onSubmit={create} className="topic-form">
-          {/* Room to say what you're after, not just a subject (feedback #10). Enter starts;
+          {/* Room to say what you're after, not just a subject (learner feedback). Enter starts;
               Shift+Enter is a new line. */}
           <textarea
             aria-label="Topic"

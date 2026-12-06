@@ -65,7 +65,7 @@ It's sized for the alpha: Drew and a few friends.
 - **One server, one availability zone.** If it fails, the app is down until it's replaced (minutes), and the data disk survives. A deploy takes the API away for a minute or two, which learners see as a banner, not an error (D66).
 - **CloudFront waits 60 s for the API.** The slowest request so far took 13 s, since lessons are prepared in the background. AWS raises it to 180 s on request.
 - **No WAF** (from about $8/month). The app's own limits cover the alpha: writes and bad tokens per address (an IPv6 /64 counts as one), new anonymous learners per address per day, per-learner spend, and a budget for all anonymous learners together. Add a WAF rate rule on CloudFront and Cognito before opening sign-ups to everyone.
-- **Backups are in the same account.** The nightly dumps are in another region and locked (D86), but a stolen account can still read them. Before the production release they move to a separate account (next-steps/deployment).
+- **Backups are in the same account.** The nightly dumps are in another region and locked (D86), but a stolen account can still read them. Before the production release they move to a separate account.
 - **Limits are counted in memory.** Fine with one API process; more need Redis (below).
 
 Growing doesn't change the app or its images:

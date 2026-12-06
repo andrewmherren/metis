@@ -8,8 +8,8 @@
 #   schedule      every day at 08:00 UTC (3 or 4 a.m. Eastern)
 #   alarm         no successful dump for a day -> ALERT_EMAIL
 #
-# Before the production release the bucket moves to a separate account
-# (next-steps/deployment). Restoring: docs/cloud/operations.md.
+# Before the production release the bucket moves to a separate account.
+# Restoring: docs/cloud/operations.md.
 
 resource "aws_s3_bucket" "backups" {
   provider            = aws.backup

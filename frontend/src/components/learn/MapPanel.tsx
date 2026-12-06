@@ -119,7 +119,7 @@ export default function MapPanel({
           />
         </>
       )}
-      {/* Separate labeled rows, so they don't run together (Drew's ToDo, TECH_SPEC D37). */}
+      {/* Separate labeled rows, so they don't run together (TECH_SPEC D37). */}
       <div className="map-facts small">
         {nextHint && (
           <div

@@ -22,7 +22,7 @@ const FOCUS_ZOOM = 1.6; // "Follow my place": close enough to read the labels
 const LABEL_CHARS = 26;
 const READABLE_SCALE = 0.6; // below this, only key labels are drawn (the rest are a blur)
 
-/** How the map frames itself (feedback #8): everything, or the learner's place in it. */
+/** How the map frames itself (learner feedback): everything, or the learner's place in it. */
 export type MapView = "fit" | "focus";
 
 // How essential a concept is to the subject (TECH_SPEC D24); like required vs elective courses.
@@ -89,7 +89,7 @@ export default function ConceptGraph({
         return existing;
       }
       // Start a new concept beside what it builds on, so it glides in instead of flying
-      // across the map and setting everything bouncing (feedback #11).
+      // across the map and setting everything bouncing (learner feedback).
       const parent = concept.prerequisites.map((p) => nodeCache.get(p)).find((p) => p?.x);
       const node: NodeObject<GraphNode> = parent
         ? {
@@ -141,7 +141,7 @@ export default function ConceptGraph({
         const current = currentKey ? nodeCache.get(currentKey) : undefined;
         if (view === "focus" && current?.x !== undefined && current.y !== undefined) {
           // Zoom first, at once: animating zoom and pan together cut the pan short, leaving
-          // the idea off-center (feedback #14). Then center it across, and up and down as
+          // the idea off-center (learner feedback). Then center it across, and up and down as
           // far as the map allows, so an idea at the bottom sits near the bottom edge
           // instead of leaving half the panel empty.
           graph.zoom(FOCUS_ZOOM, 0);
@@ -195,7 +195,7 @@ export default function ConceptGraph({
         onDagError={() => undefined}
         cooldownTicks={150}
         // Settle quickly and damp the motion: the map grows while concepts stream in, and
-        // each arrival reheats the layout (feedback #11).
+        // each arrival reheats the layout (learner feedback).
         d3AlphaDecay={0.05}
         // Keep redrawing: colors come from CSS variables at draw time, so a theme switch
         // shows at once, and the current idea's pulse animates (TECH_SPEC D25).

@@ -50,7 +50,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 "tests/conftest.py" = ["E402"]  # pins the model settings before the app is imported
 
 [tool.pyright]
-# Proves each implementation matches its Protocol (code review #11).
+# Proves each implementation matches its Protocol.
 include = ["app", "tests", "evals"]
 pythonVersion = "3.14"
 typeCheckingMode = "standard"
