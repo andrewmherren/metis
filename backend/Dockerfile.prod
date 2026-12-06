@@ -34,7 +34,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 WORKDIR /app
 USER app
 
-# One process: the limits and runtime-settings caches are per process (Deployment/03).
+# One process: the limits and runtime-settings caches are per process.
 # Migrations run first, under a lock (app/migrate.py). HOST defaults to loopback: on the
 # server the proxy beside it is the only way in.
 EXPOSE 8000

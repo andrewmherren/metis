@@ -13,8 +13,8 @@ Deploy rights follow from GitHub access, so lock GitHub down first.
 3. **Let AWS see which workflow is asking.** AWS trusts the Plan and Deploy workflows by their file names, which GitHub only puts in its sign-in token once this repository setting is changed. There's no page for it, so use the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`):
    ```bash
    echo '{"use_default":false,"include_claim_keys":["repo","context","job_workflow_ref"]}' \
-     | gh api -X PUT repos/andrewmherren/teacher/actions/oidc/customization/sub --input -
-   gh api repos/andrewmherren/teacher/actions/oidc/customization/sub   # check: use_default false
+     | gh api -X PUT repos/andrewmherren/metis/actions/oidc/customization/sub --input -
+   gh api repos/andrewmherren/metis/actions/oidc/customization/sub   # check: use_default false
    ```
 4. **Secrets and variables:** the repository > Settings > Secrets and variables > Actions.
 
@@ -79,7 +79,7 @@ Your organization signs in through IAM Identity Center, which lives in the **man
    docker compose run --rm -w /work/terraform/bootstrap terraform init
    docker compose run --rm -w /work/terraform/bootstrap terraform apply
    ```
-   Type `yes` when it asks. Each role trusts one workflow file on `main` of `andrewmherren/teacher`, which is why step 3 comes first. GitHub names the repository by its numeric ids in that check (`github_repository_ids` in `terraform/bootstrap/main.tf`); a failed sign-in in CloudTrail shows the exact name it sent. This is the only Terraform you run from your machine.
+   Type `yes` when it asks. Each role trusts one workflow file on `main` of `andrewmherren/metis`, which is why step 3 comes first. GitHub names the repository by its numeric ids in that check (`github_repository_ids` in `terraform/bootstrap/main.tf`); a failed sign-in in CloudTrail shows the exact name it sent. This is the only Terraform you run from your machine.
 
 ## C. Deploy (about an hour, mostly waiting)
 

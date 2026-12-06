@@ -32,7 +32,7 @@ class ConfigError(ValueError):
 
 class Settings(BaseSettings):
     # --- the app ---
-    app_name: str  # APP_NAME in .env; the product name is TBD, so it's never hardcoded
+    app_name: str  # APP_NAME in .env (Metis in production): never hardcoded
     environment: Environment = "dev"
     database_url: str = "postgresql+psycopg://app:app@db:5432/app"
     # Host names the API answers to (comma-separated). "*" only in development.

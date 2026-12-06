@@ -121,7 +121,7 @@ resource "aws_s3_bucket_policy" "state" {
 variable "github_repository" {
   description = "owner/name of the repository whose workflows may plan and deploy."
   type        = string
-  default     = "andrewmherren/teacher"
+  default     = "andrewmherren/metis"
 }
 
 # GitHub names the repository in the token's subject with its owner's and its own numeric
@@ -130,7 +130,8 @@ variable "github_repository" {
 variable "github_repository_ids" {
   description = "The repository as GitHub's OIDC subject names it: owner@<id>/name@<id>."
   type        = string
-  default     = "andrewmherren@9617845/teacher@1424700384"
+  # The repository's id: gh api repos/andrewmherren/metis --jq .id
+  default = "andrewmherren@9617845/metis@REPLACE_WITH_REPOSITORY_ID"
 }
 
 locals {

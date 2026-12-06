@@ -26,7 +26,7 @@ From then on, the tutor shows a short lesson, then asks you about it. Answer in 
 
 ## Do I need an account?
 
-You can try it without one: you can make 2 courses, and they stay in this browser. With a free account you can make up to 20, pick up on any device, share courses, change your settings and send us feedback. Choose **Create account** at the top right; courses you've started come with you.
+If the app allows it, you can try it without one: you can make 2 courses, and they stay in this browser. With a free account you can make up to 20, pick up on any device, share courses, change your settings and send us feedback. Choose **Create account** at the top right; courses you've started come with you.
 
 Right now the app may be **invite only**. If so, you'll need an invitation: create your account with the email it was sent to.
 

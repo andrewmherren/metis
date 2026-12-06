@@ -45,6 +45,20 @@ def test_standard_level_records_metadata_but_not_learner_text():
     audit.configure(audit.NullSink(), audit.AuditLevel.OFF)
 
 
+def test_standard_level_leaves_out_every_id():
+    sink = audit.MemorySink()
+    audit.configure(sink, audit.AuditLevel.FULL)
+    learner, cid, lid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    path = f"/api/curricula/{cid}/lessons/{lid}"
+    with bind(level=audit.AuditLevel.STANDARD, learner_id=learner, curriculum_id=cid):
+        audit.record(audit.Kind.REQUEST, f"POST {path} → 200", lesson_id=lid, data={"path": path})
+    [event] = sink.events
+    assert (event.learner_id, event.curriculum_id, event.lesson_id) == (None, None, None)
+    assert event.summary == "POST /api/curricula/<id>/lessons/<id> → 200"
+    assert event.data == {"path": "/api/curricula/<id>/lessons/<id>"}
+    audit.configure(audit.NullSink(), audit.AuditLevel.OFF)
+
+
 def test_off_records_nothing():
     sink = audit.MemorySink()
     audit.configure(sink, audit.AuditLevel.OFF)

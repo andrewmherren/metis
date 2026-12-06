@@ -4,7 +4,7 @@ Every model call and web search is recorded per learner, with its tokens and cos
 `model_usage`. Before each call, the learner's spend today and everyone's spend today are
 checked against the `UsagePolicy`: past a learner's cap they're asked to come back tomorrow
 (or make an account); past the whole app's budget every call is refused, a kill switch for
-runaway cost. The usage table also feeds the usage report (python -m app.accounts.usage).
+runaway cost. The usage table also feeds the usage report (python -m app.accounts.usage_report).
 
 `MeteredLLM` and `MeteredResearcher` are decorators, like `AuditedLLM`: the tutor never
 knows it's being metered.

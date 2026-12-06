@@ -42,7 +42,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* The topic box grows with what's typed, up to a point (feedback #10). */
+/* The topic box grows with what's typed, up to a point (learner feedback). */
 .topic-form textarea {
   field-sizing: content;
   min-height: 2.6rem;

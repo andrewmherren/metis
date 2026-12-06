@@ -8,7 +8,7 @@ You stay signed in on that device, with the app open or not, until:
 - you haven't used the app there for **a week**, or
 - it's been **two weeks** since you signed in.
 
-Then the app signs you out and a note at the top says why; sign in again to carry on. Signing out yourself (account menu > **Sign out**) works any time, and is worth doing on a shared computer.
+Then the app signs you out and a note at the top says why; sign in again to carry on. Signing out yourself (account menu > **Log out**) works any time, and is worth doing on a shared computer.
 
 ## The account menu
 
@@ -42,17 +42,17 @@ You're then signed out everywhere, and each sign-in asks for a code.
 
 Account menu > **Activity log** decides what the app may record to help fix problems you run into:
 - **Off** (the default): nothing about your learning.
-- **Anonymous:** what the app decided and why (which idea came next, scores), but nothing you typed.
+- **Anonymous:** what the app decided and why (which idea came next, scores), but nothing you typed and nothing that says it was you.
 - **Full:** everything, including your answers, so a problem can be reproduced exactly. Kept for 14 days.
 
-Turning it down deletes what was recorded so far.
+Turning it down deletes what was recorded about you so far. What Anonymous recorded can't be traced to you, and it's deleted after 14 days.
 
 ## Feedback
 
 **💬 Feedback** (bottom corner, or in the lesson bar on a phone) sends us a note: what worked, what didn't. Choose what comes with it:
-- **None:** just your note.
+- **None:** just your note, and which screen you sent it from.
 - **Anonymous:** what was on screen and where you were in your course, without anything you typed or who you are.
-- **Full:** everything about the moment, including your recent answers and your account, so we can reproduce it and reply.
+- **Full:** everything about the moment, including your recent answers and your account, so we can reproduce it and follow up with you.
 
 You need an account to send feedback.
 

@@ -36,7 +36,7 @@ Everything runs in Docker, the same way in CI (`.github/workflows/ci.yml`) and o
 
 ## Rules
 
-- A test that fails because a feature is incomplete stays failing, or is skipped with a reason naming what's missing. Never work around it (ENGINEERING_STYLE).
+- A test that fails because a feature is incomplete stays failing, or is skipped with a reason naming what's missing. Never work around it (`.claude/rules/engineering-style.md`).
 - New endpoint: add it to `test_authorization.py`.
 - New model task: a canned answer in `tutor/fake_llm.py`, or the API and e2e tests can't reach it.
 - New screen or flow: an e2e test through it.

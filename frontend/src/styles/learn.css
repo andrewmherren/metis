@@ -308,7 +308,7 @@
   }
 
   /* The app's top bar gives its room to the conversation; the lesson bar has the account
-     menu instead (feedback note). */
+     menu instead (learner feedback). */
   .app:has(.learn) .app-header {
     display: none;
   }
@@ -440,7 +440,7 @@
   }
 
   /* Answer/Ask and Next lesson share a row; "Move on anyway", when it shows, goes under
-     them instead of pushing Next lesson down (feedback note). */
+     them instead of pushing Next lesson down (learner feedback). */
   .learn-main .lesson-bar-row {
     gap: 0.4rem 0.5rem;
   }

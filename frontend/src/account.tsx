@@ -167,7 +167,7 @@ function SignedInLearner({
     <Learner
       canSignIn
       signIn={() => void auth.signinRedirect()}
-      // Straight to the sign-up form, not the sign-in page (feedback note): Keycloak's with
+      // Straight to the sign-up form, not the sign-in page (learner feedback): Keycloak's with
       // prompt=create, Cognito's at its own address.
       signUp={() =>
         void (config.provider === "keycloak"

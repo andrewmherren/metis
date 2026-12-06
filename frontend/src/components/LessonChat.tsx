@@ -95,7 +95,7 @@ export default function LessonChat({
 
   // A new lesson opens at its start, so a long one isn't read from the bottom up. The chat
   // follows the newest message once the learner has replied, or scrolled down to it; scrolling
-  // back up stops that (feedback note).
+  // back up stops that (learner feedback).
   const following = useRef(false);
   useEffect(() => {
     following.current = false;

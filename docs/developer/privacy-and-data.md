@@ -5,16 +5,16 @@ What the app records about people, who decides, and how it goes away. Tables and
 ## The audit trail (D20, D27)
 
 What the app did and why, for reconstructing odd behavior.
-- **Each learner chooses the level** (account menu > Activity log): Off (default), Anonymous (decisions and scores, nothing typed: lengths instead), Full (everything, prompts and output included). Outside a learner's request nothing is recorded.
+- **Each learner chooses the level** (account menu > Activity log): Off (default), Anonymous (decisions and scores, nothing typed: lengths instead; no learner, map or lesson ids, in the columns or in paths and summaries), Full (everything, prompts and output included). Outside a learner's request nothing is recorded.
 - **Recorded:** model calls (`AuditedLLM`), engine decisions (the pick and what it was picked from), check results, learner actions, map generation, state-changing requests, and errors with tracebacks.
 - **Context:** one `AuditContext` per request (`audit/context.py`) carries the request, learner, map and lesson ids into deep code and into background jobs.
 - **Sinks:** `AuditSink` writes each event in its own transaction, so events survive a rollback; a failure to record never breaks the request.
 - **Reading it:** `python -m app.audit.review notes | note <id> | recent | resolve` locally; in production, the Feedback tab's exports (D49).
-- **Turning it down deletes** what it had recorded (D69 G6).
+- **Turning it down deletes** what it had recorded under the learner's id (D69 G6). Anonymous events carry none, so they stay until the 14-day purge.
 
 ## Feedback notes (D29, D40, D49)
 
-Accounts send notes with the Feedback button and choose the context: None, Anonymous (the screen and a snapshot of their map with their words reduced to lengths), or Full (with ids, so the audit trail can be replayed). Notes are product data in `feedback`, not purged with the trail.
+Accounts send notes with the Feedback button and choose the context: None (the note and the page, with ids as `<id>`), Anonymous (the screen and a snapshot of their map with their words reduced to lengths), or Full (with ids, so the audit trail can be replayed). Notes are product data in `feedback`, not purged with the trail.
 
 Exports for Claude come in two levels, because a note is text anyone with an account wrote:
 - **Safe** (default): only what the app recorded, with concept keys as stand-ins (`k1`) and other text as lengths. Nothing in it can carry instructions.
@@ -25,7 +25,7 @@ Exports for Claude come in two levels, because a note is text anyone with an acc
 
 The web app reports its own errors (`frontend/src/lib/errorReport.ts`, `ErrorBoundary`) to `POST /api/client-errors`.
 - **Sent:** the kind (window error, unhandled promise, crash while drawing), the error's message and stack, the page's path and the build. Never page content or anything typed. At most 5 per page load, each distinct error once; browser extensions' errors are ignored.
-- **Kept:** the API log line (kind, path, build, browser name and major version, the message's first 200 characters), 30 days, which the `client-errors` alarm watches. The audit trail, at the learner's own level: off by default; message and stack only at Full. The API strips queries from pages and stack URLs, and drops reports past 10 a minute per address.
+- **Kept:** the API log line (kind, path with ids as `<id>`, build, browser name and major version), 30 days, which the `client-errors` alarm watches. Path and build are cut to letters, digits and `/._-`, so a report can't forge another alarm's phrase. The audit trail, at the learner's own level: off by default; message and stack only at Full. The API strips queries from pages and stack URLs, and drops reports past 10 a minute per address.
 - The Privacy Policy says so (D85).
 
 ## Personal information in what learners send (D62)

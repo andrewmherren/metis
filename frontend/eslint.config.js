@@ -1,4 +1,4 @@
-// Frontend lint (code review #11): TypeScript-aware rules plus React hook rules.
+// Frontend lint: TypeScript-aware rules plus React hook rules.
 import js from "@eslint/js";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";

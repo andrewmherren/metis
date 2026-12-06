@@ -35,7 +35,7 @@ def test_full_context_keeps_everything_to_reproduce_and_follow_up(client, sessio
     cid, lesson_id = in_a_lesson
     row = session.get(FeedbackRow, send(client, "full", cid, lesson_id))
     assert (str(row.curriculum_id), str(row.lesson_id)) == (cid, lesson_id)
-    assert row.learner_id is not None
+    assert row.learner_id is not None and row.page == f"/learn/{cid}"
     snapshot = row.context["snapshot"]
     assert snapshot["topic"] == "stock investing"
     assert GOOD in [m["text"] for m in snapshot["open_session"]["messages"]]
@@ -53,6 +53,7 @@ def test_anonymous_context_keeps_the_state_but_nothing_typed_or_identifying(
     assert GOOD not in str(row.context)
     assert "lesson_id" not in snapshot["open_session"]
     assert "lessonId" not in row.context["client"]
+    assert row.page == "/learn/<id>"
 
 
 def test_no_context_is_just_the_note(client, session, in_a_lesson):
@@ -60,6 +61,7 @@ def test_no_context_is_just_the_note(client, session, in_a_lesson):
     row = session.get(FeedbackRow, send(client, "none", cid, lesson_id))
     assert row.context == {}
     assert (row.learner_id, row.curriculum_id) == (None, None)
+    assert row.page == "/learn/<id>"
     assert row.text.startswith("The second question")
 
 

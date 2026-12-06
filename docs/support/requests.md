@@ -16,7 +16,7 @@ Self-service: Account and security > **Your data** > **Download my data**. It's 
 
 - **Self-service:** Account and security > Your data > **Delete my account…**, confirmed by typing their email.
 - **For them** (they asked, from the account's email): Admin > Users > find them > **Delete** > confirm.
-- Either way: their maps, progress, notes, activity and sign-in go at once; backups clear within 7 days. The security log keeps the events without their email.
+- Either way: their maps, progress, notes, activity and sign-in go at once; backups clear within 30 days. The security log keeps the events without their email.
 - The first admin's account (`ADMIN_EMAIL`) can't be deleted this way.
 
 ## Correct their data

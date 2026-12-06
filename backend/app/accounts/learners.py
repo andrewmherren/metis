@@ -5,8 +5,8 @@
 - An anonymous learner is a random token in an HttpOnly cookie, created when they first make
   something. Only its SHA-256 is stored, like a session id.
 - Everyone else is a visitor who owns nothing yet.
-Signing in moves the anonymous learner's maps into the account, and the first account
-claims any maps made before accounts existed.
+Signing in moves the anonymous learner's maps into the account. Maps from before accounts
+existed are claimed by an operator command, never on sign-in (review S9).
 """
 
 import hashlib

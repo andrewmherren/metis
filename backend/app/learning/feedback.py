@@ -1,5 +1,6 @@
 """Feedback from learners, with the context they chose to share (TECH_SPEC D29)."""
 
+import re
 import uuid
 from typing import Any
 
@@ -10,6 +11,7 @@ from app.learning.errors import NotFound
 from app.models import FeedbackRow
 
 MAX_PAGE_LENGTH = 300
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
 class Feedback(UseCase):
@@ -40,7 +42,8 @@ class Feedback(UseCase):
         row = FeedbackRow(
             created_at=self._clock(),
             text=text,
-            page=page[:MAX_PAGE_LENGTH],
+            # Below Full, the page without its ids: a map's id leads to its owner.
+            page=(page if full else _UUID.sub("<id>", page))[:MAX_PAGE_LENGTH],
             context_level=level.value,
             learner_id=self._owner if full else None,
             curriculum_id=curriculum_id if full else None,

@@ -10,7 +10,7 @@
 - `DailyLimit`: new anonymous learners per address per day (review S20).
 
 All count in this process's memory. With several server processes each counts its own;
-Stage 2 moves them to Redis or the edge (next-steps/deployment).
+Stage 2 moves them to Redis or the edge.
 """
 
 import ipaddress
