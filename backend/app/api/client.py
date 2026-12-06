@@ -149,13 +149,14 @@ def report_client_error(
         return
     page = client_errors.page_path(body.page)
     browser = client_errors.browser(request.headers.get("user-agent", ""))
+    # Only values the browser can't use to forge another alarm's phrase: the message and
+    # stack go to the audit trail alone, at the learner's own level.
     logger.warning(
-        "Client error: %s on %s (build %s, %s): %s",
+        "Client error: %s on %s (build %s, %s)",
         body.kind,
-        page,
-        body.build,
+        client_errors.log_safe(page),
+        client_errors.log_safe(body.build),
         browser,
-        body.message.replace("\n", " ")[:200],
     )
     try:
         cookie = request.cookies.get(cookie_name(get_settings().cookie_secure))

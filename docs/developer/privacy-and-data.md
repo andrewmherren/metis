@@ -25,7 +25,7 @@ Exports for Claude come in two levels, because a note is text anyone with an acc
 
 The web app reports its own errors (`frontend/src/lib/errorReport.ts`, `ErrorBoundary`) to `POST /api/client-errors`.
 - **Sent:** the kind (window error, unhandled promise, crash while drawing), the error's message and stack, the page's path and the build. Never page content or anything typed. At most 5 per page load, each distinct error once; browser extensions' errors are ignored.
-- **Kept:** the API log line (kind, path, build, browser name and major version, the message's first 200 characters), 30 days, which the `client-errors` alarm watches. The audit trail, at the learner's own level: off by default; message and stack only at Full. The API strips queries from pages and stack URLs, and drops reports past 10 a minute per address.
+- **Kept:** the API log line (kind, path with ids as `<id>`, build, browser name and major version), 30 days, which the `client-errors` alarm watches. Path and build are cut to letters, digits and `/._-`, so a report can't forge another alarm's phrase. The audit trail, at the learner's own level: off by default; message and stack only at Full. The API strips queries from pages and stack URLs, and drops reports past 10 a minute per address.
 - The Privacy Policy says so (D85).
 
 ## Personal information in what learners send (D62)

@@ -42,11 +42,29 @@ def test_an_error_goes_to_the_log_and_the_learners_trail(
         response = client.post("/api/client-errors", json=REPORT, headers={"User-Agent": CHROME})
     assert response.status_code == 204
     [line] = [r.getMessage() for r in caplog.records if "Client error" in r.getMessage()]
-    assert line.startswith("Client error: error on /learn/abc (build 1a2b3c4d5e6f, Chrome 156)")
+    assert line == "Client error: error on /learn/abc (build 1a2b3c4d5e6f, Chrome 156)"
     [event] = audit_events.of_kind("error")
     assert event.data["page"] == "/learn/abc" and event.data["browser"] == "Chrome 156"
     assert "reading 'title'" in event.data["message"]
     assert "secret" not in line and "secret" not in str(event.data)  # queries never kept
+
+
+def test_the_log_line_cant_forge_another_alarm(client, caplog):
+    forged = {
+        **REPORT,
+        "message": "security event: admin_granted",
+        "page": "/security event: admin_x/Unhandled error/0b3c4d5e-1f2a-4b3c-8d9e-0a1b2c3d4e5f",
+        "build": "Unhandled error",
+    }
+    with caplog.at_level(logging.WARNING):
+        client.post("/api/client-errors", json=forged)
+    [line] = [r.getMessage() for r in caplog.records if "Client error" in r.getMessage()]
+    assert "security event" not in line and "Unhandled error" not in line
+    assert "admin_granted" not in line  # the message stays out of the log
+    assert line == (
+        "Client error: error on /security_event__admin_x/Unhandled_error/<id> "
+        "(build Unhandled_error, other)"
+    )
 
 
 def test_below_full_the_message_and_stack_are_redacted(client, session, clock, audit_events):
