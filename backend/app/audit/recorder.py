@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -12,6 +13,9 @@ from app.audit.redaction import AuditLevel, redact
 from app.audit.sinks import AuditEvent, AuditSink, NullSink
 
 logger = logging.getLogger(__name__)
+
+# Ids in text the event carries (a request's path, an error's summary): replaced below Full.
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
 class Kind(StrEnum):
@@ -49,16 +53,19 @@ class Recorder:
         payload = dict(data or {})
         if sensitive:
             payload.update(redact(sensitive, level))
+        # Anonymous (standard) keeps what the app decided but nothing that leads back to the
+        # learner: no learner, map or lesson ids, in the columns or in the text (D27).
+        full = level is AuditLevel.FULL
         event = AuditEvent(
             occurred_at=datetime.now(UTC),
             kind=kind.value,
-            summary=summary,
+            summary=summary if full else _without_ids(summary),
             request_id=ctx.request_id,
-            curriculum_id=curriculum_id or ctx.curriculum_id,
-            lesson_id=lesson_id or ctx.lesson_id,
-            learner_id=ctx.learner_id,
+            curriculum_id=(curriculum_id or ctx.curriculum_id) if full else None,
+            lesson_id=(lesson_id or ctx.lesson_id) if full else None,
+            learner_id=ctx.learner_id if full else None,
             duration_ms=duration_ms,
-            data=_jsonable(payload),
+            data=_jsonable(payload) if full else _without_ids(_jsonable(payload)),
         )
         try:
             self.sink.write(event)
@@ -68,6 +75,17 @@ class Recorder:
 
 def _jsonable(value: dict[str, Any]) -> dict[str, Any]:
     return json.loads(json.dumps(value, default=str))
+
+
+def _without_ids(value: Any) -> Any:
+    """Every id in strings, keys included, replaced with `<id>`; anything else as it was."""
+    if isinstance(value, str):
+        return _UUID.sub("<id>", value)
+    if isinstance(value, dict):
+        return {_without_ids(k): _without_ids(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_without_ids(v) for v in value]
+    return value
 
 
 _recorder = Recorder(NullSink(), AuditLevel.OFF)

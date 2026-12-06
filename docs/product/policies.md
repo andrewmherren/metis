@@ -46,7 +46,7 @@ There's no paid plan yet (D8).
 
 - **What learners type goes to the AI provider** (Anthropic in production) to be answered. It's under Anthropic's standard commercial terms and data processing addendum: no training on it, deleted within 30 days (up to 2 years if flagged for a usage-policy violation). The privacy policy says so, and that there are no negotiated terms, so learners still shouldn't enter private information. Copies of the agreements as accepted are kept outside git, in `legal/service_agreements/`.
 - **The app asks before sending** text that looks like an email, phone number, card number, ID number or password, and offers to send it without (D62).
-- **The activity log is the learner's choice:** Off, Anonymous (decisions, nothing typed) or Full. Turning it down deletes what it recorded.
+- **The activity log is the learner's choice:** Off, Anonymous (decisions, nothing typed, no ids) or Full. Turning it down deletes what it recorded about them.
 - **Engagement is counted in minutes only**, never what was done, and seen by admins only as totals (D70).
 - **No advertising or tracking cookies.** The browser keeps the sign-in and when it was last used, the theme and unsent drafts.
 - **Learners can download everything or delete their account** at any time, from Account and security.

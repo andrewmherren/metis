@@ -5,12 +5,12 @@ What the app records about people, who decides, and how it goes away. Tables and
 ## The audit trail (D20, D27)
 
 What the app did and why, for reconstructing odd behavior.
-- **Each learner chooses the level** (account menu > Activity log): Off (default), Anonymous (decisions and scores, nothing typed: lengths instead), Full (everything, prompts and output included). Outside a learner's request nothing is recorded.
+- **Each learner chooses the level** (account menu > Activity log): Off (default), Anonymous (decisions and scores, nothing typed: lengths instead; no learner, map or lesson ids, in the columns or in paths and summaries), Full (everything, prompts and output included). Outside a learner's request nothing is recorded.
 - **Recorded:** model calls (`AuditedLLM`), engine decisions (the pick and what it was picked from), check results, learner actions, map generation, state-changing requests, and errors with tracebacks.
 - **Context:** one `AuditContext` per request (`audit/context.py`) carries the request, learner, map and lesson ids into deep code and into background jobs.
 - **Sinks:** `AuditSink` writes each event in its own transaction, so events survive a rollback; a failure to record never breaks the request.
 - **Reading it:** `python -m app.audit.review notes | note <id> | recent | resolve` locally; in production, the Feedback tab's exports (D49).
-- **Turning it down deletes** what it had recorded (D69 G6).
+- **Turning it down deletes** what it had recorded under the learner's id (D69 G6). Anonymous events carry none, so they stay until the 14-day purge.
 
 ## Feedback notes (D29, D40, D49)
 

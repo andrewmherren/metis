@@ -42,10 +42,10 @@ You're then signed out everywhere, and each sign-in asks for a code.
 
 Account menu > **Activity log** decides what the app may record to help fix problems you run into:
 - **Off** (the default): nothing about your learning.
-- **Anonymous:** what the app decided and why (which idea came next, scores), but nothing you typed.
+- **Anonymous:** what the app decided and why (which idea came next, scores), but nothing you typed and nothing that says it was you.
 - **Full:** everything, including your answers, so a problem can be reproduced exactly. Kept for 14 days.
 
-Turning it down deletes what was recorded so far.
+Turning it down deletes what was recorded about you so far. What Anonymous recorded can't be traced to you, and it's deleted after 14 days.
 
 ## Feedback
 

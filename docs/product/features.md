@@ -66,7 +66,7 @@ An anonymous learner is someone using the app without an account; their maps liv
 | Two-step sign-in | An authenticator app, set up in the app with a QR code. Required for admins | | D44, D48 |
 | Settings menu | Theme, activity log level, My courses, maps used | | D34 |
 | Account and security | Tabs: Sign-in (password, two-step), Recent activity, Invites, Terms and privacy, Your data | | D52, D68 |
-| Activity log level | Off (default), Anonymous, Full: what the app may record for troubleshooting. Turning it down deletes the past | Per account | D27, D69 |
+| Activity log level | Off (default), Anonymous, Full: what the app may record for troubleshooting. Turning it down deletes what was recorded about them; Anonymous events carry no ids | Per account | D27, D69 |
 | Download my data | Everything held about the account, as a file | | D52 |
 | Delete my account | Everything, including the sign-in; confirmed by typing the email | | D52 |
 | Invite someone | Up to 10 open invites, from the Account page. The email names them by their address; an admin's invite comes from the app. Its **Join** button opens the sign-up form, where they type the invited address (signed in already: the start page). The link doesn't carry the address: Cognito's form can't be filled in, and it would leak into browser history | Flag: invites | D56, D74 |
