@@ -1,6 +1,8 @@
 # Security Review: AWS Deployment and Current Code (2026-10-18)
 
-Scope: the repo at `27b12f0`. It covers `terraform/` (bootstrap and app), `deploy/`, both GitHub workflows, the prod images, and the backend and frontend as they stand after D38–D43 (admin dashboard, model-key vault, Cognito, CloudFront). Lenses: OWASP Top 10 (2021), OWASP LLM Top 10, AWS Well-Architected security pillar, and GitHub Actions hardening guidance.
+> **Who ran it:** Claude (Claude Code, the agent that builds this app), at Drew's request, on code it had largely written itself. By reading `terraform/`, `deploy/`, the workflows and the images, with pip-audit and npm audit. Not an independent assessment.
+
+Scope: the repo as of 2026-10-18, after D43 (deploying from GitHub Actions). It covers `terraform/` (bootstrap and app), `deploy/`, both GitHub workflows, the prod images, and the backend and frontend as they stand after D38–D43 (admin dashboard, model-key vault, Cognito, CloudFront). Lenses: OWASP Top 10 (2021), OWASP LLM Top 10, AWS Well-Architected security pillar, and GitHub Actions hardening guidance.
 
 Numbering continues from the [architecture and security review](2026-10-18-architecture-security-review.md) (S1–S15), so commits can cite "review S16".
 
@@ -43,7 +45,7 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
 - D43 already defers SHA pinning. It's listed here as High because of what the job holds.
 - Fix, in order of value:
   1. **Build the web app in its own job with no `id-token` permission.** Upload `frontend/dist` as an artifact, and let the deploy job only download it and `aws s3 sync`. Also add `--ignore-scripts` to `npm ci` (check whether esbuild still installs; if it doesn't, run `npm rebuild esbuild`).
-  2. Pin every action to a full commit SHA, with the tag as a comment. Let Dependabot's `github-actions` ecosystem keep them current (Deployment/07).
+  2. Pin every action to a full commit SHA, with the tag as a comment. Let Dependabot's `github-actions` ecosystem keep them current.
   3. Narrow what any one run can do. Split the role into **plan** (`ReadOnlyAccess` plus the state bucket) and **apply** (admin). Most runs are `plan`. Add a permissions boundary to the apply role that denies `iam:CreateUser`, `iam:CreateAccessKey` outside `teacher-*`, `organizations:*` and `account:*`.
 
 ---
@@ -67,7 +69,7 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
   - point it at internal addresses (SSRF from the API process; the metadata service is blocked for it, see S19)
 - The other powers are large too: invite-only off, budgets raised, the feedback and audit timelines.
 - Fix:
-  - **Turn on TOTP for the admin account now** (manual step in NextSteps).
+  - **Turn on TOTP for the admin account now** (a manual step).
   - Then enforce it. Either set `mfa_configuration = "ON"` (every account; TOTP needs no SMS cost), or put admins in a Cognito group with an MFA-required app client. Check the `cognito:groups` claim in `promote_admin` / `Admin.__init__`.
   - Take `openai_base_url` out of the dashboard (env/Terraform only), or tie the stored key to the host it was saved for: changing the host clears the key, so it must be re-entered.
   - Require `https://` for base URLs in prod (a `Settings` validator).
@@ -93,7 +95,7 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
 - Fix (before turning invite-only off):
   - Key the limiter on the /64 for IPv6 (and the full address for IPv4).
   - Add a cap on new anonymous learners per address per day, and a separate (smaller) app-wide budget for anonymous spend, so accounts keep working when anonymous use is exhausted.
-  - Switch Cognito to SES (`email_sending_account = "DEVELOPER"`), and consider AWS WAF on the Cognito pool and CloudFront with a rate-based rule (~$8/month, already noted in DEPLOY.md). That's the point where it pays off.
+  - Switch Cognito to SES (`email_sending_account = "DEVELOPER"`), and consider AWS WAF on the Cognito pool and CloudFront with a rate-based rule (~$8/month, already noted in the deployment guide). That's the point where it pays off.
 
 ---
 
@@ -132,7 +134,7 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
 
 ### S25. Server OS and base images aren't patched automatically
 
-- `ignore_changes = [ami]`, plus "updates arrive by replacing the server" (DEPLOY.md), means the OS stays on its launch image until someone remembers.
+- `ignore_changes = [ami]`, plus "updates arrive by replacing the server" (the deployment guide), means the OS stays on its launch image until someone remembers.
 - Base images are tags, not digests: `python:3.12-slim-bookworm`, `ghcr.io/astral-sh/uv:…`, `caddy:2.10.2-alpine`, `postgres:17.6-alpine`. ECR basic scanning reports findings, but nothing reads them.
 - Fix:
   - a monthly calendar step to `-replace` the server (or SSM Patch Manager on a maintenance window)
@@ -148,7 +150,7 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
 ### S27. Backups live in the same account, deletable by the deploy role
 
 - DLM snapshots stay in the same account and region. Any admin principal, including the deploy role (S16, S17), can delete the volume's snapshots along with everything else. Ransomware-style deletion is the main threat to a one-server design.
-- Fix (when there's real learner data): AWS Backup with a vault lock (compliance mode) for the data volume, or a cross-region copy in the DLM policy. Also test a restore once and write it in DEPLOY.md.
+- Fix (when there's real learner data): AWS Backup with a vault lock (compliance mode) for the data volume, or a cross-region copy in the DLM policy. Also test a restore once and write it in the deployment guide.
 
 ---
 
@@ -195,12 +197,12 @@ Numbering continues from the [architecture and security review](2026-10-18-archi
 
 ## Resolution (2026-10-18)
 
-Fixed in the commit after `27b12f0`, recorded as TECH_SPEC D44.
+Fixed the same day, before the first deploy; recorded as TECH_SPEC D44.
 
 | # | Status | What changed |
 |---|---|---|
 | S16 | Fixed | The web app and images build in jobs with no AWS access (`npm ci --ignore-scripts`). Every action is pinned to a commit, with Dependabot. Separate plan (read-only) and deploy roles; the deploy role has a permissions boundary. |
-| S17 | Fixed (repository settings: Drew) | Each role trusts one workflow file on `main` (`job_workflow_ref` in the OIDC subject). Free private repository: no `production` environment. 2FA and a ruleset on `main` are manual. |
+| S17 | Fixed (repository settings: Drew) | Each role trusts one workflow file on `main` (`job_workflow_ref` in the OIDC subject). No `production` environment with a reviewer yet. 2FA and a ruleset on `main` are manual. |
 | S18 | Fixed | Admin tools require an enrolled authenticator (Cognito `GetUser`), set up from the account menu. `OPENAI_BASE_URL` is infrastructure only, and every URL setting must be https in prod. |
 | S19 | Fixed | Caddy runs as uid 10002 on 8443, and Postgres as its own user. The server role is denied `/teacher/*` parameters. |
 | S20 | Fixed (WAF deferred) | IPv6 /64 keying, new anonymous learners per address per day, a separate anonymous budget, and Cognito email through SES once SES is out of its sandbox. |
@@ -208,8 +210,8 @@ Fixed in the commit after `27b12f0`, recorded as TECH_SPEC D44.
 | S22 | Fixed | Caddy's log filter drops `X-Origin-Verify`, `Cloudfront-Viewer-Address`, `Cookie` and `Authorization`. No rotation needed: never deployed. |
 | S23 | Fixed | DNS-01 through Route 53 with a task role scoped to the challenge record. Port 80 is closed. |
 | S24 | Fixed | CloudTrail, GuardDuty, an SNS topic, and alarms for admin changes, two-step enrolments, 500s, root sign-ins, GuardDuty findings and image findings. |
-| S25 | Fixed | Digests pinned, Dependabot added, and a monthly server replacement in DEPLOY.md. |
+| S25 | Fixed | Digests pinned, Dependabot added, and a monthly server replacement ([operations](../cloud/operations.md)). |
 | S26 | Fixed | Audit events carry `learner_id`, and a note's timeline is limited to its sender. |
-| S27 | Deferred | Until there's learner data worth protecting (DEPLOY.md > Limits). |
+| S27 | Partly (D86) | Nightly dumps go to a bucket in another region, locked against deletion for 30 days. It's in the same account, so a stolen account can still read them. |
 | S28 | Fixed | Header middleware order, health hides the provider in prod, the `__Host-learner` cookie, CSP `img-src 'self' data:`, and a `Permissions-Policy`. |
 

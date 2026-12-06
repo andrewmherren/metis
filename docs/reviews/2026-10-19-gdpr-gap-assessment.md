@@ -1,6 +1,8 @@
 # GDPR gap assessment (2026-10-19)
 
-The app's processing of personal data checked against the EU GDPR, with the processor agreements it needs. It covers the code at `8a4e293` and `terraform/app`. **This isn't legal advice:** have a privacy lawyer review it before sign-ups open to the public.
+> **Who ran it:** Claude (Claude Code, the agent that builds this app), at Drew's request, on code it had largely written itself. By reading the code, the Terraform and the providers' published terms. Not an independent assessment.
+
+The app's processing of personal data checked against the EU GDPR, with the processor agreements it needs. It covers the code as of 2026-10-19 and `terraform/app`. **This isn't legal advice:** have a privacy lawyer review it before sign-ups open to the public.
 
 Severity: **High** blocks serving EU users · **Medium** needed for compliance, not urgent while the app is invite only · **Low** good practice.
 
@@ -168,7 +170,7 @@ If that account is a consumer Pro or Max plan, the consumer terms apply, not the
 ## 6. Recommended order
 
 **Option A: comply (before inviting anyone in the EU/UK, or opening sign-ups)**
-1. Confirm and file the AWS and Anthropic DPAs; decide on OpenAI (G4, §5). *Manual: [NextSteps/02-gdpr-agreements.md](../../NextSteps/02-gdpr-agreements.md).*
+1. Confirm and file the AWS and Anthropic DPAs; decide on OpenAI (G4, §5). *A manual step for Drew.*
 2. Fix deletion (G5) and consent withdrawal (G6). Code, about a day with tests.
 3. Privacy notice, terms with a minimum age, and agreement at first sign-in (G1, G2, G7).
 4. Art. 30 record, screenings and breach runbook (G3, G8, G9). Documents only.

@@ -1060,7 +1060,7 @@ Left out of the October sweep (D77–D84): a major version can't start on the pr
 - `postgres:18.6-alpine`, pinned by digest in `ecs.tf` and `docker-compose.yml`, the same version as the backup image's `pg_dump` (D86).
 
 ### D94. Image findings: fix what has a fix, wait for Debian on the rest: **Decided** (2026-11-01)
-ECR's scan of the API image (`40ceda7`) found 8 high, 15 medium and 4 low. A local Trivy scan of the same build split them in two:
+ECR's scan of the API image (2026-11-01) found 8 high, 15 medium and 4 low. A local Trivy scan of the same build split them in two:
 - **Python packages with fixes** (urllib3, msgpack, setuptools): pip's own vendored copies, in the base image. Nothing runs pip at run time (uv builds the virtualenv), so `Dockerfile.prod` uninstalls it. That clears all of them.
 - **Debian packages with no fix yet** (util-linux, glibc, systemd libraries, ncurses, sqlite, perl and others): the build already upgrades OS packages, so each deploy takes Debian's fixes once they exist. Most are tools the API never runs, in a container that runs as a non-root user with no shell exposed.
 - *Alternatives for later:* a smaller runtime base (Alpine's `python:3.14-alpine` with the uv Alpine build stage, or a distroless image) would drop most of these packages altogether, at the cost of musl wheels or a Python version behind ours. Not now: it's a bigger change, and Debian fixes arrive with the next deploy. Revisit if a finding in something the API does use (glibc, zlib, OpenSSL) stays unfixed for long.

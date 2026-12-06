@@ -1,6 +1,8 @@
 # Architecture & Security Review (2026-10-18)
 
-Scope: whole repo at `6de5a5d` (backend, frontend, compose, Keycloak realm, tests, docs). Lenses: maintainability, flexibility, expandability, onboarding; OWASP Top 10 (2021) plus OWASP LLM Top 10; general bugs.
+> **Who ran it:** Claude (Claude Code, the agent that builds this app), at Drew's request, on code it had largely written itself. By reading the code, with probes against the local stack and its database. Not an independent assessment.
+
+Scope: the whole repo as of 2026-10-18, before the fixes below (backend, frontend, compose, Keycloak realm, tests, docs). Lenses: maintainability, flexibility, expandability, onboarding; OWASP Top 10 (2021) plus OWASP LLM Top 10; general bugs.
 
 Findings are numbered (**B** bugs, **S** security, **A** architecture) so commits and TECH_SPEC entries can cite them, e.g. "review S1".
 
@@ -287,3 +289,34 @@ OWASP A06 / A08.
 ### A11. Error codes, not message strings
 
 - Domain exceptions carry learner-facing English that goes straight to `detail`. Use codes plus `wording.py` (as `WhyCode` already does). That fixes S6 and makes i18n possible later.
+
+---
+
+## Resolution (2026-10-18)
+
+Recorded as TECH_SPEC D35; the deployment items as D44 ([AWS security review](2026-10-18-aws-security-review.md)).
+
+| # | Status | What changed |
+|---|---|---|
+| B1, B2 | Fixed | One request context reaches REQUEST events and unexpected 500s; tests run with the recorder off by default, as in production. |
+| B3, B4 | Fixed | Polling a map no longer writes; reads only read. |
+| B5 | Fixed | One model-calling request per learner at a time. |
+| B6 | Fixed | Idle anonymous learners are purged after 90 days; e2e tests have their own database. |
+| S1 | Fixed | Every model call is metered; daily caps per learner and for the whole app. |
+| S2 | Fixed | One model-calling request per learner, writes limited per address, client timeouts. |
+| S3 | Fixed | Security headers on API responses, API docs off in prod; CloudFront's CSP at deployment (D44). |
+| S4 | Accepted | Tokens stay in localStorage: short-lived, rotated, behind a strict CSP. |
+| S5 | Partly | Learner and derived text fenced as untrusted, with a data rule in every prompt. Moderating model output is still open (D36). |
+| S6 | Fixed | Errors are codes, phrased in `api/wording.py`. |
+| S7 | Fixed | Standard detail keeps no topic or paraphrase of the learner. |
+| S8 | Fixed | Body and field size caps; rejected tokens logged at most once a minute; `last_seen_at` daily. |
+| S9, S12 | Fixed | Orphaned maps are claimed by an operator command that takes learner ids. |
+| S10, S11 | Fixed | The repository is built for one owner; feedback keeps ids only once ownership is checked. |
+| S13 | Fixed | Ports on localhost; production images are multi-stage and non-root (D44). |
+| S14 | Fixed | Exact versions, locked installs, pip-audit and npm audit in CI. |
+| S15 | Fixed | Links checked to be http(s), in the API and the UI. |
+| A1, A10 | Done | CI with every check, an 85% coverage floor, a cross-learner test and e2e; a pre-commit hook. |
+| A2, A3, A4, A5, A6, A11 | Done | As proposed (D35). |
+| A7 | Done | Hooks and per-component styles. |
+| A8 | Done | `docs/developer/`, starting at `architecture.md`. |
+| A9 | Done differently | Production migrates before the server starts, under a database lock (`app.migrate`), so replicas can't race. |
