@@ -2,16 +2,13 @@
 
 An AI tutor that teaches any topic in prerequisite order. It maps the subject, places you on the map, teaches one idea at a time, checks that you understood, brings ideas back for review, and cites the sources its lessons were written from.
 
-**The core idea:** code decides *what* to teach next (a concept graph, a learner model and a picker); the model only *teaches* and *grades*.
+**The core idea:** code decides _what_ to teach next (a concept graph, a learner model and a picker); the model only _teaches_ and _grades_.
 
-> ## 🖼️ SCREENSHOT PLACEHOLDER: the home page
-> **TODO (Drew):** replace this block with a screenshot of the home page (`docs/images/home.png`).
+![home page](`docs/images/home.png`)
 
-> ## 🖼️ SCREENSHOT PLACEHOLDER: a course's map
-> **TODO (Drew):** replace this block with a screenshot of a course's concept map (`docs/images/map.png`).
+![a course's map](`docs/images/map.png`)
 
-> ## 🖼️ SCREENSHOT PLACEHOLDER: a lesson and its check
-> **TODO (Drew):** replace this block with a screenshot of a lesson with its questions and grading (`docs/images/lesson.png`).
+![a lesson and its check](`docs/images/lesson.png`)
 
 ## Status
 
@@ -55,13 +52,13 @@ Then open http://localhost:5173. More in [setup](docs/developer/setup.md); runni
 
 ## Documentation
 
-| For | Go to |
-|---|---|
-| Developers | [docs/developer/](docs/developer/README.md) |
+| For                 | Go to                                                                            |
+| ------------------- | -------------------------------------------------------------------------------- |
+| Developers          | [docs/developer/](docs/developer/README.md)                                      |
 | Product and support | [docs/product/](docs/product/README.md), [docs/support/](docs/support/README.md) |
-| Learners | [docs/customer/](docs/customer/README.md) |
-| AWS and operations | [docs/cloud/](docs/cloud/README.md) |
+| Learners            | [docs/customer/](docs/customer/README.md)                                        |
+| AWS and operations  | [docs/cloud/](docs/cloud/README.md)                                              |
 
 ## License
 
-> **TODO (Drew):** license not chosen yet.
+Copyright © 2026 Liminal Spark LLC. All rights reserved. The code is public for reading and evaluation only; see [LICENSE](LICENSE).
