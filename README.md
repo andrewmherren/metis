@@ -4,11 +4,11 @@ An AI tutor that teaches any topic in prerequisite order. It maps the subject, p
 
 **The core idea:** code decides _what_ to teach next (a concept graph, a learner model and a picker); the model only _teaches_ and _grades_.
 
-![home page](`docs/images/home.png`)
+![home page](docs/images/home.png)
 
-![a course's map](`docs/images/map.png`)
+![a course's map](docs/images/map.png)
 
-![a lesson and its check](`docs/images/lesson.png`)
+![a lesson and its check](docs/images/lesson.png)
 
 ## Status
 
